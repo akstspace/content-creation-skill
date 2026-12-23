@@ -4,7 +4,7 @@ Turn the same editable source into an offline HTML guide, a slide deck, a PDF, a
 
 **Based on [Visual Explainer](https://github.com/nicobailon/visual-explainer) by Nico Bailon and contributors.** Nico created the original agent skill, visual explanation approach and workflows. This independent adaptation uses [Sift Design](https://github.com/akstspace/sift-design) for the reader, diagrams, interactive controls and motion. See [credits and licenses](CREDITS.md).
 
-![A Sift guide tracing a cache lookup with a step-by-step diagram](examples/guide.png)
+![A Sift guide comparing cache response times with a bar chart and a response-time line plot](examples/guide.png)
 
 [Download the interactive catalog](https://raw.githubusercontent.com/akstspace/sift-visual-explainer/main/examples/catalog.html) · [Read the PDF](examples/cache.pdf) · [Download the silent MP4](https://raw.githubusercontent.com/akstspace/sift-visual-explainer/main/examples/cache.mp4) · [Get the subtitles](examples/cache.srt)
 
@@ -66,7 +66,7 @@ node skills/sift-video-explainer/scripts/video.mjs skills/sift-video-explainer/e
 node skills/sift-video-explainer/scripts/video.mjs skills/sift-video-explainer/examples/queue.json build/queue.mp4 --portrait --dark --reduced
 ```
 
-PDF includes hidden answers, chart tables and replay steps. MP4 includes visible captions and comes with a matching SRT. Default video is 1920 × 1080 at 24 fps. Portrait is 1080 × 1920. Each scene can animate one replay or walkthrough. The renderer checks the layout before speech synthesis.
+PDF opens with a title and contents page, starts every chapter on a new page, uses generous A4 margins with numbered footers, and includes hidden answers, chart tables, static chart legends, replay steps and the starting value of interactive calculators. MP4 includes visible captions and comes with a matching SRT. Default video is 1920 × 1080 at 24 fps. Portrait is 1080 × 1920. Each scene can animate one replay or walkthrough. The renderer checks the layout before speech synthesis.
 
 **Speech is opt-in.** The video skill must show the exact script and ask before using either [Edge TTS](https://github.com/rany2/edge-tts) or the [ElevenLabs CLI](https://github.com/elevenlabs/cli). Both send text to an online service. ElevenLabs can consume paid credits. The preview code binds a run to a particular provider, voice and script. The human approval step belongs to the agent and user. See the [consent workflow](skills/sift-video-explainer/references/voice.md). Never put credentials in source files or examples.
 

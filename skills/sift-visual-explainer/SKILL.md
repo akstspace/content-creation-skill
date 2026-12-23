@@ -51,6 +51,6 @@ node "$SKILL/scripts/render.mjs" guide.json --site manual
 ```
 
 - Choose the requested formats. Default to one self-contained HTML document. For slides use `mode: "deck"`. For a searchable offline handbook use `mode: "docs"`. HTML and site scaffolding work with Node alone.
-- PDF uses Playwright and Chromium. See [exports.md](references/exports.md) for setup, print behavior, building the generated site and checking the result. For an actual MP4, use the separate sift-video-explainer skill when available.
+- PDF uses Playwright and Chromium. It starts with a title and contents page, starts chapters on new pages and adds footer page numbers. See [exports.md](references/exports.md) for setup, print behavior, building the generated site and checking the result. For an actual MP4, use the separate sift-video-explainer skill when available.
 - Resolve validation errors in the source and render again. Check the artifact, including the important interaction, first and final chapter, exact figures, dark theme, narrow layout and reduced motion. For a site run the production build. For PDF inspect page boundaries and plotted endpoints. Report any check you could not run.
 - Return the requested artifact paths and editable source with the main finding. Publishing requires the user's authorization.

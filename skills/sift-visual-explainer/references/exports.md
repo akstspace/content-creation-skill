@@ -18,6 +18,8 @@ Install Playwright in a trusted tools directory or use a full checkout with `npm
 
 Generate an A4 PDF with `node "$SKILL/scripts/render.mjs" guide.json guide.pdf`. Add `--dark` for dark output. The renderer prints all chapters, reveals hidden answers, lists replay steps, includes chart tables and starts new deck chapters on new pages. Long slides can span pages. Keep labels short and split wide matrices. Verify page count, order, text selection, figures, first and last labels and page breaks. Browser Print is also available.
 
+The print layout uses a title and contents page for articles, docs and catalogues, then starts each chapter on a new page. A4 pages keep 18 mm side margins, 18 mm at the top and 22 mm at the bottom for the running footer. Content stays within 174 mm; cards keep 20 × 24 px internal padding. The renderer adds the document title and `Page X of Y` to the footer, embeds the outline and tagged structure, turns interactive chart controls into static legends, prints chart data tables, and prints calculated values from interactive calculators. Dark PDFs use Sift’s dark palette with a matching page background. Decks omit the contents page and begin each slide on a new page.
+
 ## Documentation site
 
 ```sh

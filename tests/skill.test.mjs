@@ -112,6 +112,49 @@ test("PDF contains selectable text, replay steps and all slide headings", async 
   assert.ok(doc.numPages >= 3)
   await task.destroy()
 })
+test("PDF is a paginated report with print margins, page numbers and static charts", async () => {
+  const dest = join(temp, "guide.pdf")
+  cli(render, src, dest)
+  const pdf = await import("pdfjs-dist/legacy/build/pdf.mjs")
+  const task = pdf.getDocument({ data: new Uint8Array(readFileSync(dest)), verbosity: 0 })
+  const doc = await task.promise
+  const pages = []
+  let minX = Infinity,
+    maxX = 0
+  for (let i = 1; i <= doc.numPages; i++) {
+    const content = await (await doc.getPage(i)).getTextContent()
+    for (const item of content.items) {
+      if (!item.str.trim()) continue
+      minX = Math.min(minX, item.transform[4])
+      maxX = Math.max(maxX, item.transform[4] + item.width)
+    }
+    pages.push(content.items.map((s) => s.str).join(" "))
+  }
+  const flat = pages.map((page) => page.replace(/\s+/g, " "))
+  assert.ok(minX >= 50 && maxX <= 545, "Expected 18 mm side margins, got " + minX + " to " + maxX)
+  assert.equal(doc.numPages, 6)
+  assert.match(flat[0], /C\s*O\s*N\s*T\s*E\s*N\s*T\s*S/i)
+  assert.match(flat[0], /3 chapters/)
+  assert.match(flat[0], new RegExp("Page 1 of " + doc.numPages))
+  assert.equal((await doc.getMetadata()).info.Title, "Why the second request skips storage")
+  const outline = await doc.getOutline()
+  assert.ok(outline[0].items.some((entry) => /first lookup/i.test(entry.title)))
+  const pageOf = (pattern) => flat.findIndex((page) => pattern.test(page)) + 1
+  const lookup = pageOf(/Where a product lookup goes/)
+  const latency = pageOf(/Response time through the morning/)
+  const limits = pageOf(/Read through the cache/)
+  assert.deepEqual([lookup, latency, limits], [2, 3, 5])
+  assert.doesNotMatch(flat[lookup - 1], /Response time through the morning/)
+  assert.doesNotMatch(flat[latency - 1], /Read through the cache/)
+  assert.match(flat[latency - 1], /09:00 .*13:00/)
+  assert.match(flat[latency], /Who answers 100 lookups/)
+  assert.match(flat[latency], /20 database reads/)
+  assert.match(flat[latency], /80 × -1 \+ 100 = 20 database reads/)
+  assert.doesNotMatch(flat.join(" "), /Reset/)
+  const { width, height } = (await doc.getPage(1)).getViewport({ scale: 1 })
+  assert.ok(Math.abs(width - 595) < 2 && Math.abs(height - 842) < 2)
+  await task.destroy()
+})
 test("site exports editable React, local kit and content without overwriting", () => {
   const dest = join(temp, "site")
   cli(render, src, "--site", dest)

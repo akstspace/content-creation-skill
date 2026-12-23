@@ -66,7 +66,10 @@ async function check(width, theme) {
     await page.evaluate(() => document.documentElement.classList.contains("dark")),
     theme === "dark",
   )
-  assert.equal(await page.locator(".map").evaluate((el) => el.scrollWidth <= el.clientWidth + 1), true)
+  assert.equal(
+    await page.locator('[data-type="architecture"] .map').evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    true,
+  )
   await page.getByRole("button", { name: "Contents" }).focus()
   await page.keyboard.press("Enter")
   await page.getByRole("searchbox").fill("no recorded results")
@@ -75,7 +78,7 @@ async function check(width, theme) {
   await page.keyboard.press("Escape")
   await settled(page)
   assert.equal(await page.evaluate(() => document.activeElement.textContent), "Contents")
-  await page.locator("[data-next-event]").click()
+  await page.locator('[data-type="architecture"] [data-next-event]').click()
   await audit(page, name + "-replay")
   await page.getByRole("slider").press("ArrowRight")
   assert.match(await page.locator("output").innerText(), /19/)

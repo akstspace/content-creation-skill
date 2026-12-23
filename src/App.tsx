@@ -109,6 +109,37 @@ function Contents({ doc, links }: { doc: Doc; links: string[] }) {
   )
 }
 
+function PrintFront({ doc, links }: { doc: Doc; links: string[] }) {
+  const figures = doc.chapters.reduce((n, c) => n + c.blocks.length, 0)
+  return (
+    <section className="print-front" aria-label="Contents">
+      <p className="print-front-kicker">Sift Visual Explainer</p>
+      <h1>{doc.title}</h1>
+      {doc.summary && <p className="print-front-summary">{doc.summary}</p>}
+      <p className="print-front-meta">
+        {doc.chapters.length} {doc.chapters.length === 1 ? "chapter" : "chapters"} · {figures}{" "}
+        {figures === 1 ? "figure" : "figures"}
+      </p>
+      <div className="print-toc">
+        <h2>Contents</h2>
+        <ol>
+          {doc.chapters.map((c, i) => (
+            <li key={i}>
+              <a href={links[i]}>
+                <span className="print-toc-number">{String(i + 1).padStart(2, "0")}</span>
+                <span className="print-toc-copy">
+                  <strong>{c.title}</strong>
+                  {c.summary && <small>{c.summary}</small>}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  )
+}
+
 function Chapter({
   chapter,
   source,
@@ -282,7 +313,12 @@ function App({ doc, gallery }: { doc: Doc; gallery: boolean }) {
           </div>
         </div>
       </header>
-      <main id="main" className={"wrap " + mode} tabIndex={-1}>
+      <main
+        id="main"
+        className={"wrap " + mode + (print && mode !== "deck" ? " has-print-front" : "")}
+        tabIndex={-1}
+      >
+        {print && mode !== "deck" && <PrintFront doc={doc} links={links} />}
         <h1>{doc.title}</h1>
         {doc.summary && <p className="lede">{doc.summary}</p>}
         {paged && !print ? (

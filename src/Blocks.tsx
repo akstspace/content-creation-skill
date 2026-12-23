@@ -297,7 +297,43 @@ function Quiz({ b }: { b: Of<"quiz"> }) {
 
 function Calculator({ b }: { b: Of<"calculator"> }) {
   const [v, set] = useState(b.initial),
-    id = useId()
+    fixed = useStatic(),
+    id = useId(),
+    result = num(v * b.multiplier + (b.offset ?? 0)),
+    span = b.max - b.min || 1
+  if (fixed) {
+    const initial = num(b.initial * b.multiplier + (b.offset ?? 0)),
+      initialShare = Math.min(100, Math.max(0, ((b.initial - b.min) / span) * 100)),
+      formula =
+        b.initial +
+        " × " +
+        b.multiplier +
+        (b.offset ? (b.offset > 0 ? " + " : " − ") + Math.abs(b.offset) : "")
+    return (
+      <div className="calculator calculator-static">
+        <div className="calc-pair">
+          <div>
+            <span>{b.label}</span>
+            <strong className="number">{num(b.initial)}</strong>
+          </div>
+          <div>
+            <span>Result</span>
+            <strong className="number">
+              {initial} {b.unit}
+            </strong>
+          </div>
+        </div>
+        <div className="calc-meter" aria-hidden="true">
+          <span style={{ width: initialShare + "%" }} />
+        </div>
+        <div className="controls">
+          <small className="number">
+            {b.min} – {b.max} · {formula} = {initial} {b.unit}
+          </small>
+        </div>
+      </div>
+    )
+  }
   return (
     <div className="calculator">
       <div className="controls">
@@ -305,7 +341,7 @@ function Calculator({ b }: { b: Of<"calculator"> }) {
           {b.label} <strong className="number">{v}</strong>
         </span>
         <output className="number">
-          {num(v * b.multiplier + (b.offset ?? 0))} {b.unit}
+          {result} {b.unit}
         </output>
       </div>
       <Slider

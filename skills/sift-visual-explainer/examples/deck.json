@@ -81,13 +81,64 @@
             [
               "Cache hit",
               12
+            ],
+            [
+              "After a write",
+              86
             ]
           ],
-          "caption": "The second response takes 72 ms less in this example."
+          "caption": "A fresh copy takes 12 ms instead of 84 ms in this example."
+        },
+        {
+          "type": "line",
+          "title": "Response time through the morning",
+          "unit": "ms",
+          "series": [
+            "Cold request",
+            "Cache hit"
+          ],
+          "rows": [
+            [
+              "09:00",
+              [
+                88,
+                14
+              ]
+            ],
+            [
+              "10:00",
+              [
+                92,
+                11
+              ]
+            ],
+            [
+              "11:00",
+              [
+                84,
+                12
+              ]
+            ],
+            [
+              "12:00",
+              [
+                98,
+                15
+              ]
+            ],
+            [
+              "13:00",
+              [
+                80,
+                10
+              ]
+            ]
+          ],
+          "caption": "Illustrative readings. A write sends the next read back to the cold path."
         }
       ],
-      "narration": "In this example a fresh copy cuts the wait from 84 to 12 milliseconds.",
-      "seconds": 5
+      "narration": "In this example a fresh copy cuts the wait from 84 to 12 milliseconds. The first read after a write pays 86 milliseconds again.",
+      "seconds": 6
     },
     {
       "title": "Keep the result fresh",
@@ -103,6 +154,49 @@
             [
               "Cold start",
               "Warm the top keys."
+            ]
+          ]
+        },
+        {
+          "type": "state-machine",
+          "title": "Cache states around a write",
+          "nodes": [
+            {
+              "label": "Fresh",
+              "detail": "Under 60 seconds",
+              "icon": "cache"
+            },
+            {
+              "label": "Expired",
+              "detail": "Lifetime elapsed",
+              "icon": "clock"
+            },
+            {
+              "label": "Removed",
+              "detail": "Write invalidated",
+              "icon": "file"
+            }
+          ],
+          "edges": [
+            [
+              "Fresh",
+              "60 seconds pass",
+              "Expired"
+            ],
+            [
+              "Fresh",
+              "write to item",
+              "Removed"
+            ],
+            [
+              "Expired",
+              "next read refills",
+              "Fresh"
+            ],
+            [
+              "Removed",
+              "next read refills",
+              "Fresh"
             ]
           ]
         }

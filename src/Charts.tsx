@@ -51,24 +51,45 @@ export function Chart({ b }: { b: Of<"line"> }) {
   )
   return (
     <div className="chart">
-      <div className="controls">
-        <span>{b.unit}</span>
-        {keys.length > 1 &&
-          keys.map((k, i) => (
-            <Button
-              key={k}
-              variant="ghost"
-              aria-pressed={shown.includes(k)}
-              disabled={shown.length === 1 && shown.includes(k)}
-              onClick={() => set(hidden.includes(i) ? hidden.filter((n) => n !== i) : [...hidden, i])}
-            >
-              <svg width="22" height="12" aria-hidden="true">
-                <path d="M0 6 H22" stroke={color(i)} strokeWidth="4" strokeDasharray={dash[i]} />
-              </svg>
-              {b.series[i]}
-            </Button>
-          ))}
-      </div>
+      {fixed ? (
+        <div className="chart-meta">
+          <span>{b.unit}</span>
+          {keys.length > 1 && (
+            <ul className="chart-keys">
+              {shown.map((k) => {
+                const i = keys.indexOf(k)
+                return (
+                  <li key={k}>
+                    <svg width="22" height="12" aria-hidden="true">
+                      <path d="M0 6 H22" stroke={color(i)} strokeWidth="4" strokeDasharray={dash[i]} />
+                    </svg>
+                    {config[k].label}
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </div>
+      ) : (
+        <div className="controls">
+          <span>{b.unit}</span>
+          {keys.length > 1 &&
+            keys.map((k, i) => (
+              <Button
+                key={k}
+                variant="ghost"
+                aria-pressed={shown.includes(k)}
+                disabled={shown.length === 1 && shown.includes(k)}
+                onClick={() => set(hidden.includes(i) ? hidden.filter((n) => n !== i) : [...hidden, i])}
+              >
+                <svg width="22" height="12" aria-hidden="true">
+                  <path d="M0 6 H22" stroke={color(i)} strokeWidth="4" strokeDasharray={dash[i]} />
+                </svg>
+                {b.series[i]}
+              </Button>
+            ))}
+        </div>
+      )}
       {b.type === "heatmap" ? (
         <div className="overflow" role="region" aria-label={b.title} tabIndex={0}>
           <table className="heat">

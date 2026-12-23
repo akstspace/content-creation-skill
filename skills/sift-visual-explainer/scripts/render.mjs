@@ -16,18 +16,43 @@ function site(doc, out) {
     flag: "wx",
   })
 }
+const escapeHtml = (value) =>
+  value.replace(/[&<>"']/g, (char) => "&#" + char.charCodeAt(0) + ";")
+function footer(doc, dark) {
+  const ink = dark ? "#b5b7b9" : "#6b5b5b"
+  return `<div style="width:100%;padding:0 18mm;display:flex;justify-content:space-between;align-items:center;gap:16px;font-family:Arial,Helvetica,sans-serif;font-size:9px;line-height:1;color:${ink};">
+<span style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">${escapeHtml(doc.title)} · Sift Visual Explainer</span>
+<span style="white-space:nowrap;font-variant-numeric:tabular-nums;">Page <span class="pageNumber"></span> of <span class="totalPages"></span></span>
+</div>`
+}
 async function pdf(doc, dark) {
   const { browser, page } = await browserPage({
     viewport: { width: 1280, height: 1016 },
     colorScheme: dark ? "dark" : "light",
   })
   try {
-    await page.emulateMedia({ media: "print" })
+    await page.emulateMedia({ media: "print", colorScheme: dark ? "dark" : "light" })
     await page.evaluate(() => {
       window.siftPrint = true
       Object.defineProperty(window, "IntersectionObserver", { value: undefined })
     })
     await page.setContent(html(doc))
+    await page.evaluate(
+      ({ title, summary }) => {
+        document.title = title
+        const meta = (name, content) => {
+          if (!content) return
+          const element = document.createElement("meta")
+          element.name = name
+          element.content = content
+          document.head.appendChild(element)
+        }
+        meta("author", "Sift Visual Explainer")
+        meta("description", summary ?? "")
+        meta("generator", "Sift Visual Explainer")
+      },
+      { title: doc.title, summary: doc.summary },
+    )
     await ready(page)
     await page.waitForFunction(
       () =>
@@ -47,7 +72,15 @@ async function pdf(doc, dark) {
           .map((a) => a.finished.catch(() => {})),
       ),
     )
-    return await page.pdf({ preferCSSPageSize: true, printBackground: true, tagged: true, outline: true })
+    return await page.pdf({
+      preferCSSPageSize: true,
+      printBackground: true,
+      tagged: true,
+      outline: true,
+      displayHeaderFooter: true,
+      headerTemplate: "<span></span>",
+      footerTemplate: footer(doc, dark),
+    })
   } finally {
     await browser.close()
   }

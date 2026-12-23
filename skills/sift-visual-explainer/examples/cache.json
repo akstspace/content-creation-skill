@@ -1,10 +1,11 @@
 {
   "title": "Why the second request skips storage",
-  "summary": "A 60-second cache keeps a copy of each item. Follow a cold request, then see how a hit changes the wait. Illustrative data.",
+  "summary": "A 60-second cache keeps a copy of each item. Follow a cold request, then see how a hit cuts the wait, how 100 lookups split, and when a write makes the copy stale. Illustrative data.",
   "chapters": [
     {
       "id": "lookup",
       "title": "The first lookup needs a database read",
+      "summary": "A cold request fills the cache. The next request can reuse that copy.",
       "blocks": [
         {
           "type": "architecture",
@@ -61,27 +62,63 @@
               3,
               "Only a miss needs a database read."
             ]
-          ]
+          ],
+          "caption": "Reads check the cache first. Storage is the fallback, not the default."
         },
         {
-          "type": "before-after",
-          "title": "Read path",
-          "items": [
+          "type": "sequence",
+          "title": "Cold read, then warm read",
+          "actors": [
+            "Browser",
+            "Catalog",
+            "Cache",
+            "Database"
+          ],
+          "messages": [
             [
-              "Before",
-              "Every request reads the database."
+              "Browser",
+              "requests item 42",
+              "Catalog"
             ],
             [
-              "After",
-              "Only misses reach the database."
+              "Catalog",
+              "checks the key",
+              "Cache"
+            ],
+            [
+              "Cache",
+              "reports a miss",
+              "Catalog"
+            ],
+            [
+              "Catalog",
+              "loads the record",
+              "Database"
+            ],
+            [
+              "Catalog",
+              "caches the copy",
+              "Cache"
+            ],
+            [
+              "Browser",
+              "asks again",
+              "Catalog"
+            ],
+            [
+              "Cache",
+              "returns a hit",
+              "Catalog"
             ]
-          ]
+          ],
+          "caption": "The second read stops at the cache. Database stays idle."
         }
       ]
     },
     {
       "id": "latency",
       "title": "A hit cuts out the slowest step",
+      "summary": "Shorter read paths show up as a lower wait, fewer storage reads and steadier response times.",
       "blocks": [
         {
           "type": "bars",
@@ -95,9 +132,76 @@
             [
               "Cache hit",
               12
+            ],
+            [
+              "After a write",
+              86
             ]
           ],
-          "caption": "The second response takes 72 ms less in this example."
+          "caption": "A fresh copy takes 12 ms instead of 84 ms. The first read after a write pays the cold path again."
+        },
+        {
+          "type": "line",
+          "title": "Response time through the morning",
+          "unit": "ms",
+          "series": [
+            "Cold request",
+            "Cache hit"
+          ],
+          "rows": [
+            [
+              "09:00",
+              [
+                88,
+                14
+              ]
+            ],
+            [
+              "10:00",
+              [
+                92,
+                11
+              ]
+            ],
+            [
+              "11:00",
+              [
+                84,
+                12
+              ]
+            ],
+            [
+              "12:00",
+              [
+                98,
+                15
+              ]
+            ],
+            [
+              "13:00",
+              [
+                80,
+                10
+              ]
+            ]
+          ],
+          "caption": "Five illustrative readings for item 42. The gap stays near 70 ms while the copy is fresh."
+        },
+        {
+          "type": "waffle",
+          "title": "Who answers 100 lookups",
+          "unit": "lookups",
+          "items": [
+            [
+              "Cache hits",
+              80
+            ],
+            [
+              "Database reads",
+              20
+            ]
+          ],
+          "caption": "At an 80% hit rate, four in five lookups never reach storage."
         },
         {
           "type": "calculator",
@@ -109,13 +213,30 @@
           "step": 1,
           "multiplier": -1,
           "offset": 100,
-          "unit": "database reads"
+          "unit": "database reads",
+          "caption": "Move the hit rate to see how the storage load changes. The PDF prints the starting value."
+        },
+        {
+          "type": "before-after",
+          "title": "Read path",
+          "items": [
+            [
+              "Before",
+              "Every request reads the database."
+            ],
+            [
+              "After",
+              "Only a fresh cache miss reaches the database."
+            ]
+          ],
+          "caption": "The cache removes storage from the common path; writes still need invalidating."
         }
       ]
     },
     {
       "id": "limits",
       "title": "Writes can make the copy stale",
+      "summary": "A cached copy is only useful while it is fresh. Expiry and invalidation decide when that ends.",
       "blocks": [
         {
           "type": "code",
@@ -123,7 +244,8 @@
           "body": "const hit = cache.get(id)\nreturn hit ?? store.read(id)",
           "highlight": [
             2
-          ]
+          ],
+          "caption": "A miss falls back to storage. Writes need a matching invalidation step."
         },
         {
           "type": "faq",
@@ -148,6 +270,111 @@
           ],
           "answer": 1,
           "explanation": "Invalidation removes the entry."
+        },
+        {
+          "type": "timeline",
+          "title": "Life of a cached copy",
+          "items": [
+            [
+              "0 s",
+              "Read from the database and store the copy."
+            ],
+            [
+              "1 s",
+              "Fresh copies answer reads without touching storage."
+            ],
+            [
+              "59 s",
+              "The last fresh second."
+            ],
+            [
+              "60 s",
+              "The entry expires on the next read."
+            ],
+            [
+              "Write",
+              "Invalidate the key so the next read reloads it."
+            ]
+          ]
+        },
+        {
+          "type": "state-machine",
+          "title": "Cache states around a write",
+          "nodes": [
+            {
+              "label": "Fresh",
+              "detail": "Under 60 seconds",
+              "icon": "cache"
+            },
+            {
+              "label": "Expired",
+              "detail": "Lifetime elapsed",
+              "icon": "clock"
+            },
+            {
+              "label": "Removed",
+              "detail": "Write invalidated",
+              "icon": "file"
+            }
+          ],
+          "edges": [
+            [
+              "Fresh",
+              "60 seconds pass",
+              "Expired"
+            ],
+            [
+              "Fresh",
+              "write to item",
+              "Removed"
+            ],
+            [
+              "Expired",
+              "next read refills",
+              "Fresh"
+            ],
+            [
+              "Removed",
+              "next read refills",
+              "Fresh"
+            ]
+          ],
+          "caption": "Expiry and invalidation lead back to the same place: the next read reloads the record."
+        },
+        {
+          "type": "area",
+          "title": "Stale reads after a write",
+          "unit": "reads per 1,000",
+          "series": [
+            "Stale reads without invalidation"
+          ],
+          "rows": [
+            [
+              "0 s",
+              [
+                46
+              ]
+            ],
+            [
+              "20 s",
+              [
+                29
+              ]
+            ],
+            [
+              "40 s",
+              [
+                13
+              ]
+            ],
+            [
+              "60 s",
+              [
+                0
+              ]
+            ]
+          ],
+          "caption": "Illustrative exposure until the entry expires. Invalidating on write removes it immediately."
         }
       ]
     }
