@@ -1,0 +1,156 @@
+{
+  "title": "Why the second request skips storage",
+  "summary": "A 60-second cache keeps a copy of each item. Follow a cold request, then see how a hit changes the wait. Illustrative data.",
+  "chapters": [
+    {
+      "id": "lookup",
+      "title": "The first lookup needs a database read",
+      "blocks": [
+        {
+          "type": "architecture",
+          "title": "Where a product lookup goes",
+          "nodes": [
+            {
+              "label": "Browser",
+              "icon": "client",
+              "detail": "GET /items/42"
+            },
+            {
+              "label": "Catalog",
+              "icon": "service",
+              "detail": "Checks the key"
+            },
+            {
+              "label": "Cache",
+              "icon": "cache",
+              "detail": "60 second lifetime"
+            },
+            {
+              "label": "Database",
+              "icon": "database",
+              "detail": "Product records"
+            }
+          ],
+          "edges": [
+            [
+              "Browser",
+              "asks",
+              "Catalog"
+            ],
+            [
+              "Catalog",
+              "reads",
+              "Cache"
+            ],
+            [
+              "Catalog",
+              "on a miss",
+              "Database"
+            ]
+          ],
+          "replay": [
+            [
+              1,
+              "A visitor opens item 42."
+            ],
+            [
+              2,
+              "The catalog checks for a fresh copy."
+            ],
+            [
+              3,
+              "Only a miss needs a database read."
+            ]
+          ]
+        },
+        {
+          "type": "before-after",
+          "title": "Read path",
+          "items": [
+            [
+              "Before",
+              "Every request reads the database."
+            ],
+            [
+              "After",
+              "Only misses reach the database."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "latency",
+      "title": "A hit cuts out the slowest step",
+      "blocks": [
+        {
+          "type": "bars",
+          "title": "Response time for item 42",
+          "unit": "ms",
+          "items": [
+            [
+              "Cold request",
+              84
+            ],
+            [
+              "Cache hit",
+              12
+            ]
+          ],
+          "caption": "The second response takes 72 ms less in this example."
+        },
+        {
+          "type": "calculator",
+          "title": "How many lookups reach storage?",
+          "label": "Cache hits per 100 reads",
+          "initial": 80,
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "multiplier": -1,
+          "offset": 100,
+          "unit": "database reads"
+        }
+      ]
+    },
+    {
+      "id": "limits",
+      "title": "Writes can make the copy stale",
+      "blocks": [
+        {
+          "type": "code",
+          "title": "Read through the cache",
+          "body": "const hit = cache.get(id)\nreturn hit ?? store.read(id)",
+          "highlight": [
+            2
+          ]
+        },
+        {
+          "type": "faq",
+          "title": "Cache policy",
+          "items": [
+            [
+              "What expires?",
+              "Only the cached copy."
+            ],
+            [
+              "When?",
+              "After sixty seconds."
+            ]
+          ]
+        },
+        {
+          "type": "quiz",
+          "title": "When can a cached result be reused?",
+          "options": [
+            "When it is fresh",
+            "After invalidation"
+          ],
+          "answer": 1,
+          "explanation": "Invalidation removes the entry."
+        }
+      ]
+    }
+  ],
+  "mode": "docs"
+}

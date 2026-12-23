@@ -1,0 +1,9 @@
+*.woff2 binary
+*.gz binary
+*.pdf binary
+*.mp4 binary
+*.webp binary
+examples/catalog.html -diff linguist-generated=true
+skills/*/references/schema.json linguist-generated=true
+tokens/** linguist-vendored=true
+packages/ui/** linguist-vendored=true

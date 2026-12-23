@@ -1,0 +1,18 @@
+{
+  "name": "@sift-design/ui",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    "./theme.css": "./src/theme.css",
+    "./motion.css": "./src/motion.css",
+    "./ai.css": "./src/ai.css",
+    "./lib/*": "./src/lib/*.ts",
+    "./hooks/*": "./src/hooks/*.ts",
+    "./ai/*": "./src/ai/*.tsx",
+    "./*": "./src/components/*.tsx"
+  },
+  "dependencies": {
+    "@sift-design/tokens": "*"
+  }
+}

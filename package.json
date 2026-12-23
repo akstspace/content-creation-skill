@@ -1,0 +1,47 @@
+{
+  "name": "sift-visual-explainer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "tokens",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "review": "node scripts/review.mjs",
+    "test:site": "node scripts/test-site.mjs"
+  },
+  "devDependencies": {
+    "@dagrejs/dagre": "3.1.5",
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
+    "@ffprobe-installer/ffprobe": "^2.1.2",
+    "@fontsource-variable/ibm-plex-sans": "5.3.0",
+    "@fontsource/ibm-plex-mono": "5.3.0",
+    "@tabler/icons-react": "3.50.0",
+    "@tailwindcss/vite": "4.3.3",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.1.2",
+    "axe-core": "4.14.1",
+    "class-variance-authority": "0.7.1",
+    "cn": "^0.5.2",
+    "esbuild": "0.28.2",
+    "motion": "14.9.0",
+    "pdfjs-dist": "^6.5.438",
+    "playwright": "1.64.1",
+    "prettier": "3.10.3",
+    "radix-ui": "1.8.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "recharts": "^3.8.0",
+    "sharp": "0.35.6",
+    "tailwindcss": "4.3.3",
+    "typescript": "7.0.2",
+    "vite": "8.3.5",
+    "zod": "^4.6.7"
+  }
+}

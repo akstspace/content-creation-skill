@@ -1,0 +1,257 @@
+[data-slot="sift-motion"] {
+  display: inline-block;
+  vertical-align: middle;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  svg {
+    display: block;
+    width: 100%;
+    fill: currentColor;
+  }
+  svg [class] {
+    transform-origin: center;
+    transform-box: fill-box;
+  }
+  svg .sm-stripes {
+    transform-origin: 0 0;
+  }
+  svg .sm-meter {
+    transform-box: view-box;
+    transition:
+      transform var(--spring-smooth-duration) var(--spring-smooth),
+      stroke-dashoffset var(--spring-smooth-duration) var(--spring-smooth);
+  }
+  .sm-track {
+    display: block;
+    border-radius: 20px;
+    overflow: hidden;
+    background: color-mix(in srgb, currentColor 16%, transparent);
+    span {
+      display: block;
+      width: 40%;
+      height: 8px;
+      background: currentColor;
+      border-radius: inherit;
+      animation: sift-slide var(--cycle) ease-in-out infinite alternate;
+    }
+  }
+  svg .sm-turn {
+    transform-box: view-box;
+    animation: sift-turn calc(var(--cycle) * 4) linear infinite;
+  }
+  .sm-beat {
+    animation: sift-beat var(--cycle) ease-in-out infinite;
+  }
+  .sm-fold {
+    animation: sift-fold var(--cycle) ease-in-out infinite;
+  }
+  .sm-twist {
+    animation: sift-twist var(--cycle) ease-in-out infinite;
+  }
+  .sm-bars {
+    animation: sift-bars var(--cycle) ease-in-out infinite;
+  }
+  .sm-wave {
+    animation: sift-wave var(--cycle) ease-out infinite;
+  }
+  svg .sm-pull {
+    transform-box: view-box;
+    animation: sift-pull var(--cycle) ease-in-out infinite;
+  }
+  .sm-breathe {
+    animation: sift-breathe calc(var(--cycle) * 2) ease-in-out infinite;
+  }
+  .sm-morph {
+    animation: sift-morph var(--cycle) ease-in-out infinite;
+  }
+  .sm-route {
+    animation: sift-route var(--cycle) linear infinite;
+  }
+  .sm-stripes {
+    transform: skewX(-25deg);
+    animation: sift-stripe calc(var(--cycle) * 0.4) linear infinite;
+  }
+  .sm-check {
+    stroke-dasharray: 1;
+    animation: sift-check calc(var(--cycle) * 0.34) var(--spring-smooth) both;
+  }
+  svg .sm-burst {
+    transform-box: view-box;
+    animation: sift-burst calc(var(--cycle) * 0.55) var(--spring-lively) both;
+    opacity: 0;
+  }
+  .sm-retry {
+    animation: sift-turn calc(var(--cycle) * 0.5) var(--spring-lively);
+  }
+  .sm-resolve {
+    animation: sift-resolve calc(var(--cycle) * 0.4) var(--spring-lively);
+  }
+  .sm-fade {
+    animation: sift-fade var(--cycle) ease-in-out infinite;
+  }
+  &[data-effect="stream"]::after,
+  &[data-effect="cursor"]::after {
+    content: "";
+    display: inline-block;
+    width: 0.46em;
+    height: 0.95em;
+    vertical-align: -0.1em;
+    background: currentColor;
+    margin-left: 0.18em;
+    animation: sift-fade calc(var(--cycle) * 0.6) ease-in-out infinite;
+  }
+  &[data-effect="stream"]::after {
+    width: 2px;
+  }
+  &[data-effect="tokens"] span,
+  &[data-effect="materialize"] {
+    animation: sift-appear calc(var(--cycle) * 0.22) var(--spring-smooth) both;
+  }
+  &[data-effect="shimmer"] {
+    mask-image: linear-gradient(105deg, #0009 40%, black 50%, #0009 60%);
+    mask-size: 300% 100%;
+    animation: sift-sweep var(--cycle) linear infinite;
+  }
+  &[data-paused],
+  &[data-paused] *,
+  &[data-paused]::after {
+    animation-play-state: paused !important;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &,
+    & *,
+    &::after {
+      animation: none !important;
+      transition: none !important;
+      mask-image: none;
+    }
+  }
+}
+@keyframes sift-turn {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes sift-fold {
+  50% {
+    scale: 0.14 1;
+    opacity: 0.5;
+  }
+}
+@keyframes sift-beat {
+  50% {
+    scale: 0.42;
+    opacity: 0.32;
+  }
+}
+@keyframes sift-twist {
+  50% {
+    scale: 1 -1;
+  }
+}
+@keyframes sift-bars {
+  35% {
+    scale: 1 0.23;
+  }
+  70% {
+    scale: 1 0.82;
+  }
+  85% {
+    scale: 1 0.55;
+  }
+}
+@keyframes sift-wave {
+  from {
+    scale: 0.25;
+    opacity: 1;
+  }
+  to {
+    scale: 1;
+    opacity: 0;
+  }
+}
+@keyframes sift-pull {
+  0%,
+  100% {
+    scale: 0.1;
+    opacity: 0.1;
+  }
+  48% {
+    scale: 1;
+    opacity: 1;
+  }
+}
+@keyframes sift-breathe {
+  50% {
+    scale: 0.62;
+    opacity: 0.25;
+  }
+}
+@keyframes sift-morph {
+  50% {
+    rx: 50%;
+    rotate: 45deg;
+  }
+}
+@keyframes sift-route {
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+@keyframes sift-stripe {
+  to {
+    translate: 12px;
+  }
+}
+@keyframes sift-slide {
+  to {
+    transform: translateX(150%);
+  }
+}
+@keyframes sift-check {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes sift-burst {
+  from {
+    scale: 0.5;
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+  to {
+    scale: 1;
+    opacity: 0;
+  }
+}
+@keyframes sift-resolve {
+  from {
+    rx: 8%;
+    scale: 0.5;
+    rotate: -45deg;
+  }
+}
+@keyframes sift-fade {
+  50% {
+    opacity: 0.32;
+  }
+}
+@keyframes sift-appear {
+  from {
+    opacity: 0;
+    filter: blur(0.18em);
+  }
+}
+@keyframes sift-sweep {
+  from {
+    mask-position: 100% 0;
+  }
+  to {
+    mask-position: 0 0;
+  }
+}

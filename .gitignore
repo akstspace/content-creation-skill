@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.review/
+build/
+*.mp4
+*.pdf
+.env*
+!examples/cache.mp4
+!examples/cache.pdf

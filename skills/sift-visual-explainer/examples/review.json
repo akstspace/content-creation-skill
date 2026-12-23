@@ -1,0 +1,72 @@
+{
+  "title": "Should the read path change?",
+  "summary": "Illustrative code review",
+  "chapters": [
+    {
+      "title": "Cache invalidation is still missing",
+      "blocks": [
+        {
+          "type": "decision",
+          "title": "Choose a policy",
+          "items": [
+            [
+              "Decision",
+              "Cache public records."
+            ],
+            [
+              "Revisit when",
+              "Writes exceed reads."
+            ]
+          ]
+        },
+        {
+          "type": "diff",
+          "title": "Avoid repeated reads",
+          "body": "-return store.read(id)\n+return cache.get(id) ?? store.read(id)"
+        },
+        {
+          "type": "risks",
+          "title": "Failure modes",
+          "items": [
+            [
+              "Stale reads",
+              "Invalidate on writes."
+            ],
+            [
+              "Cold start",
+              "Warm the top keys."
+            ]
+          ]
+        },
+        {
+          "type": "evidence",
+          "title": "What we know",
+          "items": [
+            [
+              "Observed",
+              "The second lookup skipped storage."
+            ],
+            [
+              "Unknown",
+              "Peak load behavior."
+            ]
+          ]
+        },
+        {
+          "type": "checklist",
+          "title": "Before release",
+          "items": [
+            [
+              "Test",
+              "Run the offline suite."
+            ],
+            [
+              "Review",
+              "Inspect the mobile layout."
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

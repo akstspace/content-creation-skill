@@ -1,0 +1,203 @@
+/* Code block: the kit code theme, the copy swap, floating actions and edge
+   fades. Height changes spring in code-block.tsx. Reduced motion keeps the
+   fades and drops the scale. */
+
+/* The highlighter writes `var(--code-*)` colors. They map onto the kit roles,
+   so light and dark follow the page theme. One accent marks keywords. */
+@layer base {
+  :root,
+  [data-slot="code-block"] {
+    --code-foreground: currentColor;
+    --code-background: transparent;
+    --code-token-keyword: var(--accent);
+    --code-token-constant: color-mix(in oklab, var(--danger) 72%, var(--ink));
+    --code-token-string: var(--warn);
+    --code-token-string-expression: var(--warn);
+    --code-token-function: var(--ink);
+    --code-token-parameter: var(--ink);
+    --code-token-comment: var(--muted);
+    --code-token-punctuation: var(--muted);
+    --code-token-link: var(--accent);
+
+    --code-ansi-black: var(--ink);
+    --code-ansi-red: var(--danger);
+    --code-ansi-green: var(--good);
+    --code-ansi-yellow: var(--warn);
+    --code-ansi-blue: var(--accent);
+    --code-ansi-magenta: var(--code-token-constant);
+    --code-ansi-cyan: var(--accent);
+    --code-ansi-white: var(--ink);
+    --code-ansi-bright-black: var(--muted);
+    --code-ansi-bright-red: var(--danger);
+    --code-ansi-bright-green: var(--good);
+    --code-ansi-bright-yellow: var(--warn);
+    --code-ansi-bright-blue: var(--accent);
+    --code-ansi-bright-magenta: var(--code-token-constant);
+    --code-ansi-bright-cyan: var(--accent);
+    --code-ansi-bright-white: var(--ink);
+    --code-ansi-black-dim: var(--muted);
+    --code-ansi-red-dim: var(--muted);
+    --code-ansi-green-dim: var(--muted);
+    --code-ansi-yellow-dim: var(--muted);
+    --code-ansi-blue-dim: var(--muted);
+    --code-ansi-magenta-dim: var(--muted);
+    --code-ansi-cyan-dim: var(--muted);
+    --code-ansi-white-dim: var(--muted);
+    --code-ansi-bright-black-dim: var(--muted);
+    --code-ansi-bright-red-dim: var(--muted);
+    --code-ansi-bright-green-dim: var(--muted);
+    --code-ansi-bright-yellow-dim: var(--muted);
+    --code-ansi-bright-blue-dim: var(--muted);
+    --code-ansi-bright-magenta-dim: var(--muted);
+    --code-ansi-bright-cyan-dim: var(--muted);
+    --code-ansi-bright-white-dim: var(--muted);
+  }
+}
+
+[data-slot="code-block-content"] {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--muted) 40%, transparent) transparent;
+}
+
+/* Edges fade while the content scrolls: the start edge once it has scrolled,
+   the end edge until it reaches the end. No overflow, no fade. */
+@property --code-fade-left {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --code-fade-right {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --code-fade-top {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --code-fade-bottom {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes code-block-fade-start-x {
+  from {
+    --code-fade-left: 0px;
+  }
+  to {
+    --code-fade-left: 24px;
+  }
+}
+@keyframes code-block-fade-end-x {
+  from {
+    --code-fade-right: 24px;
+  }
+  to {
+    --code-fade-right: 0px;
+  }
+}
+@keyframes code-block-fade-start-y {
+  from {
+    --code-fade-top: 0px;
+  }
+  to {
+    --code-fade-top: 20px;
+  }
+}
+@keyframes code-block-fade-end-y {
+  from {
+    --code-fade-bottom: 20px;
+  }
+  to {
+    --code-fade-bottom: 0px;
+  }
+}
+@supports (animation-timeline: scroll()) {
+  [data-slot="code-block-content"] {
+    mask-image:
+      linear-gradient(
+        to right,
+        transparent,
+        black var(--code-fade-left),
+        black calc(100% - var(--code-fade-right)),
+        transparent
+      ),
+      linear-gradient(
+        to bottom,
+        transparent,
+        black var(--code-fade-top),
+        black calc(100% - var(--code-fade-bottom)),
+        transparent
+      );
+    mask-composite: intersect;
+    animation:
+      code-block-fade-start-x linear both,
+      code-block-fade-end-x linear both,
+      code-block-fade-start-y linear both,
+      code-block-fade-end-y linear both;
+    animation-timeline: scroll(self inline), scroll(self inline), scroll(self block), scroll(self block);
+    animation-range:
+      0px 32px,
+      calc(100% - 32px) 100%,
+      0px 32px,
+      calc(100% - 32px) 100%;
+  }
+}
+
+/* Icons in the actions match: 14px in the 24px buttons, 12px at size sm. */
+[data-slot="code-block-actions"] :is(button, a) svg:not([class*="size-"]) {
+  width: 14px;
+  height: 14px;
+}
+[data-slot="code-block"][data-size="sm"] [data-slot="code-block-actions"] :is(button, a) svg:not([class*="size-"]) {
+  width: 12px;
+  height: 12px;
+}
+
+/* Floating actions (no header) show on hover or focus, and leave faster. */
+[data-slot="code-block"] > [data-slot="code-block-actions"] {
+  transition: opacity var(--dur-instant) var(--ease-leave);
+}
+[data-slot="code-block"]:is(:hover, :focus-within) > [data-slot="code-block-actions"] {
+  transition: opacity var(--dur-quick) linear;
+}
+
+/* Copy → check (or x when the clipboard refuses). The incoming icon scales up
+   on the snappy spring and fades in; the outgoing one fades out faster on the
+   exit spring. The button turns good or danger with the icon. */
+[data-slot="code-block-copy-icon"] {
+  display: grid;
+  place-items: center;
+}
+[data-slot="code-block-copy-icon"] > svg {
+  grid-area: 1 / 1;
+  opacity: 0;
+  transform: scale(0.8);
+  transition:
+    opacity var(--dur-instant) var(--ease-leave),
+    transform var(--spring-exit-duration) var(--spring-exit);
+}
+[data-slot="code-block-copy-button"]:not([data-copied], [data-failed])
+  [data-slot="code-block-copy-icon"]
+  > [data-icon="copy"],
+[data-slot="code-block-copy-button"][data-copied] [data-slot="code-block-copy-icon"] > [data-icon="check"],
+[data-slot="code-block-copy-button"][data-failed] [data-slot="code-block-copy-icon"] > [data-icon="failed"] {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--dur-quick) linear,
+    transform var(--spring-snappy-duration) var(--spring-snappy);
+}
+[data-slot="code-block-copy-button"][data-copied] {
+  color: var(--good);
+}
+[data-slot="code-block-copy-button"][data-failed] {
+  color: var(--danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="code-block-copy-icon"] > svg {
+    transform: none !important;
+  }
+}

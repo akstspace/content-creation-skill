@@ -1,0 +1,114 @@
+{
+  "title": "Caching a lookup",
+  "mode": "deck",
+  "chapters": [
+    {
+      "title": "Check the cache first",
+      "blocks": [
+        {
+          "type": "architecture",
+          "title": "Where a product lookup goes",
+          "nodes": [
+            {
+              "label": "Browser",
+              "icon": "client",
+              "detail": "GET /items/42"
+            },
+            {
+              "label": "Catalog",
+              "icon": "service",
+              "detail": "Checks the key"
+            },
+            {
+              "label": "Cache",
+              "icon": "cache",
+              "detail": "60 second lifetime"
+            },
+            {
+              "label": "Database",
+              "icon": "database",
+              "detail": "Product records"
+            }
+          ],
+          "edges": [
+            [
+              "Browser",
+              "asks",
+              "Catalog"
+            ],
+            [
+              "Catalog",
+              "reads",
+              "Cache"
+            ],
+            [
+              "Catalog",
+              "on a miss",
+              "Database"
+            ]
+          ],
+          "replay": [
+            [
+              1,
+              "A visitor opens item 42."
+            ],
+            [
+              2,
+              "The catalog checks for a fresh copy."
+            ],
+            [
+              3,
+              "Only a miss needs a database read."
+            ]
+          ]
+        }
+      ],
+      "narration": "The catalog checks the cache. Only a miss needs a database read.",
+      "seconds": 5
+    },
+    {
+      "title": "A hit saves 72 milliseconds",
+      "blocks": [
+        {
+          "type": "bars",
+          "title": "Response time for item 42",
+          "unit": "ms",
+          "items": [
+            [
+              "Cold request",
+              84
+            ],
+            [
+              "Cache hit",
+              12
+            ]
+          ],
+          "caption": "The second response takes 72 ms less in this example."
+        }
+      ],
+      "narration": "In this example a fresh copy cuts the wait from 84 to 12 milliseconds.",
+      "seconds": 5
+    },
+    {
+      "title": "Keep the result fresh",
+      "blocks": [
+        {
+          "type": "risks",
+          "title": "Failure modes",
+          "items": [
+            [
+              "Stale reads",
+              "Invalidate on writes."
+            ],
+            [
+              "Cold start",
+              "Warm the top keys."
+            ]
+          ]
+        }
+      ],
+      "narration": "After a write, invalidate the entry so the next reader gets the updated version.",
+      "seconds": 5
+    }
+  ]
+}

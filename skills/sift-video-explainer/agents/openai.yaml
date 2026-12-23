@@ -1,0 +1,4 @@
+interface:
+  display_name: "Sift Video Explainer"
+  short_description: "Render captioned videos with optional approved narration"
+  default_prompt: "Use $sift-video-explainer to turn this walkthrough into a captioned MP4 and ask before using online speech."

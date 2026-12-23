@@ -1,0 +1,4 @@
+interface:
+  display_name: "Sift Visual Explainer"
+  short_description: "Build interactive guides, PDFs, slides and React docs"
+  default_prompt: "Use $sift-visual-explainer to explain this system with a traced request, then export HTML and PDF."

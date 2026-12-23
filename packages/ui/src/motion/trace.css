@@ -1,0 +1,24 @@
+/* Trace: lines change color on hover and status, the chevron turns on the
+   snappy spring, and the detail height comes from the kit Collapsible.
+   Reduced motion keeps the color change and drops the turn. */
+[data-slot="trace-line"],
+[data-slot="trace-collapsible-trigger"] {
+  transition: color var(--dur-quick) linear;
+}
+[data-slot="trace-chevron"] {
+  transition: transform var(--spring-snappy-duration) var(--spring-snappy);
+}
+[data-slot="trace-collapsible-trigger"][data-state="open"] > [data-slot="trace-chevron"] {
+  transform: rotate(90deg);
+}
+[dir="rtl"] [data-slot="trace-chevron"] {
+  transform: scaleX(-1);
+}
+[dir="rtl"] [data-slot="trace-collapsible-trigger"][data-state="open"] > [data-slot="trace-chevron"] {
+  transform: scaleX(-1) rotate(90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="trace-chevron"] {
+    transition: none;
+  }
+}

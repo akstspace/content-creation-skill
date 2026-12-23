@@ -1,0 +1,85 @@
+{
+  "title": "How a queue works",
+  "mode": "deck",
+  "chapters": [
+    {
+      "title": "The oldest job goes first",
+      "narration": "A leaves first. B moves to the front, and C joins at the back.",
+      "seconds": 6,
+      "blocks": [
+        {
+          "type": "queue",
+          "title": "First in, first out",
+          "frames": [
+            {
+              "values": [
+                "A",
+                "B"
+              ],
+              "active": [
+                1
+              ],
+              "note": "A arrived first."
+            },
+            {
+              "values": [
+                "B"
+              ],
+              "active": [
+                1
+              ],
+              "note": "B moves to the front after A leaves."
+            },
+            {
+              "values": [
+                "B",
+                "C"
+              ],
+              "active": [
+                2
+              ],
+              "note": "C joins at the back."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "A stack does the opposite",
+      "narration": "A stack removes B first because B arrived last.",
+      "seconds": 5,
+      "blocks": [
+        {
+          "type": "stack",
+          "title": "Last in, first out",
+          "frames": [
+            {
+              "values": [
+                "A",
+                "B"
+              ],
+              "active": [
+                2
+              ],
+              "note": "B is on top."
+            },
+            {
+              "values": [
+                "A"
+              ],
+              "active": [
+                1
+              ],
+              "note": "Pop B to reveal A."
+            },
+            {
+              "values": [],
+              "active": [],
+              "note": "Pop A to empty the stack."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

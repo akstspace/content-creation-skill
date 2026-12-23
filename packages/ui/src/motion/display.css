@@ -1,0 +1,118 @@
+/* Display motion is state-driven. Static surfaces do not enter on page load. */
+[data-slot="accordion-content"], [data-slot="collapsible-content"] { overflow: visible; animation: none !important; }
+[data-slot="accordion-trigger"] > svg,
+[data-slot="collapsible-trigger"] > svg { transition: transform var(--spring-snappy-duration) var(--spring-snappy); }
+[data-slot="collapsible-trigger"][data-state="open"] > svg { transform: rotate(180deg); }
+
+[data-slot="sidebar-inner"], [data-slot="sidebar"][data-mobile="true"] { padding: 20px 12px 12px; }
+[data-slot="sidebar-header"] { gap: 20px; padding: 4px 0 18px; }
+[data-slot="sidebar-group"] { padding: 8px 0; }
+/* The footer lines up with the groups above it: the rail supplies the inset. */
+[data-slot="sidebar-footer"] { padding: 8px 0 0; }
+[data-slot="sidebar-group-label"] { color: var(--rail-muted); margin-bottom: 7px; }
+[data-slot="sidebar-menu"] { gap: 5px; }
+/* 14px inline padding centres the 20px icon in the 48px collapsed column, so icons never move as the rail collapses. */
+[data-slot="sidebar-menu-button"] { position: relative; z-index: 1; height: 40px; gap: 12px; padding: 10px 14px; border-radius: 8px; font-size: 13px; white-space: nowrap; transition: background-color 140ms var(--ease-settle), color 140ms var(--ease-settle); }
+[data-slot="sidebar-menu-button"] > svg { flex-shrink: 0; width: 20px; height: 20px; }
+[data-slot="sidebar-selection"] { position: absolute; inset: 0; border-radius: 8px; background: var(--rail-selected); pointer-events: none; }
+[data-slot="sidebar-menu-button"][data-active="true"] { color: var(--rail-selected-foreground); background: transparent; }
+[data-slot="sidebar-menu-item"]:has([data-slot="sidebar-selection"]) [data-slot="sidebar-menu-badge"] { color: var(--rail-selected-foreground); }
+[data-slot="sidebar-menu-badge"] { font-family: var(--font-code); }
+/* Labels retain their natural width. Collapse fades precede the width spring;
+   expansion delays the fade until the rail has room for legible text. */
+[data-slot="sidebar-menu-button"] > span:last-child,
+[data-slot="sidebar"] [data-sidebar-label] { flex-shrink: 0; white-space: nowrap; opacity: 1; transition: opacity 100ms linear 180ms; }
+[data-slot="sidebar"][data-state="collapsed"] [data-slot="sidebar-menu-button"] > span:last-child,
+[data-slot="sidebar"][data-state="collapsed"] [data-sidebar-label] { opacity: 0; pointer-events: none; transition-delay: 0ms; transition-duration: 80ms; }
+[data-slot="sidebar"][data-state="collapsed"] [data-slot="sidebar-group-label"] { visibility: hidden; margin-top: 0; opacity: 0; }
+
+[data-slot="progress-indicator"] { transition: none; }
+[data-slot="skeleton"]::after { position: absolute; inset: 0; content: ""; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ink) 5%, transparent), transparent); animation: sift-shimmer 1800ms var(--spring-smooth) 2; transform: translateX(-100%); }
+@keyframes sift-shimmer { to { transform: translateX(100%); } }
+[data-slot="spinner"] { animation: sift-spin 900ms linear infinite; }
+@keyframes sift-spin { to { transform: rotate(360deg); } }
+[data-arrival="true"] { animation: none; }
+[data-slot="table-cell"][data-numeric] { text-align: right; font-family: var(--font-code); font-variant-numeric: tabular-nums; }
+[data-slot="table-row"] { transition-duration: 140ms; }
+[data-slot="avatar-image"] { animation: sift-fade-in 140ms linear; }
+[data-slot="attachment"] { border-radius: 8px; transition-duration: 140ms; }
+[data-slot="attachment-description"], [data-slot="marker-content"] time { font-family: var(--font-code); font-variant-numeric: tabular-nums; }
+[data-slot="bubble-content"] { border-radius: 8px; }
+[data-slot="message-scroller-viewport"] { scroll-behavior: auto; scrollbar-color: var(--control-line) transparent; scrollbar-width: thin; }
+[data-slot="message-scroller-button"] { transition: translate var(--spring-snappy-duration) var(--spring-snappy), scale var(--spring-snappy-duration) var(--spring-snappy), opacity var(--dur-quick) linear; }
+[data-slot="message-scroller-button"][data-active="false"] { transition: translate var(--spring-exit-duration) var(--spring-exit), scale var(--spring-exit-duration) var(--spring-exit), opacity var(--dur-instant) var(--ease-leave); }
+[data-slot="scroll-area-viewport"] { scrollbar-color: var(--control-line) transparent; }
+[data-slot="resizable-handle"] { transition: background-color 140ms var(--ease-settle); }
+[data-slot="resizable-handle"]:hover, [data-slot="resizable-handle"]:focus-visible { background: var(--control-line); }
+[data-slot="breadcrumb-link"], [data-slot="pagination-link"] { transition-duration: 140ms; transition-timing-function: var(--ease-settle); }
+@keyframes sift-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* Bounded, copyable specimen shell. These rules never affect host navigation. */
+[data-display-demo] { isolation: isolate; }
+@media (max-width: 767px) {
+  /* The shared specimen masthead is outside this family's editable files. */
+  body:has(#display):not(:has(#controls, #overlays)) > #root > div > header > div { flex-wrap: wrap; gap: 8px; padding-inline: 16px; }
+  body:has(#display):not(:has(#controls, #overlays)) > #root > div > header nav { margin-left: 0; width: 100%; }
+  body:has(#display):not(:has(#controls, #overlays)) main { padding-inline: 16px; }
+  [data-display-demo] [data-slot="sidebar-inset"] { padding: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="accordion-trigger"] > svg, [data-slot="collapsible-trigger"] > svg { transition: none; }
+  [data-slot="skeleton"]::after { animation: none; display: none; }
+  [data-slot="progress-indicator"] { transition-duration: 0ms; }
+  [data-slot="sidebar-menu-button"] > span:last-child, [data-slot="sidebar"] [data-sidebar-label] { transition-delay: 0ms; }
+  [data-slot="message-scroller-button"], [data-slot="message-scroller-button"][data-active="false"] { translate: -50% 0; scale: 1; transition: opacity var(--dur-quick) linear; }
+  [data-slot="message-scroller-button"][dir="rtl"], [dir="rtl"] [data-slot="message-scroller-button"] { translate: 50% 0; }
+  [data-slot="message-scroller-button"][data-active="false"] { transition: opacity var(--dur-instant) var(--ease-leave); }
+  [data-slot="spinner"] { animation: none; }
+}
+@media (forced-colors: active) {
+  [data-slot="sidebar-selection"] { outline: 1px solid Highlight; }
+}
+
+[data-slot="badge"] { transition-duration: 140ms; transition-timing-function: var(--ease-settle); }
+[data-slot="scroll-area-scrollbar"] { transition-duration: 140ms; transition-timing-function: var(--ease-settle); }
+[data-slot="sidebar"][data-side="right"] { --rail-sheet-travel: 100%; }
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="sidebar"][data-mobile="true"][data-state="open"] { animation: sift-fade-in 120ms linear both; }
+  [data-slot="sidebar"][data-mobile="true"][data-state="closed"] { animation: sift-fade-in 80ms linear reverse both; }
+}
+
+
+/* These are Motion surfaces, not CSS/Vaul surfaces. A CSS transition on x
+   would chase each spring frame; a filled entrance fade would mask the exit. */
+[data-slot="sidebar"][data-mobile="true"].sift-mobile-rail,
+[data-slot="sheet-overlay"].sift-mobile-rail-overlay { animation: none !important; transition: none !important; }
+[data-slot="transition-page"]:focus-visible, [data-page-heading]:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+[data-slot="sidebar-menu-button"]:active { scale: .97; }
+[data-slot="sidebar-menu-button"] { transition: scale var(--spring-press-duration) var(--spring-press), background-color 140ms linear, color 140ms linear; }
+@media (prefers-reduced-motion: reduce) { [data-slot="sidebar-menu-button"]:active { scale: 1; } }
+/* A scrolled work surface must not alter the masthead text's contrast. */
+body:has(#display):not(:has(#controls, #overlays)) > #root > div > header { background: var(--ground); backdrop-filter: none; }
+
+/* A strike-through that is drawn. Mark the text with data-slot="strike" and add data-struck when it is done.
+   The line is drawn from the left after the control has changed, and pulls back to the left faster.
+   Both are size transitions, so a second change partway through reverses the line from where it is.
+   Text already struck on first render shows the full line. --strike-color sets the line color. */
+[data-slot="strike"] { background: linear-gradient(var(--strike-color, currentColor), var(--strike-color, currentColor)) no-repeat 0 55% / 0% max(1px, 0.08em); transition: background-size var(--spring-exit-duration) var(--spring-exit); }
+[data-slot="strike"][data-struck] { background-size: 100% max(1px, 0.08em); transition: background-size var(--spring-smooth-duration) var(--spring-smooth) var(--dur-instant); }
+@media (prefers-reduced-motion: reduce) { [data-slot="strike"], [data-slot="strike"][data-struck] { transition: none; } }
+/* Browsers leave out backgrounds in print, so print uses a plain line-through. */
+@media print { [data-slot="strike"][data-struck] { background: none; text-decoration: line-through; text-decoration-color: var(--strike-color, currentColor); } }
+
+/* Timeline (a ui-sdk part). The marker shows where each event stands. Becoming current grows the marker on the
+   snappy spring; colors change over duration.quick. A completed event's connector fills from its marker toward
+   the next one, and empties faster when the event is no longer complete. */
+[data-slot="timeline-marker"] { transition: background-color var(--dur-quick) linear, border-color var(--dur-quick) linear, box-shadow var(--dur-quick) linear, scale var(--spring-snappy-duration) var(--spring-snappy); }
+[data-slot="timeline-marker"][data-upcoming] { scale: 0.8; border-color: var(--color-input); }
+[data-slot="timeline-marker"][data-current] { border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-accent-soft); }
+[data-slot="timeline-marker"][data-complete] { border-color: var(--color-good); background: var(--color-good); }
+[data-slot="timeline-connector"]::after { content: ""; position: absolute; inset: 0; background: var(--color-good); transform-origin: top; scale: 1 0; transition: scale var(--spring-exit-duration) var(--spring-exit); }
+[data-slot="timeline-connector"][data-orientation="horizontal"]::after { transform-origin: left; scale: 0 1; }
+[dir="rtl"] [data-slot="timeline-connector"][data-orientation="horizontal"]::after { transform-origin: right; }
+[data-slot="timeline-connector"][data-complete]::after { scale: 1 1; transition: scale var(--spring-smooth-duration) var(--spring-smooth) var(--dur-instant); }
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="timeline-marker"] { transition: background-color var(--dur-quick) linear, border-color var(--dur-quick) linear, box-shadow var(--dur-quick) linear; }
+  [data-slot="timeline-marker"][data-upcoming] { scale: none; }
+  [data-slot="timeline-connector"]::after, [data-slot="timeline-connector"][data-complete]::after { transition: none; }
+}

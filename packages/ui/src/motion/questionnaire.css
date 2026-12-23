@@ -1,0 +1,143 @@
+/* Questionnaire. The headless primitive keeps every question mounted and hides the inactive ones.
+   A question that is hidden stays on screen for its exit (a display transition), pinned over the slot
+   by the variables that useQuestionMotion sets. The new question slides in 12px from the side it comes
+   from on the smooth spring and fades in over 140ms. The old one leaves 8px the other way on the exit
+   spring and fades out over 80ms. The slot height moves between the two, so the actions never jump.
+   CSS transitions keep every part reversible: Next, then Previous, turns the motion around in place. */
+[data-slot="questionnaire-item"] {
+  transition:
+    opacity var(--dur-quick) linear,
+    transform var(--spring-smooth-duration) var(--spring-smooth),
+    height var(--spring-smooth-duration) var(--spring-smooth);
+}
+[data-slot="questionnaire-item"][data-resize="shrink"] {
+  transition:
+    opacity var(--dur-quick) linear,
+    transform var(--spring-smooth-duration) var(--spring-smooth),
+    height var(--spring-exit-duration) var(--spring-exit);
+}
+[data-slot="questionnaire-item"][data-enter] {
+  transition-delay: 60ms, 0ms, 0ms;
+}
+[data-slot="questionnaire-item"][hidden] {
+  position: absolute;
+  top: var(--questionnaire-item-top, 0);
+  left: var(--questionnaire-item-left, 0);
+  width: var(--questionnaire-item-width, 100%);
+  opacity: 0;
+  transform: translateX(-8px);
+  pointer-events: none;
+  transition:
+    opacity var(--dur-instant) var(--ease-leave),
+    transform var(--spring-exit-duration) var(--spring-exit),
+    display var(--spring-exit-duration) allow-discrete;
+}
+[data-slot="questionnaire"][data-direction="backward"] [data-slot="questionnaire-item"][hidden] {
+  transform: translateX(8px);
+}
+
+/* The selection mark: the accent fills the box and the check draws in, as in the kit checkbox. */
+[data-slot="questionnaire-choice-check"] {
+  opacity: 0;
+  transform: scale(0.55);
+  transition:
+    transform var(--spring-exit-duration) var(--spring-exit),
+    opacity var(--dur-instant) var(--ease-leave);
+}
+[data-slot="questionnaire-choice-check"] path {
+  stroke-dasharray: 22;
+  stroke-dashoffset: 22;
+  transition: stroke-dashoffset var(--spring-exit-duration) var(--spring-exit);
+}
+[data-checked] > [data-slot="questionnaire-choice-indicator"] > [data-slot="questionnaire-choice-check"] {
+  opacity: 1;
+  transform: scale(1);
+  transition:
+    transform var(--spring-snappy-duration) var(--spring-snappy),
+    opacity var(--dur-quick) linear;
+}
+[data-checked] > [data-slot="questionnaire-choice-indicator"] > [data-slot="questionnaire-choice-check"] path {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset var(--spring-snappy-duration) var(--spring-snappy);
+}
+
+/* A validation message arrives from just above, like the kit field error. The slot height moves with it. */
+[data-slot="questionnaire-error"] {
+  animation:
+    questionnaire-message var(--spring-snappy-duration) var(--spring-snappy) both,
+    questionnaire-fade var(--dur-quick) linear both;
+}
+
+/* Navigation that appears after the first move (Previous, Skip, Submit) fades in. It hides at once. */
+[data-slot="questionnaire"][data-direction]
+  :is(
+    [data-slot="questionnaire-previous"],
+    [data-slot="questionnaire-skip"],
+    [data-slot="questionnaire-next"],
+    [data-slot="questionnaire-submit"]
+  ) {
+  transition:
+    opacity var(--dur-quick) linear,
+    transform var(--spring-press-duration) var(--spring-press),
+    background-color var(--dur-quick) linear,
+    color var(--dur-quick) linear,
+    border-color var(--dur-quick) linear,
+    box-shadow var(--dur-quick) linear;
+}
+@starting-style {
+  [data-slot="questionnaire"][data-direction]
+    :is(
+      [data-slot="questionnaire-previous"],
+      [data-slot="questionnaire-skip"],
+      [data-slot="questionnaire-next"],
+      [data-slot="questionnaire-submit"]
+    ) {
+    opacity: 0;
+  }
+}
+
+@keyframes questionnaire-message {
+  from {
+    transform: translateY(-4px);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes questionnaire-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Reduced motion: questions cross-fade in place (140ms in, 80ms out). No travel, no height motion, no scale. */
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="questionnaire-item"],
+  [data-slot="questionnaire-item"][data-resize="shrink"] {
+    transition: opacity var(--dur-quick) linear;
+  }
+  [data-slot="questionnaire-item"][data-enter] {
+    transition-delay: 0ms;
+  }
+  /* Without height motion the slot changes size at once, so the old question goes at once too and the
+     new one fades in. A fading old question would overlap the actions or be cut off. */
+  [data-slot="questionnaire-item"][hidden],
+  [data-slot="questionnaire"][data-direction="backward"] [data-slot="questionnaire-item"][hidden] {
+    transform: none;
+    transition: none;
+  }
+  [data-slot="questionnaire-choice-check"],
+  [data-checked] > [data-slot="questionnaire-choice-indicator"] > [data-slot="questionnaire-choice-check"] {
+    transform: none;
+  }
+  [data-slot="questionnaire-choice-check"] path,
+  [data-checked] > [data-slot="questionnaire-choice-indicator"] > [data-slot="questionnaire-choice-check"] path {
+    transition: none;
+  }
+  [data-slot="questionnaire-error"] {
+    animation: questionnaire-fade var(--dur-quick) linear both;
+  }
+}
