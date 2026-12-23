@@ -259,47 +259,80 @@ svg .minor {
   padding-bottom: 12px;
 }
 .lanes strong {
+  position: relative;
+  z-index: 1;
   border-radius: var(--radius-md);
   background: var(--subtle);
   padding: 8px;
   margin: 0 4px;
 }
+.lifeline {
+  justify-self: center;
+  width: 1px;
+  background: var(--line);
+  z-index: 0;
+}
+.lifeline[data-active="true"] {
+  width: 2px;
+  background: var(--accent);
+}
 .message {
+  position: relative;
+  z-index: 1;
   padding: 12px 0;
-  margin-inline: 12%;
   color: var(--muted);
 }
 .message[data-active="true"] {
   color: var(--accent);
-  background: var(--accent-soft);
-  border-radius: var(--radius-md);
   font-weight: 600;
+}
+.message-body {
+  min-width: 0;
+}
+.message-text {
+  display: block;
+  line-height: 1.4;
+  text-align: center;
 }
 .wire {
   height: 2px;
   background: currentColor;
   position: relative;
-  margin: 8px 10px 0;
+  margin: 8px 0 0;
+}
+.wire:before {
+  content: "";
+  position: absolute;
+  left: -2px;
+  top: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.wire[data-reverse="true"]:before {
+  left: auto;
+  right: -2px;
 }
 .wire svg {
   position: absolute;
-  right: -6px;
+  right: -7px;
   top: -11px;
   background: var(--surface);
   border-radius: var(--radius-pill);
 }
 .wire[data-reverse="true"] svg {
-  left: -6px;
+  left: -5px;
   right: auto;
 }
-.swim {
+.swim .message-body {
   border: 1px solid var(--control-line);
   border-radius: var(--radius-md);
-  margin-inline: 4px;
+  padding: 6px 8px 8px;
+  background: var(--surface);
 }
 .swim .wire {
-  background: none;
-  margin: 0;
+  margin-top: 4px;
 }
 .controls {
   margin: 12px 0;

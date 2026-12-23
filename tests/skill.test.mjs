@@ -96,6 +96,64 @@ test("standalone HTML escapes closing tags and does not contact the network", as
     await browser.close()
   }
 })
+test("sequence diagrams draw lifelines and align arrows to actor centres", async () => {
+  const { browser, page } = await browserPage({ viewport: { width: 1280, height: 900 } })
+  try {
+    await page.setContent(html(documentFrom(src)))
+    await ready(page)
+    const result = await page.evaluate(() => {
+      const lanes = document.querySelector('[data-type="sequence"] .lanes')
+      const actors = [...lanes.querySelectorAll(":scope > strong")]
+      const lifelines = [...lanes.querySelectorAll(":scope > .lifeline")]
+      const center = (element) => {
+        const rect = element.getBoundingClientRect()
+        return rect.left + rect.width / 2
+      }
+      const xs = actors.map(center)
+      const near = (value) => xs.some((x) => Math.abs(x - value) <= 1.5)
+      const firstMessageTop = Math.min(
+        ...[...lanes.querySelectorAll(".message")].map((element) => element.getBoundingClientRect().top),
+      )
+      const wires = [...lanes.querySelectorAll(".wire")]
+      return {
+        actorCount: actors.length,
+        lifeCount: lifelines.length,
+        actorsOnTop: actors.every((element) => element.getBoundingClientRect().top < firstMessageTop),
+        lifelinesAligned: lifelines.every((element, i) => {
+          const rect = element.getBoundingClientRect()
+          return (
+            Math.abs(center(element) - xs[i]) <= 1.5 &&
+            rect.height > 100 &&
+            rect.width >= 1 &&
+            getComputedStyle(element).backgroundColor !== "rgba(0, 0, 0, 0)"
+          )
+        }),
+        wiresVisible: wires.every((element) => {
+          const rect = element.getBoundingClientRect()
+          return (
+            rect.width > 20 &&
+            rect.height >= 1.5 &&
+            getComputedStyle(element).backgroundColor !== "rgba(0, 0, 0, 0)"
+          )
+        }),
+        wiresAligned: wires.every((element) => {
+          const rect = element.getBoundingClientRect()
+          return near(rect.left) && near(rect.right)
+        }),
+      }
+    })
+    assert.deepEqual(result, {
+      actorCount: 4,
+      lifeCount: 4,
+      actorsOnTop: true,
+      lifelinesAligned: true,
+      wiresVisible: true,
+      wiresAligned: true,
+    })
+  } finally {
+    await browser.close()
+  }
+})
 test("PDF contains selectable text, replay steps and all slide headings", async () => {
   const dest = join(temp, "all.pdf")
   const file = visual + "/examples/deck.json"

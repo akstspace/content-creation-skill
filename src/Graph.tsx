@@ -279,7 +279,9 @@ export function DiagramView({ b }: { b: Diagram }) {
 export function Sequence({ b }: { b: Of<"sequence"> }) {
   const [step, set] = useState(0),
     fixed = useStatic()
-  const { actors, messages } = b
+  const { actors, messages } = b,
+    center = (index: number) => ((index + 0.5) / actors.length) * 100,
+    activeStep = fixed === "print" ? null : messages[step]
   return (
     <>
       <div className="overflow" tabIndex={0} role="region" aria-label={b.title}>
@@ -290,29 +292,48 @@ export function Sequence({ b }: { b: Of<"sequence"> }) {
             gridTemplateColumns: `repeat(${actors.length}, minmax(112px,1fr))`,
           }}
         >
-          {actors.map((a) => (
-            <strong key={a}>{a}</strong>
+          {actors.map((a, i) => (
+            <strong key={a} style={{ gridColumn: i + 1, gridRow: 1 }}>
+              {a}
+            </strong>
+          ))}
+          {actors.map((a, i) => (
+            <span
+              key={"life-" + a}
+              className="lifeline"
+              aria-hidden="true"
+              data-active={!!activeStep && (activeStep[0] === a || activeStep[2] === a)}
+              style={{ gridColumn: i + 1, gridRow: `1 / span ${messages.length + 1}` }}
+            />
           ))}
           {messages.map(([a, v, c], i) => {
             const from = actors.indexOf(a),
               to = actors.indexOf(c),
-              same = from === to
+              same = from === to,
+              left = center(Math.min(from, to)),
+              right = center(Math.max(from, to))
             return (
               <div
                 key={i}
                 className={"message " + (b.type === "swimlane" ? "swim" : "")}
                 data-active={fixed !== "print" && step === i}
-                style={{
-                  gridColumn: Math.min(from, to) + 1 + " / " + (Math.max(from, to) + 2),
-                  gridRow: i + 2,
-                }}
+                style={{ gridColumn: "1 / -1", gridRow: i + 2 }}
               >
                 <span className="sr-only">
                   {a} to {c}{" "}
                 </span>
-                {v}
-                <div className="wire" data-reverse={from > to}>
-                  {same ? <IconArrowBackUp /> : from > to ? <IconArrowLeft /> : <IconArrowRight />}
+                <div
+                  className={"message-body" + (same ? " same" : "")}
+                  style={
+                    same
+                      ? { marginLeft: left + "%", width: "68px" }
+                      : { marginInline: left + "% " + (100 - right) + "%" }
+                  }
+                >
+                  <span className="message-text">{v}</span>
+                  <div className="wire" data-reverse={from > to}>
+                    {same ? <IconArrowBackUp /> : from > to ? <IconArrowLeft /> : <IconArrowRight />}
+                  </div>
                 </div>
               </div>
             )
