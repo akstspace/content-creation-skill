@@ -4,14 +4,14 @@ import { mkdirSync, writeFileSync } from "node:fs"
 import { pathToFileURL } from "node:url"
 import { execFileSync } from "node:child_process"
 import sharp from "sharp"
-import { documentFrom, html, types } from "../skills/sift-visual-explainer/scripts/runtime.mjs"
+import { documentFrom, html, types } from "../skills/sift-content-creation/scripts/runtime.mjs"
 import assert from "node:assert/strict"
 const require = createRequire(import.meta.url)
 const out = ".review/captures"
 mkdirSync(out, { recursive: true })
 const docs = {}
 for (const file of ["cache", "catalog", "deck", "review", "site"]) {
-  const doc = (docs[file] = documentFrom("skills/sift-visual-explainer/examples/" + file + ".json"))
+  const doc = (docs[file] = documentFrom("skills/sift-content-creation/examples/" + file + ".json"))
   writeFileSync(out + "/" + file + ".html", html(doc, file === "catalog"))
 }
 const url = (file) => pathToFileURL(out + "/" + file + ".html").href

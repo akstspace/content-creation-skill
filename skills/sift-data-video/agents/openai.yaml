@@ -1,0 +1,4 @@
+interface:
+  display_name: "Sift Data Video"
+  short_description: "Turn measured data into a chart-led video"
+  default_prompt: "Use $sift-data-video to turn measured data into a chart-led video for my project."

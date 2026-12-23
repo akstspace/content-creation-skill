@@ -1,0 +1,5 @@
+{
+  "title": "Where a lookup goes",
+  "labels": ["Browser", "Cache", "Database"],
+  "lines": ["The browser requests an item.", "A cache hit returns a saved copy.", "On a miss, read from the database."]
+}

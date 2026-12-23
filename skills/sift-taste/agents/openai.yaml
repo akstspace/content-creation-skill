@@ -1,0 +1,4 @@
+interface:
+  display_name: "Sift Taste"
+  short_description: "Review visual hierarchy and motion in Sift content"
+  default_prompt: "Use $sift-taste to review visual hierarchy and motion in Sift content for my project."

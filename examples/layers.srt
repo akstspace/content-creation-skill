@@ -1,0 +1,11 @@
+1
+00:00:00,000 --> 00:00:03,000
+The browser requests an item.
+
+2
+00:00:03,000 --> 00:00:06,000
+A cache hit returns a saved copy.
+
+3
+00:00:06,000 --> 00:00:09,000
+On a miss, read from the database.

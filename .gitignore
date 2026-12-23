@@ -7,3 +7,8 @@ build/
 .env*
 !examples/cache.mp4
 !examples/cache.pdf
+
+!examples/layers.mp4
+!examples/shorts.mp4
+!examples/code-video.mp4
+!examples/data-video.mp4

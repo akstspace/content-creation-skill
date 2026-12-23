@@ -1,0 +1,4 @@
+interface:
+  display_name: "Sift Code Video"
+  short_description: "Animate a code path with line-level evidence"
+  default_prompt: "Use $sift-code-video to animate a code path with line-level evidence for my project."

@@ -1,0 +1,32 @@
+{
+  "title": "Read path",
+  "mode": "deck",
+  "chapters": [
+    {
+      "title": "Follow a cache miss",
+      "seconds": 7,
+      "narration": "The key is missing, so the early return is skipped and the database answers.",
+      "blocks": [
+        {
+          "type": "code-walkthrough",
+          "title": "Look up item 42",
+          "code": "const hit = cache.get(42)\nif (hit !== undefined) return hit\nreturn database.read(42)",
+          "steps": [
+            [
+              1,
+              "No cached entry."
+            ],
+            [
+              2,
+              "The condition is false."
+            ],
+            [
+              3,
+              "Read item 42."
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Sift Three Video"
+  short_description: "Animate three spatial layers in a Three"
+  default_prompt: "Use $sift-three-video to animate three spatial layers in a Three for my project."

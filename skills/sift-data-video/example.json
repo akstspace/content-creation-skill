@@ -1,0 +1,50 @@
+{
+  "title": "Cache timing",
+  "mode": "deck",
+  "chapters": [
+    {
+      "title": "A hit saves 72 milliseconds",
+      "blocks": [
+        {
+          "type": "bars",
+          "title": "Response time for item 42",
+          "unit": "ms",
+          "items": [
+            [
+              "Cold request",
+              84
+            ],
+            [
+              "Cache hit",
+              12
+            ]
+          ],
+          "caption": "The second response takes 72 ms less in this example."
+        }
+      ],
+      "narration": "In this example a fresh copy cuts the wait from 84 to 12 milliseconds.",
+      "seconds": 5
+    },
+    {
+      "title": "Keep the result fresh",
+      "blocks": [
+        {
+          "type": "risks",
+          "title": "Failure modes",
+          "items": [
+            [
+              "Stale reads",
+              "Invalidate on writes."
+            ],
+            [
+              "Cold start",
+              "Warm the top keys."
+            ]
+          ]
+        }
+      ],
+      "narration": "After a write, invalidate the entry so the next reader gets the updated version.",
+      "seconds": 5
+    }
+  ]
+}

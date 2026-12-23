@@ -1,0 +1,7 @@
+1
+00:00:00,000 --> 00:00:06,000
+A leaves first. B moves to the front, and C joins at the back.
+
+2
+00:00:06,000 --> 00:00:11,000
+A stack removes B first because B arrived last.

@@ -6,7 +6,7 @@ import { readFileSync as read, writeFileSync as write, readdirSync, cpSync } fro
 import { gzipSync } from "node:zlib"
 import { join } from "node:path"
 
-const visual = "skills/sift-visual-explainer",
+const visual = "skills/sift-content-creation",
   video = "skills/sift-video-explainer"
 const save = (name, content) => write(visual + "/assets/" + name + ".gz", gzipSync(content, { level: 9 }))
 const load = (path) => read(path, "utf8")
@@ -45,7 +45,7 @@ const notices = [
 save(
   "reader.html",
   `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Sift Visual Explainer</title><style>${css}</style></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Sift Content Creation</title><style>${css}</style></head>
 <body><div id="root"></div><noscript>Enable JavaScript to read the interactive document.</noscript>
 <script type="application/json" id="data">__DOCUMENT__</script><script>${js}</script>
 <!-- ${notices.replaceAll("--", "- -")} --></body></html>`,
@@ -84,7 +84,7 @@ pkg.name = "sift-documentation"
 pkg.scripts = { dev: "vite", build: "tsc --noEmit && vite build", preview: "vite preview" }
 for (const name of Object.keys(pkg.devDependencies)) {
   if (
-    ["playwright", "esbuild", "axe-core", "pdfjs-dist", "sharp", "prettier"].includes(name) ||
+    ["three", "playwright", "esbuild", "axe-core", "pdfjs-dist", "sharp", "prettier"].includes(name) ||
     name.includes("installer/")
   )
     delete pkg.devDependencies[name]

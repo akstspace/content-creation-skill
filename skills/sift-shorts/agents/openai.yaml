@@ -1,0 +1,4 @@
+interface:
+  display_name: "Sift Shorts"
+  short_description: "Create portrait explainers for mobile viewing"
+  default_prompt: "Use $sift-shorts to create portrait explainers for mobile viewing for my project."

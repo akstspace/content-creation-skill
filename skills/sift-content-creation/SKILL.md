@@ -1,12 +1,16 @@
 ---
-name: sift-visual-explainer
+name: sift-content-creation
 description: Create an interactive visual explanation, diagram, slide deck, PDF, or searchable Vite and React documentation site using Sift Design. Use for architecture, code and plan reviews, comparisons, tutorials, data stories, and project recaps when the user wants a visual artifact.
 license: MIT
 ---
 
-# Sift Visual Explainer
+# Sift Content Creation
 
 Based on [Visual Explainer](https://github.com/nicobailon/visual-explainer) by **Nico Bailon and contributors**, © 2025 Nico Bailon. Retain the [original license](licenses/visual-explainer.txt) and visible credit. [Sift Design](https://github.com/akstspace/sift-design) supplies the default light and dark UI.
+
+## Choose a format
+
+For a film use sift-video-explainer. Use sift-shorts for portrait clips, sift-code-video for execution traces, sift-data-video for measured comparisons and sift-three-video for three spatial layers. Apply sift-taste for a visual critique if installed. Keep video silent unless the user approves the exact script, voice and provider. For guides, PDFs, decks and sites continue here.
 
 ## Decide what to show
 

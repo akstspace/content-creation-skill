@@ -1,11 +1,11 @@
 1
-00:00:00,000 --> 00:00:05,000
+00:00:00,000 --> 00:00:06,000
 The catalog checks the cache. Only a miss needs a database read.
 
 2
-00:00:05,000 --> 00:00:10,000
+00:00:06,000 --> 00:00:11,917
 In this example a fresh copy cuts the wait from 84 to 12 milliseconds.
 
 3
-00:00:10,000 --> 00:00:15,000
+00:00:11,917 --> 00:00:17,917
 After a write, invalidate the entry so the next reader gets the updated version.

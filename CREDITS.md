@@ -10,10 +10,12 @@ Credit goes to Nico and the original contributors for the agent skill concept, f
 
 The [Sift Design contributors](https://github.com/akstspace/sift-design) created the palettes, typography, spacing, motion settings and animated React components. This project uses the original files in [tokens](tokens) and [packages/ui](packages/ui) from [Sift Design revision c069e14](https://github.com/akstspace/sift-design/tree/c069e147fd010e7c4c3dc5e0386ddee56b779259). See the [Sift license](licenses/Sift-Design.txt), [original credits](licenses/Sift-Credits.md) and [shadcn license](licenses/shadcn.txt).
 
-Albert Sans, IBM Plex Sans and IBM Plex Mono are distributed under the licenses in [tokens/fonts](tokens/fonts). The reader uses React, Motion, Radix, Tailwind, Tabler Icons, Dagre and Recharts. Bundled notices accompany the generated HTML. The validator uses [Zod](skills/sift-visual-explainer/licenses/Zod.txt).
+Albert Sans, IBM Plex Sans and IBM Plex Mono are distributed under the licenses in [tokens/fonts](tokens/fonts). The reader uses React, Motion, Radix, Tailwind, Tabler Icons, Dagre and Recharts. Bundled notices accompany the generated HTML. The validator uses [Zod](skills/sift-content-creation/licenses/Zod.txt).
 
 ## Export and review tools
 
 Thanks to the maintainers of Vite, Playwright, FFmpeg, [edge-tts](https://github.com/rany2/edge-tts), [ElevenLabs CLI](https://github.com/elevenlabs/cli), axe-core, PDF.js and [Impeccable](https://github.com/pbakaus/impeccable) by Paul Bakaus. Speech tools are optional and use the reader's own provider setup.
 
 New contributions use the [MIT license](LICENSE). Retain all applicable upstream notices when redistributing.
+
+The layered video uses [Three.js](https://github.com/mrdoob/three.js) under its MIT license. The cache example narration was synthesized with Microsoft Edge TTS using en-US-AriaNeural. See [related creative skills](docs/influences.md) for additional influences.

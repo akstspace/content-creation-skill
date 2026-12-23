@@ -11,13 +11,13 @@ import {
   types,
   browserPage,
   ready,
-} from "../skills/sift-visual-explainer/scripts/runtime.mjs"
+} from "../skills/sift-content-creation/scripts/runtime.mjs"
 import { plan } from "../skills/sift-video-explainer/scripts/voice.mjs"
 import { createRequire } from "node:module"
 const require = createRequire(import.meta.url)
 const temp = mkdtempSync(join(tmpdir(), "sift-test-"))
 after(() => rmSync(temp, { recursive: true, force: true }))
-const visual = resolve("skills/sift-visual-explainer"),
+const visual = resolve("skills/sift-content-creation"),
   video = resolve("skills/sift-video-explainer")
 const src = visual + "/examples/cache.json",
   render = visual + "/scripts/render.mjs",
@@ -333,4 +333,33 @@ test("a silent portrait video includes captions but no audio track", () => {
   const [{ width, height, nb_frames }] = streams
   assert.deepEqual([width, height, Number(nb_frames)], [1080, 1920, 264])
   assert.match(readFileSync(join(temp, "queue.srt"), "utf8"), /00:00:06,000 --> 00:00:11,000/)
+})
+
+test("specialist video templates validate with the shared renderer", () => {
+  for (const skill of ["shorts", "code-video", "data-video"])
+    assert.match(cli(movie, "skills/sift-" + skill + "/example.json", "--check"), /Valid/)
+})
+test("published videos have matching subtitle endpoints and expected soundtracks", () => {
+  for (const name of ["cache", "layers", "shorts", "code-video", "data-video"]) {
+    const path = "examples/" + name
+    const { streams, format } = JSON.parse(
+      execFileSync(require("@ffprobe-installer/ffprobe").path, [
+        "-v",
+        "error",
+        "-show_streams",
+        "-show_format",
+        "-of",
+        "json",
+        path + ".mp4",
+      ]),
+    )
+    assert.equal(streams.find((s) => s.codec_type === "video").width, name === "shorts" ? 1080 : 1920)
+    const audio = streams.find((s) => s.codec_type === "audio")
+    assert.equal(audio?.codec_name, name === "cache" ? "aac" : undefined)
+    if (audio) assert.ok(Math.abs(+audio.duration - format.duration) < 0.1)
+    const end = readFileSync(path + ".srt", "utf8")
+      .match(/--> 00:00:[\d,]+/g)
+      .at(-1)
+    assert.ok(Math.abs(+end.slice(-6).replace(",", ".") - format.duration) < 0.1)
+  }
 })
