@@ -6,7 +6,7 @@ Turn the same editable source into an offline HTML guide, a slide deck, a PDF, a
 
 ![A Sift guide comparing cache response times with a bar chart and a response-time line plot](examples/guide.png)
 
-[Download the interactive catalog](https://raw.githubusercontent.com/akstspace/sift-visual-explainer/main/examples/catalog.html) · [Read the PDF](examples/cache.pdf) · [Download the Edge TTS narrated MP4](https://raw.githubusercontent.com/akstspace/sift-visual-explainer/main/examples/cache.mp4) · [Get the subtitles](examples/cache.srt)
+[Download the interactive catalog](https://raw.githubusercontent.com/akstspace/sift-content-creation/main/examples/catalog.html) · [Read the PDF](examples/cache.pdf) · [Download the Edge TTS narrated MP4](https://raw.githubusercontent.com/akstspace/sift-content-creation/main/examples/cache.mp4) · [Get the subtitles](examples/cache.srt)
 
 Save the catalog as an HTML file and open it in a browser. Search **Contents** for a topic, try a figure, then choose **View JSON** to copy its source. The examples use fictional data.
 
@@ -26,11 +26,11 @@ The cache clip uses Microsoft Edge TTS with en-US-AriaNeural. The remaining clip
 
 ## Install the skills
 
-The main skill was renamed from `sift-visual-explainer` to `sift-content-creation`. The repository URL stays the same. Disable the old skill after migrating any local edits. The shorts, code and data workflows use the video explainer renderer. Keep the checkout for the Three.js renderer and its shared Sift tokens. To install all seven in Codex from a fresh location on macOS or Linux, run the following.
+The repository and main skill were renamed from `sift-visual-explainer` to `sift-content-creation`. Run `git remote set-url origin https://github.com/akstspace/sift-content-creation.git` in existing checkouts. Disable the old skill after migrating any local edits. The shorts, code and data workflows use the video explainer renderer. Keep the checkout for the Three.js renderer and its shared Sift tokens. To install all seven in Codex from a fresh location on macOS or Linux, run the following.
 
 ```sh
-git clone https://github.com/akstspace/sift-visual-explainer.git
-cd sift-visual-explainer
+git clone https://github.com/akstspace/sift-content-creation.git
+cd sift-content-creation
 mkdir -p "$HOME/.codex/skills"
 cp -R skills/sift-* "$HOME/.codex/skills/"
 ```
