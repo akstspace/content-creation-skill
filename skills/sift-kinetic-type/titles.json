@@ -1,0 +1,35 @@
+{
+  "title": "Sound check",
+  "format": "portrait",
+  "fps": 30,
+  "score": "bells",
+  "seed": 42,
+  "scenes": [
+    {
+      "id": "rise",
+      "kind": "cascade",
+      "name": "RISE",
+      "theme": "light",
+      "palette": "lagoon",
+      "frames": 90
+    },
+    {
+      "id": "repeat",
+      "kind": "split",
+      "name": "REPEAT",
+      "theme": "dark",
+      "palette": "pollen",
+      "frames": 90,
+      "transition": "wipe"
+    },
+    {
+      "id": "echo",
+      "kind": "echo",
+      "name": "ECHO",
+      "theme": "light",
+      "palette": "clay",
+      "frames": 90,
+      "transition": "iris"
+    }
+  ]
+}

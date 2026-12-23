@@ -1,0 +1,36 @@
+{
+  "title": "Bend and return",
+  "format": "square",
+  "fps": 24,
+  "score": "silent",
+  "seed": 108,
+  "scenes": [
+    {
+      "id": "paths",
+      "kind": "weave",
+      "name": "Paths",
+      "theme": "light",
+      "palette": "ink",
+      "frames": 120,
+      "density": 112
+    },
+    {
+      "id": "tangle",
+      "kind": "braid",
+      "name": "Tangle",
+      "theme": "light",
+      "palette": "ink",
+      "frames": 120,
+      "density": 75
+    },
+    {
+      "id": "rose",
+      "kind": "bloom",
+      "name": "Compass rose",
+      "theme": "light",
+      "palette": "ink",
+      "frames": 120,
+      "density": 54
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "title": "Resonance",
+  "format": "wide",
+  "fps": 24,
+  "score": "bells",
+  "seed": 71,
+  "scenes": [
+    {
+      "id": "pulse",
+      "name": "Pulse",
+      "kind": "iris",
+      "theme": "dark",
+      "palette": "pollen",
+      "density": 138,
+      "frames": 96,
+      "layout": "plate",
+      "caption": "A single curve, repeated around a point."
+    },
+    {
+      "id": "current",
+      "name": "Current",
+      "kind": "current",
+      "theme": "light",
+      "palette": "lagoon",
+      "density": 112,
+      "frames": 96,
+      "transition": "wipe",
+      "layout": "plate",
+      "caption": "Shift each line a little and a wave appears."
+    },
+    {
+      "id": "knot",
+      "name": "Knot",
+      "kind": "braid",
+      "theme": "dark",
+      "palette": "violet",
+      "density": 136,
+      "frames": 96,
+      "transition": "iris",
+      "layout": "plate",
+      "caption": "Tilt the circles and a knot turns in space."
+    },
+    {
+      "id": "flower",
+      "name": "Bloom",
+      "kind": "bloom",
+      "theme": "light",
+      "palette": "clay",
+      "density": 108,
+      "frames": 96,
+      "transition": "dissolve",
+      "layout": "plate",
+      "caption": "Turn each ripple into a petal."
+    },
+    {
+      "id": "chord",
+      "name": "Chord",
+      "kind": "chord",
+      "theme": "dark",
+      "palette": "lagoon",
+      "density": 74,
+      "frames": 96,
+      "transition": "iris",
+      "layout": "plate",
+      "caption": "Two rhythms draw one continuous line."
+    }
+  ]
+}

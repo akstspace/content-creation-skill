@@ -1,0 +1,4 @@
+interface:
+  display_name: "Sift Code Art"
+  short_description: "Design reproducible generative art editions"
+  default_prompt: "Use $sift-code-art to turn wind into a series of seeded vector prints."

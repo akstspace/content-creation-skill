@@ -1,0 +1,85 @@
+{
+  "results": [
+    {
+      "state": "desk-light",
+      "width": 1440,
+      "theme": "light",
+      "reduced": false,
+      "overflow": 0,
+      "violations": []
+    },
+    {
+      "state": "desk-dark",
+      "width": 1440,
+      "theme": "dark",
+      "reduced": false,
+      "overflow": 0,
+      "violations": []
+    },
+    {
+      "state": "variables-dark",
+      "width": 1440,
+      "theme": "dark",
+      "reduced": false,
+      "overflow": 0,
+      "violations": []
+    },
+    {
+      "state": "variables-light",
+      "width": 1440,
+      "theme": "light",
+      "reduced": false,
+      "overflow": 0,
+      "violations": []
+    },
+    {
+      "state": "phone-light",
+      "width": 390,
+      "theme": "light",
+      "reduced": true,
+      "overflow": 0,
+      "violations": []
+    },
+    {
+      "state": "phone-dark",
+      "width": 390,
+      "theme": "dark",
+      "reduced": true,
+      "overflow": 0,
+      "violations": []
+    },
+    {
+      "state": "phone-timeline",
+      "width": 390,
+      "theme": "dark",
+      "reduced": true,
+      "overflow": 0,
+      "violations": []
+    },
+    {
+      "state": "phone-assets",
+      "width": 390,
+      "theme": "dark",
+      "reduced": true,
+      "overflow": 0,
+      "violations": []
+    },
+    {
+      "state": "phone-variables",
+      "width": 390,
+      "theme": "dark",
+      "reduced": true,
+      "overflow": 0,
+      "violations": []
+    },
+    {
+      "state": "phone-all",
+      "width": 390,
+      "theme": "dark",
+      "reduced": true,
+      "overflow": 0,
+      "violations": []
+    }
+  ],
+  "errors": []
+}

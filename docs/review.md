@@ -33,3 +33,20 @@ The design critique and technical inspection were performed by one reviewer. The
 ## Limits
 
 These checks cover the bundled examples in headless Chromium. Real devices, other browser engines, screen readers, live speech quality and provider billing were outside the test. Large user-supplied diagrams, tables and captions still need review. Chromium controls the PDF outline title text and post-processes footer fonts with a system fallback. The exported site bundles the chart and diagram libraries, so Vite reports a large JavaScript chunk. No changes to shared Sift tokens or kit sources were needed.
+
+## Sift Frames and Studio
+
+The main review followed one edit from a seeded sketch to an exported movie. The confirmation pass checked the offline sketchbook and the native browser editor separately. The same reviewer inspected both. The Impeccable detector returned no findings for the Frames interface and Studio shell. Shared kit and token files stayed unchanged.
+
+| Finding | Fix and verification |
+| --- | --- |
+| The wide workspace clipped the picture and transport on a phone | At narrow widths the editor opens a single dock group. Panel shortcuts preserve access to the other groups. The [390px preview](review/studio/phone-light.png) and [timeline](review/studio/phone-timeline.png) show the result. All deliberately retains the scrollable desktop workspace. |
+| The native timeline, speed control, variables and assets had incomplete names or nested actions | Separate the action targets, label fields, expose sash positions and give focused tabs a Delete shortcut. Compare the visible names with the accessible names in both themes. |
+| The audio lane could fail to draw a waveform | Pass the local FFmpeg and FFprobe executables through the native launcher. Check the waveform, playback, seeking and an encoded AAC track. |
+| Forced colors and reduced motion needed separate treatment | Use system colors for sketchbook controls and hold the artwork under reduced motion. Verify single-frame stepping changes the clock while the picture stays still. Studio reduces interface motion while preserving the authored film during playback. |
+
+- The [sketchbook audit](review/frames/audit.json) covers 45 Chromium states across five projects. Both palettes, 390px, reduced motion, forced colors, enlarged text, a failed import, editing and frame stepping are included. View [desktop](review/frames/light-1280-start.png) and [phone](review/frames/dark-390-start.png) captures.
+- The [Studio audit](review/studio/audit.json) covers 10 Chromium states, including both palettes and reduced motion at 390px. See [light](review/studio/desk-light.png), [dark](review/studio/desk-dark.png) and [phone after saving a title](review/studio/phone-dark.png). The test verifies 11 clips, Play and Pause, a seek to frame 192, a step to 193, a variable edit, Set default, undo, redo and reload. Its native export check verifies a 24-frame H.264 movie and AAC audio.
+- Both new reports show zero axe violations, page overflow or recorded runtime errors in the captured states. These are sampled workflows. Full coverage of every upstream panel, assistive technology and physical device remains unverified.
+- The full native export of *Resonance* was checked separately at 1920×1080, 480 frames and 20 seconds of picture and AAC. Sampled motion strips show [Resonance](review/frames/resonance-strip.jpg), [Alignment](review/frames/alignment-strip.jpg) and [Sound check](review/frames/type-strip.jpg). The downloadable Resonance preview is 960×540 to keep the repository small.
+- The single-clip HyperFrames export passed lint and a six-frame snapshot check. The editable five-scene import had zero lint errors and one file-density warning. It keeps the five scenes on one timeline. Hardware plotting, the separate desktop application and external services were outside this review.

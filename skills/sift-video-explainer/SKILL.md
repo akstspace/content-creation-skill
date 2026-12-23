@@ -8,6 +8,8 @@ license: MIT
 
 Adapted from the video and visual storytelling workflows in [Visual Explainer](https://github.com/nicobailon/visual-explainer) by **Nico Bailon and contributors**, © 2025 Nico Bailon. Retain the [original license](licenses/visual-explainer.txt). The renderer uses [Sift Design](https://github.com/akstspace/sift-design).
 
+Use sift-frames for generative motion graphics or sift-studio for a native HyperFrames editing timeline. Import a finished lesson as media in Studio. A lesson JSON file uses a different format from a Sift Frames project.
+
 ## Storyboard
 
 Set `SKILL` to this skill's absolute directory. Read [cache.json](examples/cache.json) for a graph replay or [queue.json](examples/queue.json) for a changing data structure. The skill is self-contained. Choose figure types from [components.md](references/components.md), look up worked blocks in [catalog.json](examples/catalog.json), and use [schema.json](references/schema.json) for exact fields.

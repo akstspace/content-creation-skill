@@ -1,0 +1,4 @@
+interface:
+  display_name: "Sift Kinetic Type"
+  short_description: "Choreograph words in time for title sequences"
+  default_prompt: "Use $sift-kinetic-type to build a looping type study around a short phrase."

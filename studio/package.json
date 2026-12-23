@@ -1,0 +1,12 @@
+{
+  "name": "@sift-content/studio",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hyperframes/studio": "0.10.63",
+    "hyperframes": "0.10.63",
+    "zustand": "^5.0.10",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Sift Frames Studio"
+  short_description: "Edit video projects in the full local browser studio"
+  default_prompt: "Use $sift-studio to open this film as editable scenes and verify the exported video."

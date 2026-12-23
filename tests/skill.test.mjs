@@ -246,6 +246,8 @@ test("consent is specific to script, provider and voice and never inferred", () 
 test("both CLI adapters produce synchronized AAC using only local stand-ins", async () => {
   const tools = join(temp, "mock")
   mkdirSync(tools)
+  // Extensionless CLI doubles need CommonJS even when TMPDIR is inside an ESM checkout.
+  writeFileSync(join(tools, "package.json"), JSON.stringify({ type: "commonjs" }))
   const ffmpeg = require("@ffmpeg-installer/ffmpeg").path,
     probe = require("@ffprobe-installer/ffprobe").path
   const input = join(temp, "scene.json")

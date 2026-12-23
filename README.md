@@ -1,6 +1,6 @@
 # Sift Content Creation
 
-Turn the same editable source into an offline HTML guide, a slide deck, a PDF, a Vite and React documentation site, or a captioned video.
+Build interactive guides, PDFs, slide decks, React documentation sites and captioned videos. Use Sift Frames to draw with code, animate a title, or edit a scored film on a multitrack timeline.
 
 **Based on [Visual Explainer](https://github.com/nicobailon/visual-explainer) by Nico Bailon and contributors.** Nico created the original agent skill, visual explanation approach and workflows. This independent adaptation uses [Sift Design](https://github.com/akstspace/sift-design) for the reader, diagrams, interactive controls and motion. See [credits and licenses](CREDITS.md).
 
@@ -9,6 +9,30 @@ Turn the same editable source into an offline HTML guide, a slide deck, a PDF, a
 [Download the interactive catalog](https://raw.githubusercontent.com/akstspace/sift-content-creation/main/examples/catalog.html) · [Read the PDF](examples/cache.pdf) · [Download the Edge TTS narrated MP4](https://raw.githubusercontent.com/akstspace/sift-content-creation/main/examples/cache.mp4) · [Get the subtitles](examples/cache.srt)
 
 Save the catalog as an HTML file and open it in a browser. Search **Contents** for a topic, try a figure, then choose **View JSON** to copy its source. The examples use fictional data.
+
+## Play Sift Frames
+
+[Download the offline sketchbook](https://raw.githubusercontent.com/akstspace/sift-content-creation/main/examples/frames/studio.html) · [Play Resonance with sound](https://raw.githubusercontent.com/akstspace/sift-content-creation/main/examples/frames/resonance.mp4) · [Get the captions](examples/frames/resonance.srt) · [Open the Studio guide](docs/frames.md)
+
+Save the sketchbook as HTML, open it locally and press **Play**. Switch between five projects, change a drawing’s seed or density, scrub to a frame and save the result as SVG. **Save project** downloads editable JSON. The sketchbook keeps changes in memory until you save them.
+
+![Sift Frames showing Pulse with a five-scene filmstrip and editable drawing controls](docs/review/frames/light-1280-start.png)
+
+### Edit the film in Studio
+
+Sift Frames Studio integrates [HeyGen’s full HyperFrames browser editor](https://github.com/heygen-com/hyperframes/blob/main/packages/studio/README.md) with Sift Design. The demo opens as five scene clips, five caption clips and a synthesized score. Use the timeline, preview, source editor, inspector, variables, media tools, history and export in the same workspace.
+
+From a checkout, use Node 24 or Node 22.19+ and run the following commands.
+
+```sh
+npm ci
+npx playwright install chromium
+npm run studio -- --open
+```
+
+The first launch builds Studio. Later launches resume edits in `build/studio/resonance`. The server listens on the loopback interface. Keep its signed launch link private and stop it with Ctrl+C. Use trusted projects only. On a phone, the panel shortcuts let you switch views. **All** opens the wide workspace with internal scrolling.
+
+![Sift Frames Studio in dark mode showing a preview, clip inspector and three tracks including the sound waveform](docs/review/studio/desk-dark.png)
 
 ## Choose a skill
 
@@ -20,13 +44,18 @@ Save the catalog as an HTML file and open it in a browser. Search **Contents** f
 | [sift-data-video](skills/sift-data-video/SKILL.md) | Chart comparisons and their limits | [Cache timing](examples/data-video.mp4) |
 | [sift-code-video](skills/sift-code-video/SKILL.md) | Line-by-line execution | [A cache miss](examples/code-video.mp4) |
 | [sift-three-video](skills/sift-three-video/SKILL.md) | Three.js exploded views with three labeled layers | [Lookup layers](examples/layers.mp4) |
+| [sift-frames](skills/sift-frames/SKILL.md) | Keyframes, loops, graphics and original music | [Alignment](examples/frames/alignment.mp4) |
+| [sift-studio](skills/sift-studio/SKILL.md) | Timeline editing, media, variables and native export | [Edit Resonance](docs/frames.md) |
+| [sift-code-art](skills/sift-code-art/SKILL.md) | Seeded generative art and editable vector editions | [Wind atlas](examples/frames/wind.png) |
+| [sift-kinetic-type](skills/sift-kinetic-type/SKILL.md) | Animated lettering and title sequences | [Sound check](examples/frames/type.mp4) |
+| [sift-plotter](skills/sift-plotter/SKILL.md) | Single-pen A4 drawings | [Compass rose](examples/frames/compass.svg) |
 | [sift-taste](skills/sift-taste/SKILL.md) | Sift art direction, typography, motion and accessibility critique | [Review](docs/review.md) |
 
-The cache clip uses Microsoft Edge TTS with en-US-AriaNeural. The remaining clips are silent with captions. Each MP4 has a matching SRT in [examples](examples). See the [research notes](docs/influences.md) for related skills and design decisions.
+The cache clip uses Microsoft Edge TTS with en-US-AriaNeural. The other lesson videos are silent with captions. The [Frames films](examples/frames) have locally synthesized music. Captioned films include SRT files. See the [research notes](docs/influences.md) for related skills and design decisions.
 
 ## Install the skills
 
-The repository and main skill were renamed from `sift-visual-explainer` to `sift-content-creation`. Run `git remote set-url origin https://github.com/akstspace/sift-content-creation.git` in existing checkouts. Disable the old skill after migrating any local edits. The shorts, code and data workflows use the video explainer renderer. Keep the checkout for the Three.js renderer and its shared Sift tokens. To install all seven in Codex from a fresh location on macOS or Linux, run the following.
+The repository and main skill were renamed from `sift-visual-explainer` to `sift-content-creation`. Run `git remote set-url origin https://github.com/akstspace/sift-content-creation.git` in existing checkouts. Disable the old skill after migrating any local edits. The shorts, code and data workflows use the video explainer renderer. Keep the checkout for Studio, the Three.js renderer and browser exports. The art, type and plotter skills use the adjacent sift-frames renderer. To install all twelve in Codex from a fresh location on macOS or Linux, run the following.
 
 ```sh
 git clone https://github.com/akstspace/sift-content-creation.git
@@ -43,9 +72,13 @@ Restart the agent or reload its skills. Try one of these prompts.
 
 > Use $sift-video-explainer to explain a queue in three scenes. Make a portrait MP4 with captions. Ask me before using online speech.
 
+> Use $sift-frames and $sift-studio to animate a pendulum. Start with the arc, then add the bob and a label at each turning point. Give me an editable timeline and a film I can play.
+
+> Use $sift-code-art and $sift-plotter to draw three wind fields from one seed. Show me the differences and prepare the clearest one for a single pen.
+
 ## Render an example
 
-Use Node 22.13+ or 24. HTML output and site scaffolding need only Node. The prebuilt assets are included. The renderer refuses to overwrite existing destinations.
+Use Node 22.19+ or 24 for the whole repository. HTML output and site scaffolding need only Node. The prebuilt assets are included. The renderer refuses to overwrite existing destinations.
 
 ```sh
 visual=skills/sift-content-creation
@@ -118,6 +151,8 @@ npm run build
 npm test
 npm run test:site
 npm run review
+npm run review:frames
+npm run review:studio
 ```
 
 The site test installs dependencies in a temporary directory. Browser checks use Chromium. Tests substitute local tone generators for both speech providers. See the [review record](docs/review.md) for scope, evidence and limitations.

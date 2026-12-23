@@ -1,0 +1,19 @@
+1
+00:00:00,000 --> 00:00:04,000
+A single curve, repeated around a point.
+
+2
+00:00:04,000 --> 00:00:08,000
+Shift each line a little and a wave appears.
+
+3
+00:00:08,000 --> 00:00:12,000
+Tilt the circles and a knot turns in space.
+
+4
+00:00:12,000 --> 00:00:16,000
+Turn each ripple into a petal.
+
+5
+00:00:16,000 --> 00:00:20,000
+Two rhythms draw one continuous line.

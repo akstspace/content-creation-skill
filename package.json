@@ -5,14 +5,22 @@
   "type": "module",
   "workspaces": [
     "tokens",
-    "packages/*"
+    "packages/*",
+    "studio"
   ],
   "scripts": {
-    "build": "node scripts/build.mjs",
-    "typecheck": "tsc --noEmit",
+    "build": "node scripts/build.mjs && node scripts/build-frames.mjs && node studio/build.mjs",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p frames && tsc --noEmit -p studio",
     "test": "node --test tests/*.test.mjs",
     "review": "node scripts/review.mjs",
-    "test:site": "node scripts/test-site.mjs"
+    "test:site": "node scripts/test-site.mjs",
+    "frames": "node skills/sift-frames/scripts/frames.mjs",
+    "build:frames": "node scripts/build-frames.mjs",
+    "demo:frames": "node scripts/demo-frames.mjs",
+    "review:frames": "node scripts/review-frames.mjs",
+    "studio": "node studio/launch.mjs",
+    "build:studio": "node studio/build.mjs",
+    "review:studio": "node scripts/review-studio.mjs"
   },
   "devDependencies": {
     "@dagrejs/dagre": "3.1.5",
@@ -44,5 +52,9 @@
     "typescript": "7.0.2",
     "vite": "8.4.5",
     "zod": "^4.6.7"
+  },
+  "overrides": {
+    "domutils": "4.1.2",
+    "css-what": "8.1.0"
   }
 }

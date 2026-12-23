@@ -10,7 +10,9 @@ Based on [Visual Explainer](https://github.com/nicobailon/visual-explainer) by *
 
 ## Choose a format
 
-For a film use sift-video-explainer. Use sift-shorts for portrait clips, sift-code-video for execution traces, sift-data-video for measured comparisons and sift-three-video for three spatial layers. Apply sift-taste for a visual critique if installed. Keep video silent unless the user approves the exact script, voice and provider. For guides, PDFs, decks and sites continue here.
+For motion graphics, adjustable loops and an offline player use sift-frames. For the full local HyperFrames editor, timeline, source, assets and rendering use sift-studio. Use sift-code-art for generative vector editions, sift-plotter for single-pen print files and sift-kinetic-type for animated titles.
+
+For a narrated lesson use sift-video-explainer. Use sift-shorts for portrait clips, sift-code-video for execution traces, sift-data-video for measured comparisons and sift-three-video for three spatial layers. Apply sift-taste for a visual critique if installed. Keep narration off unless the user approves the exact script, voice and provider. For guides, PDFs, decks and sites continue here.
 
 ## Decide what to show
 

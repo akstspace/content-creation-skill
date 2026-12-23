@@ -71,6 +71,7 @@ for (const dir of ["src", "tokens", "packages/ui", "licenses"]) {
     if (
       !/\.(?:tsx?|css|woff2|json|md|txt)$/.test(path) ||
       path.includes("node_modules") ||
+      path === "licenses/HyperFrames.txt" ||
       path === "src/offline.ts"
     )
       continue
@@ -81,6 +82,8 @@ const add = (path, text) => (files[path] = Buffer.from(text).toString("base64"))
 for (const f of ["tsconfig.json", "LICENSE"]) add(f, load(f))
 const pkg = JSON.parse(load("package.json"))
 pkg.name = "sift-documentation"
+pkg.workspaces = ["tokens", "packages/*"]
+delete pkg.overrides
 pkg.scripts = { dev: "vite", build: "tsc --noEmit && vite build", preview: "vite preview" }
 for (const name of Object.keys(pkg.devDependencies)) {
   if (

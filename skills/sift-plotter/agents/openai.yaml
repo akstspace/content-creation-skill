@@ -1,0 +1,4 @@
+interface:
+  display_name: "Sift Plotter"
+  short_description: "Draw single-pen SVG line art for paper"
+  default_prompt: "Use $sift-plotter to design a pen-ready A4 drawing with a clear paper margin."

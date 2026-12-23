@@ -7,3 +7,5 @@ examples/catalog.html -diff linguist-generated=true
 skills/*/references/schema.json linguist-generated=true
 tokens/** linguist-vendored=true
 packages/ui/** linguist-vendored=true
+examples/frames/studio.html -diff linguist-generated=true
+examples/frames/*.svg -diff linguist-generated=true

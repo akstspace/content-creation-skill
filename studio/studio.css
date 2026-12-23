@@ -1,0 +1,206 @@
+@import "@sift-design/tokens/fonts.css";
+@import "@sift-design/tokens/tokens.css";
+
+/* Map the editor's public theme roles without changing the project iframe. */
+html:root {
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-code);
+  --color-bg-0: var(--ground);
+  --color-bg-1: var(--ground);
+  --color-bg-2: var(--surface);
+  --color-surface: var(--surface);
+  --color-surface-alt: var(--subtle);
+  --color-input: var(--surface);
+  --color-raised: var(--surface);
+  --color-text-0: var(--ink);
+  --color-text-1: var(--ink);
+  --color-text-2: var(--ink);
+  --color-text-body: var(--ink);
+  --color-text-3: var(--muted);
+  --color-text-4: var(--muted);
+  --color-text-5: var(--muted);
+  --color-text-muted: var(--muted);
+  --color-text-off: var(--muted);
+  --color-border: var(--line);
+  --color-border-strong: var(--control-line);
+  --color-border-input: var(--control-line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent);
+  --color-accent-hover: var(--primary);
+  --color-on-accent: var(--surface);
+  --color-selection: var(--cat-8);
+  --color-playhead: var(--danger);
+  --color-danger: var(--danger);
+  --color-danger-ink: var(--danger);
+  --color-warning-ink: var(--warn);
+  --color-on: var(--accent-soft);
+  --color-hover: var(--tint);
+  --color-press: var(--tint-strong);
+  --color-ring: var(--focus-ring);
+  --duration-press: var(--dur-instant);
+  --duration-hover: var(--dur-quick);
+  --duration-open: var(--dur-base);
+  --duration-close: var(--dur-quick);
+  --duration-expand: var(--dur-move);
+  --duration-focus: var(--dur-instant);
+}
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  width: 100%;
+  background: var(--ground);
+  font-family: var(--font-body);
+  color: var(--ink);
+}
+#root {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#sift-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  background: var(--surface);
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
+  padding: 6px 14px;
+  gap: 8px;
+}
+#sift-bar h1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  letter-spacing: -0.035em;
+  font-weight: 730;
+  margin-right: auto;
+}
+#sift-bar svg {
+  color: var(--accent);
+}
+#sift-bar a,
+#sift-bar button {
+  padding: 4px 10px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: background-color var(--dur-quick);
+}
+#sift-bar a {
+  color: var(--accent);
+}
+#sift-bar button {
+  background: var(--subtle);
+}
+#sift-bar :is(a, button):hover {
+  background: var(--hover);
+}
+#sift-bar :focus-visible {
+  outline: 2px solid var(--accent);
+}
+#workspace {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#desk {
+  width: 100%;
+  height: 100%;
+  min-width: 1000px;
+  min-height: 630px;
+}
+@media (max-width: 520px) {
+  #sift-bar {
+    padding: 6px 8px;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  #sift-bar h1 {
+    font-size: 14px;
+  }
+  #sift-bar :is(a, button) {
+    padding-inline: 5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #root * {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0s !important;
+  }
+}
+/* The player deck always uses a dark background, even inside a paper workspace. */
+.hf-scrubber-deck {
+  --color-neutral-100: var(--oatmeal);
+  --color-neutral-200: var(--oatmeal);
+  --color-neutral-300: var(--oatmeal);
+  --color-neutral-400: var(--sea);
+  --color-neutral-500: var(--sea);
+  --color-neutral-600: var(--sea);
+  --color-text-off: var(--sea);
+  --color-text-muted: var(--sea);
+  --color-text-0: var(--oatmeal);
+  --color-text-2: var(--oatmeal);
+  --color-text-4: var(--sea);
+  --color-text-5: var(--sea);
+}
+#desk .bg-neutral-800.text-neutral-500 {
+  background: var(--subtle);
+  color: var(--ink);
+}
+.sift-field {
+  display: block;
+}
+.sift-field input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+}
+#sift-panels {
+  display: none;
+}
+#desk [data-testid="header-open-in-desktop"] {
+  filter: grayscale(1);
+}
+@media (max-width: 999px) {
+  #sift-panels {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+  }
+  #sift-panels button {
+    padding: 10px 4px;
+    font-size: 13px;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  #sift-panels button:hover,
+  #sift-panels button:focus-visible {
+    color: var(--accent);
+    background: var(--subtle);
+  }
+  #workspace.one-panel #desk {
+    min-width: 360px;
+  }
+  #workspace.one-panel #desk .h-10.justify-between.shrink-0.bg-surface {
+    gap: 12px;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  #workspace.one-panel #desk .h-10.justify-between.shrink-0.bg-surface > * {
+    flex-shrink: 0;
+  }
+  #workspace.one-panel .hf-scrubber-deck > .grid {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 6px;
+    height: auto;
+  }
+  #workspace.one-panel .hf-scrubber-deck > .grid > :last-child {
+    grid-column: 1/-1;
+    justify-self: center;
+  }
+}

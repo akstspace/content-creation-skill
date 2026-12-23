@@ -1,0 +1,4 @@
+interface:
+  display_name: "Sift Frames"
+  short_description: "Compose, scrub and render motion graphics"
+  default_prompt: "Use $sift-frames to create a scored, seekable short film with a storyboard and MP4."

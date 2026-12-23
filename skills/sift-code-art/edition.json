@@ -1,0 +1,45 @@
+{
+  "title": "Wind atlas",
+  "format": "square",
+  "fps": 24,
+  "score": "silent",
+  "seed": 306,
+  "scenes": [
+    {
+      "id": "eddy",
+      "kind": "drift",
+      "name": "Eddy",
+      "theme": "light",
+      "palette": "lagoon",
+      "frames": 144,
+      "density": 136
+    },
+    {
+      "id": "burr",
+      "kind": "seedhead",
+      "name": "Burr",
+      "theme": "dark",
+      "palette": "pollen",
+      "frames": 144,
+      "density": 94
+    },
+    {
+      "id": "crosswind",
+      "kind": "current",
+      "name": "Crosswind",
+      "theme": "light",
+      "palette": "violet",
+      "frames": 144,
+      "density": 146
+    },
+    {
+      "id": "vortex",
+      "kind": "iris",
+      "name": "Vortex",
+      "theme": "dark",
+      "palette": "clay",
+      "frames": 144,
+      "density": 132
+    }
+  ]
+}

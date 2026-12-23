@@ -12,3 +12,7 @@ build/
 !examples/shorts.mp4
 !examples/code-video.mp4
 !examples/data-video.mp4
+!examples/frames/*.mp4
+studio/.runtime/
+studio/.cache/
+.hyperframes/
