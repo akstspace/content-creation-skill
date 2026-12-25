@@ -6,7 +6,7 @@ export default {
   month: 6, hour: 10,                // what people wear; the light. The same film looks the same in any month
   crowd: 0.3, traffic: 1, animals: 1, // 0..1
   characters: ['mara', { name: 'ben', face: 'man-polo', clothes: 'puffer' }], people: 'br', // whose people walk there, if not the country's own
-  voice: { language: 'es', rate: 178 }, // or { name }, or { service: 'edge' | 'elevenlabs', name } after asking the user. Left out: English as spoken there, if this Mac has it
+  // Optional after consent: voice: { service: 'edge', name: 'en-GB-SoniaNeural', rate: 178 },
   music: 'calm',                     // cheeky, tense, false
   captions: true, fps: 24, size: [1920, 1080],
   setup(S) {},                       // for every shot, before its own

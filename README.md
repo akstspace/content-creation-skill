@@ -36,6 +36,8 @@ The first launch builds Studio. Later launches resume edits in `build/studio/res
 
 ## Choose a skill
 
+Start with [content-creation-skill](skills/content-creation-skill/SKILL.md#choose-a-skill) if you know the result you want but are unsure which skill to use. It picks a clear match automatically. When two approaches fit, it asks you to choose between the outcomes before starting. Say “you choose” to delegate that decision.
+
 | Skill | Best for | Example |
 | --- | --- | --- |
 | [content-creation-skill](skills/content-creation-skill/SKILL.md) | HTML, slides, PDF and React docs | [Cache guide](examples/cache.pdf) |
@@ -44,6 +46,10 @@ The first launch builds Studio. Later launches resume edits in `build/studio/res
 | [sift-data-video](skills/sift-data-video/SKILL.md) | Chart comparisons and their limits | [Cache timing](examples/data-video.mp4) |
 | [sift-code-video](skills/sift-code-video/SKILL.md) | Line-by-line execution | [A cache miss](examples/code-video.mp4) |
 | [sift-three-video](skills/sift-three-video/SKILL.md) | Three.js exploded views with three labeled layers | [Lookup layers](examples/layers.mp4) |
+| [story-3d-video](scene-kit/skills/story-3d-video/SKILL.md) | Staged 3D films and product shots | Camera orbit around a product |
+| [3d-assets](scene-kit/skills/3d-assets/SKILL.md) | Find models and materials | Taj Mahal model |
+| [3d-characters](scene-kit/skills/3d-characters/SKILL.md) | Reusable cast and character sheets | Recurring presenter |
+| [3d-retexture](scene-kit/skills/3d-retexture/SKILL.md) | Change surfaces and branding | Leather finish on a chair |
 | [sift-frames](skills/sift-frames/SKILL.md) | Keyframes, loops, graphics and original music | [Alignment](examples/frames/alignment.mp4) |
 | [sift-studio](skills/sift-studio/SKILL.md) | Timeline editing, media, variables and native export | [Edit Resonance](docs/frames.md) |
 | [sift-code-art](skills/sift-code-art/SKILL.md) | Seeded generative art and editable vector editions | [Wind atlas](examples/frames/wind.png) |
@@ -57,7 +63,7 @@ The cache clip uses Microsoft Edge TTS with en-US-AriaNeural. The other lesson v
 
 If you previously installed `sift-content-creation` or `sift-visual-explainer`, migrate any local edits and disable the old skill. In existing checkouts, run `git remote set-url origin https://github.com/akstspace/content-creation-skill.git`.
 
-The shorts, code and data workflows use the video explainer renderer. Keep the checkout for Studio, the Three.js renderer and browser exports. The art, type and plotter skills use the adjacent sift-frames renderer. To install all twelve in Codex from a fresh location on macOS or Linux, run the following.
+The shorts, code and data workflows use the video explainer renderer. Keep the checkout for Studio, the Three.js renderer and browser exports. The art, type and plotter skills use the adjacent sift-frames renderer. To install the twelve core skills in Codex on macOS or Linux, run the following. For the four 3D skills, also follow [Scene Kit setup](#optional-scene-kit-skills).
 
 ```sh
 git clone https://github.com/akstspace/content-creation-skill.git
@@ -84,13 +90,14 @@ Restart the agent or reload its skills. Try one of these prompts.
 
 ```sh
 npm ci --prefix scene-kit --ignore-scripts
+(cd scene-kit && npx playwright install chromium --only-shell)
 skills/story-3d-video/scripts/kit doctor
 skills/3d-assets/scripts/kit search 'taj mahal'
 # Optional: link into Codex after creating its skills directory above.
 ln -s "$PWD"/scene-kit/skills/* "$HOME/.codex/skills/"
 ```
 
-Rendering requires Google Chrome, ffmpeg and ffprobe. Local speech uses macOS `say`. Map searches and street scenes can send locations to external services. Get permission before enabling online speech. Only use trusted film scripts (even `check` executes JavaScript) and trusted image commands (`SCENE_KIT_IMAGE` or `kit.json` runs through `sh`). Keep films in dedicated folders because the loopback server serves files from the film directory.
+Rendering uses headless Chromium and finds ffmpeg and ffprobe on PATH or in the root npm dependencies. Speech defaults to off. `kit voices` lists installed Edge TTS and ElevenLabs options; ask the user to choose and approve the script and voice before sending text. Map searches and street scenes can send locations to external services. Get permission before enabling online speech. Only use trusted film scripts (even `check` executes JavaScript) and trusted image commands (`SCENE_KIT_IMAGE` or `kit.json` runs through `sh`). Keep films in dedicated folders because the loopback server serves files from the film directory.
 
 ## Render an example
 

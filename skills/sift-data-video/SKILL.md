@@ -6,6 +6,8 @@ license: MIT
 
 # Sift Data Video
 
+If the user could mean comparing measurements or tracing the code behind them (`sift-code-video`), ask which viewers should see and wait unless the user already chose or delegated.
+
 Identify the unit, time window, denominator and source. Recompute the difference from the raw observations. The example is fictional. A change from 84 ms to 12 ms saves 72 ms per request. Never imply that one sample represents a distribution.
 
 Use zero-based bars for magnitude and a line for ordered observations. Keep scales, units and category order fixed across cuts. State the takeaway in the title and surface a limitation in the last beat. Check the longest label, the smallest mark and the spoken numbers against the source. Return a data table alongside the clip.

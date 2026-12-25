@@ -6,6 +6,8 @@ license: MIT
 
 # Sift Shorts
 
+For portrait videos, check whether a phone-first lesson or animated lettering (`sift-kinetic-type`) is the goal. If both fit and the user hasn't chosen or delegated, ask which outcome they want and wait.
+
 Open on the action and give the viewer a prediction to make. In the queue example ask which job leaves first. Show the result before introducing the stack. End on a useful contrast that can be read with sound off.
 
 Work at 540 × 960 logical pixels. Use one short heading, one object and one sentence per beat. Aim for two lines of captions. Keep the core change away from app overlays. Crop no evidence. Replace a wide table with one comparison per scene. Watch a complete muted loop at phone size. Check the last caption clears before the opening repeats.

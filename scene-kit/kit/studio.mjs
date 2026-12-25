@@ -1,11 +1,12 @@
 // Pictures made in the studio: sheets of characters, views of things for painting over, and materials out of a picture.
+import { mediaTool } from './programs.mjs'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { KIT, LIB, MATERIALS, STUDIO, landmarks, launch, open, serve, spot } from './stage.mjs'
 
-const tile = (files, out, across, scale) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...files.flatMap((f) => ['-i', f]), '-filter_complex', `${files.map((_, i) => `[${i}]scale=${scale}:force_original_aspect_ratio=decrease,pad=${scale}:(ow-iw)/2:(oh-ih)/2:color=0xe9e6df,setsar=1[v${i}]`).join(';')};${files.map((_, i) => `[v${i}]`).join('')}${files.length > 1 ? `xstack=inputs=${files.length}:layout=${files.map((_, i) => `${(i % across) * (Number(scale.split(':')[0]) + 4)}_${Math.floor(i / across) * (Number(scale.split(':')[1]) + 4)}`).join('|')}:fill=0xe9e6df` : 'null'}`, '-frames:v', '1', '-update', '1', '-q:v', '2', out])
+const tile = (files, out, across, scale) => execFileSync(mediaTool('ffmpeg'), ['-v', 'error', '-y', ...files.flatMap((f) => ['-i', f]), '-filter_complex', `${files.map((_, i) => `[${i}]scale=${scale}:force_original_aspect_ratio=decrease,pad=${scale}:(ow-iw)/2:(oh-ih)/2:color=0xe9e6df,setsar=1[v${i}]`).join(';')};${files.map((_, i) => `[v${i}]`).join('')}${files.length > 1 ? `xstack=inputs=${files.length}:layout=${files.map((_, i) => `${(i % across) * (Number(scale.split(':')[0]) + 4)}_${Math.floor(i / across) * (Number(scale.split(':')[1]) + 4)}`).join('|')}:fill=0xe9e6df` : 'null'}`, '-frames:v', '1', '-update', '1', '-q:v', '2', out])
 /** A page of the studio with `S` in it; `home` is the folder that ./files are taken from. */
 async function studio(film, size, work, home = process.cwd()) {
   const s = await serve(join(home, 'film.mjs')), b = await launch(), dir = mkdtempSync(join(tmpdir(), 'kit-'))

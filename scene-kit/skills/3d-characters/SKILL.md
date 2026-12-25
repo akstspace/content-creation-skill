@@ -5,6 +5,8 @@ description: Design 3D characters once and keep them exactly the same in every s
 
 # Characters that stay the same
 
+If the request could mean a character sheet or a finished animated scene (`story-3d-video`), ask which output the user wants and wait unless they already chose or delegated. Skip this when designing a cast for a selected film.
+
 A character is a file of facts, `characters/<name>.json`. The body is computed from those facts, so there is nothing that can drift: the same file is the same person, in Tokyo and in Nairobi, today and next year. `kit` is `scripts/kit` in the folder of this skill.
 
 ```sh
@@ -28,7 +30,7 @@ Characters are looked for next to the film, in the folders above it, then in the
    There are few uniforms (`man-worker`, `man-suit`, `man-coat`; no nurse, police or cook). Say the trade with a plain top in its colour, with what they hold or stand beside, the place, a label and the first line.
 4. **Render the sheet and look at it.** Skin and hair believable under the light? Hat and hair not fighting? Then leave the file alone.
 5. **For a story**, what they want, their flaw and how they talk go into the story, not here: skill story-3d-video, `references/series.md`.
-6. **Give them a `voice`** (`kit voices en`) and use it: `say: [{ by: 'mara', text: '...' }]`. For films with online voices add `"edge"` or `"elevenlabs"` beside `"name"`; those need the user's yes, see Voices in story-3d-video.
+6. Use `say: [{ by: 'mara', text: '...' }]` for timed captions. Speech defaults to off. Follow Voices in story-3d-video before adding an approved `edge` or `elevenlabs` field to the character’s `voice`.
 
 ## In a film
 

@@ -67,7 +67,11 @@ export function spot(place) {
 /** A browser, as soon as there is room for one more on this computer; its place is free again when it closes. */
 export async function launch() {
   const leave = await slot()
-  try { const b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] }); b.on('disconnected', leave); return b } catch (e) { leave(); throw e }
+  try {
+    const b = await chromium.launch({ headless: true })
+    b.on('disconnected', leave)
+    return b
+  } catch (e) { leave(); throw e }
 }
 /** A page with the world at `place`, landed and with its people. `month` 1 to 12 decides what they wear. */
 export async function open(browser, base, { place = STUDIO, size: [width, height], map, month = 6, name = '' }) {

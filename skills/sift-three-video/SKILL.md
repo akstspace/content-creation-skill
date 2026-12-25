@@ -6,6 +6,8 @@ license: MIT
 
 # Sift Three Video
 
+If both a silent three-layer diagram and a staged 3D product film (`story-3d-video`) fit, ask which view the user wants and wait unless they already chose or delegated.
+
 Use depth only when the vertical order explains a relationship. Establish top, middle and bottom in one steady orthographic view. Move the focus to one layer at a time. Explain whether a path is optional. Avoid implying scale, physical motion or causality where none exists.
 
 Copy [layers.json](layers.json) and replace the title (32 characters maximum), three labels (12 each) and three captions (54 each). Each layer gets three seconds. Inspect long words and keep captions short enough to read aloud. This preset is silent. Never send text to a voice provider from this workflow.

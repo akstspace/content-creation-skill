@@ -6,6 +6,8 @@ license: MIT
 
 # Sift Code Video
 
+If the user could mean tracing a program or comparing its results (`sift-data-video`), ask which viewers should see and wait unless the user already chose or delegated.
+
 Choose one input that exercises a branch. Verify the snippet against an identified revision and remove secrets, user identifiers and machine paths. Use the smallest runnable slice. Mark omissions. Never execute untrusted code as part of a capture.
 
 Number lines from one within the displayed snippet. Put the changing value in each step note. Show the miss and the return as separate paths when both matter. Do not animate lines after a return. Check that the highlighted line really runs for the chosen input. Split long expressions at syntax boundaries and recalculate every index.

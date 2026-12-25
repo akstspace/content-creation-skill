@@ -6,6 +6,8 @@ license: MIT
 
 # Sift Kinetic Type
 
+If the brief could mean animated lettering or a captioned portrait lesson (`sift-shorts`), ask which should lead and wait unless the user already chose or delegated.
+
 Read the phrase aloud. Choose the word that carries the stress. Give it the largest area, strongest contrast or longest hold. A long sentence belongs in a caption or body copy. Keep the title readable in a paused frame.
 
 Use [Sound check](titles.json) as a three-beat example. Set `TYPE` to this directory. Keep the sibling sift-frames installed. Its `references/format.md` defines layers, color roles and frame counts. For MP4 use the Content Creation Skill checkout after installing dependencies and Chromium.
