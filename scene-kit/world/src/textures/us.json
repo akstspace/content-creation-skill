@@ -1,0 +1,550 @@
+{
+ "us-tenement": {
+  "as": "opening",
+  "size": [
+   1.09,
+   2.19
+  ],
+  "aspect": 0.499,
+  "glass": 0.319
+ },
+ "us-hung-ac": {
+  "as": "opening",
+  "size": [
+   0.97,
+   1.75
+  ],
+  "aspect": 0.552,
+  "glass": 0.429
+ },
+ "us-shutters": {
+  "as": "opening",
+  "size": [
+   1.74,
+   1.57
+  ],
+  "aspect": 1.107,
+  "glass": 0.283
+ },
+ "us-craftsman": {
+  "as": "opening",
+  "size": [
+   1.13,
+   1.56
+  ],
+  "aspect": 0.723,
+  "glass": 0.405
+ },
+ "us-picture": {
+  "as": "opening",
+  "size": [
+   2.67,
+   1.56
+  ],
+  "aspect": 1.71,
+  "glass": 0.578
+ },
+ "us-slider": {
+  "as": "opening",
+  "size": [
+   1.54,
+   1.17
+  ],
+  "aspect": 1.322,
+  "glass": 0.497
+ },
+ "us-arch-warehouse": {
+  "as": "opening",
+  "size": [
+   1.41,
+   2.2
+  ],
+  "aspect": 0.642,
+  "glass": 0.614
+ },
+ "us-chicago": {
+  "as": "opening",
+  "size": [
+   2.89,
+   2.07
+  ],
+  "aspect": 1.394,
+  "glass": 0.432
+ },
+ "us-balcony": {
+  "as": "opening",
+  "size": [
+   2.04,
+   2.3
+  ],
+  "aspect": 0.889,
+  "glass": 0.59
+ },
+ "us-door-brownstone": {
+  "as": "opening",
+  "size": [
+   1.87,
+   3.1
+  ],
+  "aspect": 0.603,
+  "glass": 0.18
+ },
+ "us-door-suburb": {
+  "as": "opening",
+  "size": [
+   1.92,
+   2.3
+  ],
+  "aspect": 0.836,
+  "glass": 0.115
+ },
+ "us-door-awning": {
+  "as": "opening",
+  "size": [
+   1.79,
+   2.6
+  ],
+  "aspect": 0.687,
+  "glass": 0.438
+ },
+ "us-shop-deli": {
+  "as": "opening",
+  "size": [
+   6.29,
+   3.4
+  ],
+  "aspect": 1.851,
+  "glass": 0.388
+ },
+ "us-shop-main": {
+  "as": "opening",
+  "size": [
+   6.71,
+   3.6
+  ],
+  "aspect": 1.863,
+  "glass": 0.326
+ },
+ "us-shop-diner": {
+  "as": "opening",
+  "size": [
+   6.09,
+   3.2
+  ],
+  "aspect": 1.902,
+  "glass": 0.251
+ },
+ "us-shop-strip": {
+  "as": "opening",
+  "size": [
+   5.96,
+   3.2
+  ],
+  "aspect": 1.863,
+  "glass": 0.408
+ },
+ "us-siding": {
+  "as": "surface",
+  "m": [
+   1.483,
+   1.73
+  ],
+  "mean": [
+   0.7183,
+   0.6974,
+   0.6579
+  ],
+  "bump": 1.1,
+  "rough": 0.7
+ },
+ "us-shingle": {
+  "as": "surface",
+  "m": [
+   1.498,
+   1.409
+  ],
+  "mean": [
+   0.1519,
+   0.1358,
+   0.12
+  ],
+  "bump": 1.4,
+  "rough": 0.95
+ },
+ "us-sidewalk": {
+  "as": "surface",
+  "m": [
+   1.562,
+   1.519
+  ],
+  "mean": [
+   0.4324,
+   0.4223,
+   0.403
+  ],
+  "bump": 0.8,
+  "rough": 0.92
+ },
+ "us-bay-sf": {
+  "as": "opening",
+  "size": [
+   1.33,
+   2.2
+  ],
+  "aspect": 0.602,
+  "glass": 0.315
+ },
+ "us-castiron": {
+  "as": "opening",
+  "size": [
+   1.68,
+   2.7
+  ],
+  "aspect": 0.622,
+  "glass": 0.52
+ },
+ "us-prewar": {
+  "as": "opening",
+  "size": [
+   1.88,
+   1.92
+  ],
+  "aspect": 0.976,
+  "glass": 0.574
+ },
+ "us-pair": {
+  "as": "opening",
+  "size": [
+   1.97,
+   1.83
+  ],
+  "aspect": 1.079,
+  "glass": 0.431
+ },
+ "us-colonial": {
+  "as": "opening",
+  "size": [
+   1.28,
+   1.46
+  ],
+  "aspect": 0.875,
+  "glass": 0.285
+ },
+ "us-condo": {
+  "as": "opening",
+  "size": [
+   2.69,
+   2.4
+  ],
+  "aspect": 1.12,
+  "glass": 0.61
+ },
+ "us-ribbon": {
+  "as": "opening",
+  "size": [
+   2.64,
+   1.74
+  ],
+  "aspect": 1.514,
+  "glass": 0.567
+ },
+ "us-setback": {
+  "as": "opening",
+  "size": [
+   1.04,
+   2.3
+  ],
+  "aspect": 0.452,
+  "glass": 0.392
+ },
+ "us-porchwin": {
+  "as": "opening",
+  "size": [
+   2.05,
+   1.64
+  ],
+  "aspect": 1.248,
+  "glass": 0.461
+ },
+ "us-door-walkup": {
+  "as": "opening",
+  "size": [
+   1.81,
+   2.9
+  ],
+  "aspect": 0.625,
+  "glass": 0.184
+ },
+ "us-door-craft": {
+  "as": "opening",
+  "size": [
+   1.24,
+   2.3
+  ],
+  "aspect": 0.538,
+  "glass": 0.092
+ },
+ "us-door-steel": {
+  "as": "opening",
+  "size": [
+   2,
+   2.5
+  ],
+  "aspect": 0.8,
+  "glass": 0.584
+ },
+ "us-shop-cafe": {
+  "as": "opening",
+  "size": [
+   6,
+   3.3
+  ],
+  "aspect": 1.819,
+  "glass": 0.354
+ },
+ "us-shop-pizza": {
+  "as": "opening",
+  "size": [
+   5.52,
+   3.3
+  ],
+  "aspect": 1.673,
+  "glass": 0.461
+ },
+ "us-shop-brick": {
+  "as": "opening",
+  "size": [
+   5.51,
+   3.3
+  ],
+  "aspect": 1.669,
+  "glass": 0.534
+ },
+ "us-castpanel": {
+  "as": "surface",
+  "m": [
+   2.267,
+   2.18
+  ],
+  "mean": [
+   0.6812,
+   0.6244,
+   0.5406
+  ],
+  "bump": 1.2
+ },
+ "us-whitebrick": {
+  "as": "surface",
+  "m": [
+   1.042,
+   0.961
+  ],
+  "mean": [
+   0.7168,
+   0.698,
+   0.6849
+  ],
+  "bump": 1.2
+ },
+ "us-ne-saltbox": {
+  "as": "opening",
+  "size": [
+   0.97,
+   1.75
+  ],
+  "aspect": 0.557,
+  "glass": 0.316
+ },
+ "us-ne-shutter": {
+  "as": "opening",
+  "size": [
+   1.71,
+   1.59
+  ],
+  "aspect": 1.079,
+  "glass": 0.247
+ },
+ "us-ne-brickbay": {
+  "as": "opening",
+  "size": [
+   1.96,
+   2.2
+  ],
+  "aspect": 0.892,
+  "glass": 0.235
+ },
+ "us-ne-mill": {
+  "as": "opening",
+  "size": [
+   1.6,
+   2.4
+  ],
+  "aspect": 0.667,
+  "glass": 0.547
+ },
+ "us-ne-door": {
+  "as": "opening",
+  "size": [
+   1.56,
+   2.6
+  ],
+  "aspect": 0.6,
+  "glass": 0.072
+ },
+ "us-ne-door-red": {
+  "as": "opening",
+  "size": [
+   1.32,
+   2.3
+  ],
+  "aspect": 0.574,
+  "glass": 0.042
+ },
+ "us-ne-shingle": {
+  "as": "surface",
+  "m": [
+   1.42,
+   1.465
+  ],
+  "mean": [
+   0.2821,
+   0.2722,
+   0.262
+  ],
+  "bump": 1.2
+ },
+ "us-sw-adobe": {
+  "as": "opening",
+  "size": [
+   1.14,
+   1.48
+  ],
+  "aspect": 0.772,
+  "glass": 0.234
+ },
+ "us-sw-slider": {
+  "as": "opening",
+  "size": [
+   1.74,
+   1.24
+  ],
+  "aspect": 1.403,
+  "glass": 0.517
+ },
+ "us-sw-viga": {
+  "as": "opening",
+  "size": [
+   1.3,
+   2.2
+  ],
+  "aspect": 0.592,
+  "glass": 0.382
+ },
+ "us-sw-arch": {
+  "as": "opening",
+  "size": [
+   1.48,
+   2.12
+  ],
+  "aspect": 0.7,
+  "glass": 0.389
+ },
+ "us-sw-door": {
+  "as": "opening",
+  "size": [
+   1.46,
+   2.3
+  ],
+  "aspect": 0.636,
+  "glass": 0
+ },
+ "us-sw-door-blue": {
+  "as": "opening",
+  "size": [
+   1.19,
+   2.2
+  ],
+  "aspect": 0.541,
+  "glass": 0.049
+ },
+ "us-adobe": {
+  "as": "surface",
+  "m": [
+   2.266,
+   2.467
+  ],
+  "mean": [
+   0.3668,
+   0.1543,
+   0.0587
+  ],
+  "bump": 1.2
+ },
+ "us-so-french": {
+  "as": "opening",
+  "size": [
+   1.88,
+   2.8
+  ],
+  "aspect": 0.672,
+  "glass": 0.186
+ },
+ "us-so-gallery": {
+  "as": "opening",
+  "size": [
+   1.93,
+   2.8
+  ],
+  "aspect": 0.689,
+  "glass": 0.177
+ },
+ "us-so-deco": {
+  "as": "opening",
+  "size": [
+   1.86,
+   1.45
+  ],
+  "aspect": 1.277,
+  "glass": 0.436
+ },
+ "us-so-jalousie": {
+  "as": "opening",
+  "size": [
+   1.56,
+   1.33
+  ],
+  "aspect": 1.168,
+  "glass": 0.554
+ },
+ "us-so-door": {
+  "as": "opening",
+  "size": [
+   1.38,
+   2.8
+  ],
+  "aspect": 0.494,
+  "glass": 0.051
+ },
+ "us-so-door-white": {
+  "as": "opening",
+  "size": [
+   2.02,
+   2.5
+  ],
+  "aspect": 0.806,
+  "glass": 0.156
+ },
+ "us-so-boards": {
+  "as": "surface",
+  "m": [
+   1.47,
+   1.421
+  ],
+  "mean": [
+   0.5855,
+   0.5513,
+   0.4907
+  ],
+  "bump": 1.2
+ }
+}

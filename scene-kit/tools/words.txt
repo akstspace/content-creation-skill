@@ -1,0 +1,337 @@
+# id | name | words people may look for | where it is common (nothing: anywhere)
+[street]
+lamp-classic | classic lantern post | lamp, street light, victorian, old town, black | europe, britain
+lamp-arm | modern arm street light | lamp, led, minimal
+lamp-cobra | cobra head street light | lamp, highway, tall, steel
+lamp-globe | globe lamp post | lamp, park, promenade, ball
+lamp-paris | Paris style lantern | lamp, belle epoque, green, boulevard | france
+lamp-wall | wall lantern | lamp, old town, alley, mounted | europe
+lamp-bishop | bishop's crook lamp post | lamp, curved, new york | united states
+lamp-fernandina | Fernandina three-armed lantern | lamp, plaza, ornate | spain, latin america
+lamp-magnolia | magnolia lamp post | lamp, white globes, boulevard | china
+bench-slat | wooden slat bench | seat, sit, park, waiting
+bench-iron | park bench with cast iron arms | seat, sit, victorian, ornate | britain, united states
+bench-stone | stone block bench | seat, sit, plaza, concrete
+bench-paris | double sided green bench | seat, sit, boulevard | france
+bench-tiled | tiled brick bench | seat, sit, plaza, terracotta | spain, latin america
+bin-round | round wood clad bin | trash can, litter, park
+bin-wheelie | wheelie bin | trash can, garbage, household, recycling, collection day
+bin-mesh | wire mesh bin | trash can, litter basket | united states, france
+bin-bag | bag holder bin | transparent trash bag, litter | france
+bin-post | small bin on a post | trash can, litter
+bin-litter | black litter bin | trash can, gold trim | britain
+bin-dual | recycling station with two bins | trash can, sorting, canopy | japan, china
+signal-eu | traffic light | signal, crossing, stop, red green | europe
+signal-us | traffic light on a mast arm | signal, crossing, yellow | united states, latin america
+signal-gb | British traffic light | signal, crossing | britain
+signal-jp | horizontal traffic light | signal, crossing | japan
+signal-in | traffic light with countdown | signal, crossing, timer, striped pole | south asia
+stop-shelter | bus stop shelter | waiting, public transport, tram, glass
+stop-pole | bus stop pole | timetable, public transport
+stop-cabin | air conditioned bus stop | waiting, public transport, glass cabin | gulf
+postbox-gb | red pillar box | mailbox, letters, post, royal | britain
+postbox-us | blue mailbox | postbox, letters, mail | united states
+postbox-nl | orange postbox | mailbox, letters | netherlands
+postbox-de | yellow postbox | mailbox, letters | germany
+postbox-fr | yellow wall style postbox | mailbox, letters, lettres | france
+postbox-jp | red postbox on a stand | mailbox, letters | japan
+postbox-in | red round letter box | mailbox, letters | south asia
+postbox-it | red postbox on legs | mailbox, letters | italy
+postbox-es | yellow round postbox | mailbox, letters | spain
+phonebox-gb | red telephone box | phone booth, call, icon | britain
+phone-orelhao | big ear phone shell | payphone, orelhao, blue egg | brazil
+hydrant-us | fire hydrant | water, firefighter, red | north america
+hydrant-eu | pillar hydrant | fire, water, red | europe
+morris-column | advertising column | posters, theatre, litfass | france, germany
+vending-jp | drinks vending machine | soda, coffee, automat, night glow | japan
+pole-wires | utility pole with cables | power line, electricity, overhead wires | asia, americas
+bollard-amsterdam | red city bollard | post, pavement | netherlands
+bollard-steel | steel bollard | post, pavement, barrier
+bollard-stone | stone bollard | post, old town
+bollard-cannon | cannon shaped bollard | post, black, historic | britain
+rack-bike | bicycle racks | cycle parking, hoops
+dock-bike | bike share docking station | rental, terminal, cycle
+charger-ebike | e-bike charging station | battery, rental, electric | china
+cafe-set | bistro table with two chairs | cafe, terrace, coffee, rattan, sit
+cafe-parasol | table with parasol and four chairs | cafe, terrace, umbrella, sun, sit
+table-stools | folding table with plastic stools | street food, eating, sit, night market | southeast asia
+tea-stools | low tea table with woven stools | tea house, sit, cay | turkey
+chair-plastic | stack of plastic chairs | monobloc, event, party
+chair-bolero | shoe shine stand | polish, seat, bolero | mexico
+planter | square planter with a clipped ball | plant box, topiary, entrance
+pots-olive | potted olive tree and flowers | terrace, mediterranean, plants | greece
+pots-water | clay water pots under a roof | drinking water, matka, shade | south asia
+crates | stacked crates | wooden boxes, market, bottles, delivery
+fruit-stall | fruit and vegetable stall | market, greengrocer, vendor, awning, shop
+news-kiosk | newspaper kiosk | newsstand, magazines, shop, awning | europe
+news-boxes | row of newspaper boxes | newspapers, vending, colourful | united states
+kiosk-periptero | corner kiosk | sweets, magazines, blue awning, periptero | greece
+booth-lottery | lottery booth | tickets, green, kiosk | spain
+tray-lottery | lottery ticket stand | seller, umbrella, tickets | thailand
+street-food | street food cart with umbrella | noodles, vendor, hawker, wok | southeast asia
+stall-tacos | taco stand | street food, vendor, taqueria, stools | mexico
+stall-coco | coconut stand | drinks, green coconut, umbrella, beach | brazil
+stall-chai | tea stall | chai, street vendor, tarpaulin, snacks | south asia
+cart-simit | simit bread cart | street food, bagel, bakery, red | turkey
+cart-thela | fruit hand cart | vendor, market, umbrella, barrow, thela | south asia
+cabinet | electricity cabinet | utility box, green, pavement
+barrier-police | police barrier on wheels | barricade, roadblock, crowd control, yellow | south asia
+cones-bar | traffic cones with bar | roadworks, barrier, construction, orange
+steam-stack | striped steam chimney | roadworks, construction, vapour, orange | new york
+shed-scaffold | sidewalk shed | scaffolding, construction, canopy | new york
+sign-traffic | traffic sign | road sign, parking
+sign-street | street name sign | road name, address
+parking-meter | parking ticket machine | pay, meter
+milestone | milestone | distance, road, yellow white | south asia, france
+mushroom-anwb | mushroom signpost | cycling, walking, direction, paddenstoel | netherlands
+mirror-traffic | traffic mirror | convex, corner, orange | japan
+flags-nobori | tall banner poles | nobori, shop flags, advertising | japan
+beacon-belisha | Belisha beacon | zebra crossing, striped pole, amber | britain
+papel-picado | papel picado bunting | paper flags, fiesta, strings, party | mexico
+lanterns-red | red lanterns on a post | festival, new year, night | china
+pillar-container | underground waste container | trash, steel, recycling | netherlands
+container-glass | bottle banks | recycling, glass, green white dome | italy, spain, france
+bin-grit | yellow grit bin | salt, winter, snow | britain
+fountain-wallace | Wallace fountain | drinking water, green, ornate | france
+fountain-nasone | nasone drinking fountain | water, tap, iron | italy
+fountain-water | public drinking fountain in a stone niche | water, tap, sabil | middle east, north africa
+metro-entrance | metro entrance | subway, underground, stairs, art nouveau | france
+shrine-small | spirit house | shrine, temple, altar, golden | thailand
+shrine-gr | roadside chapel box | shrine, blue dome, altar | greece
+mailbox-villa | mailbox on a wooden post | letters, suburb, home, driveway | united states
+cat-house | street cat shelter | cats, wooden hut, bowls | turkey
+board-notice | community notice board | posters, newspapers, public | china
+uplight-palm | floor light for palms | uplighter, garden, night | gulf
+bags-kerb | garbage bags and a box at the kerb | trash, rubbish, collection
+bags-dumped | dumped garbage bags | trash, rubbish, illegal dumping
+heap-corner | heap of rubbish | trash, garbage, dirty, dump
+litter-loose | loose litter | trash, can, wrappers, dirty
+heap-sand | pile of sand with bricks | construction, building site
+[vehicle]
+hatch | hatchback car | small car, compact, family
+sedan | sedan car | saloon, business, black car
+suv | SUV | car, crossover, family, big
+estate | estate car | station wagon, family
+van | delivery van | transporter, cargo, courier
+pickup | pickup truck | ute, farm, cargo
+kei | kei car | tiny car, microvan | japan
+keitruck | kei truck | tiny pickup, farm | japan
+city-ev | small electric car | ev, compact, city
+truck-box | box truck | lorry, delivery, moving house, removal
+sprinter-ae | minibus | van, shuttle, passengers, tour
+delivery-us | step van parcel truck | delivery, courier, mail | united states
+taxi-us | yellow cab | taxi, new york | united states
+taxi-gb | black cab | taxi, london, hackney | britain
+taxi-jp | Japanese taxi | cab | japan
+taxi-in | black and yellow taxi | cab | india
+taxi-de | cream coloured taxi | cab, ivory | germany
+taxi-nl | black taxi with blue plates | cab | netherlands
+taxi-fr | black taxi sedan | cab | france
+taxi-it | white taxi | cab | italy
+taxi-es | black and yellow door taxi | cab, barcelona | spain
+taxi-gr | yellow taxi sedan | cab | greece
+taxi-tr | yellow taxi with checkered band | cab | turkey
+taxi-ae | cream taxi with red roof | cab, dubai | gulf
+taxi-br | yellow taxi with blue stripe | cab, rio | brazil
+taxi-mx | pink and white taxi | cab, mexico city | mexico
+taxi-th | green and yellow taxi | cab, bangkok | thailand
+taxi-cn | blue and yellow taxi | cab, city | china
+ambassador-in | round vintage taxi | classic car, retro, ambassador | india
+vocho-mx | Beetle style vintage car | classic car, retro, vocho, bug | mexico
+tuktuk-in | auto rickshaw | tuktuk, three wheeler, green yellow | south asia
+tuktuk-th | open tuk-tuk | rickshaw, three wheeler, colourful | thailand
+rickshaw-in | cycle rickshaw | tricycle, passenger, pedal | south asia
+songthaew-th | songthaew shared taxi | pickup bus, red | thailand
+dolmus-tr | dolmus shared minibus | yellow van, public transport | turkey
+bus-city | city bus | public transport, low floor
+bus-gb | red double decker bus | public transport, london | britain
+bus-us | American city bus | public transport, transit | united states
+school-bus-us | yellow school bus | children, education | united states
+scooter | scooter | moped, retro, vespa style, two wheeler
+motorbike | motorcycle | bike, roadster, two wheeler
+bike-dutch | Dutch bicycle | cycle, city bike, upright
+bike-road | road bicycle | racing bike, cycle, sport
+bike-share | rental bicycle with basket | cycle, bike share
+bike-cargo | cargo bicycle | bakfiets, cycle, box, kids | netherlands
+[boat]
+boat-sloop | open sloop | motorboat, canal, leisure
+boat-canal | glass roofed canal cruiser | sightseeing, tour boat | netherlands
+boat-house | houseboat | floating home, living | netherlands
+boat-row | wooden rowing boat | dinghy, oars, lake
+boat-gondola | gondola | venice, romantic | italy
+boat-longtail | longtail boat | river, passengers | thailand
+boat-dinghy | small motor dinghy | tender, outboard
+boat-narrow | narrowboat | canal, living, red | britain
+boat-barge | old cargo barge | freight, river, home | netherlands
+boat-vaporetto | vaporetto water bus | ferry, venice, passengers | italy
+boat-topo | cargo work boat | delivery, lagoon | italy
+boat-caique | painted fishing caique | aegean, blue | greece, turkey
+boat-fishing | fishing cutter | harbour, trawler, sea
+boat-yacht | sailing yacht | sailboat, mast, sea
+boat-bateau | sightseeing river boat | tour, excursion | france
+boat-dhow | dhow | wooden, sea, trade | gulf
+boat-abra | abra water taxi | ferry, creek | gulf
+boat-trajinera | trajinera party boat | flowers, xochimilco, colourful | mexico
+boat-sampan | sampan with mat roof | river, traditional | china
+boat-yakata | yakatabune party boat | dinner cruise, traditional | japan
+boat-kettuvallam | thatched houseboat | backwaters, rice barge | india
+boat-shikara | shikara | lake, passenger, canopy | india
+[tree]
+tree:linden | linden tree | lime, avenue, green
+tree:elm | elm tree | avenue, green
+tree:plane | plane tree | avenue, sycamore, boulevard
+tree:maple | maple tree | autumn, garden
+tree:birch | birch tree | white bark, north
+tree:cherry | cherry tree | sakura, garden | japan
+tree:ginkgo | ginkgo tree | avenue, fan leaves | east asia
+tree:olive | olive tree | mediterranean, gnarled
+tree:orange | orange tree | citrus, fruit, mediterranean
+tree:jacaranda | jacaranda in bloom | purple flowers, spring
+tree:banyan | banyan tree | fig, aerial roots, huge, shade | asia
+tree:acacia | umbrella acacia | savanna, thorn, africa
+tree:poplar | poplar | tall, slim, field
+tree:pine | pine tree | conifer, evergreen, forest
+tree:spruce | spruce | conifer, christmas tree, evergreen
+tree:cypress | cypress | slim, evergreen, tuscany
+tree:palm | coconut palm | beach, tropical
+tree:palm-royal | royal palm | tropical, avenue
+tree:palm-date | date palm | desert, oasis | gulf
+tree:palm-fan | tall fan palm | california, tropical
+tree:horse-chestnut | horse chestnut tree | park, conker
+tree:oak | oak tree | park, old, strong
+tree:beech | beech tree | park, forest
+tree:zelkova | zelkova tree | avenue | japan
+tree:live-oak | live oak | wide, southern, shade
+tree:neem | neem tree | shade | south asia
+tree:gulmohar | flame tree in bloom | red orange flowers, royal poinciana, gulmohar | tropics
+tree:ipe | yellow ipe in bloom | yellow flowers, trumpet tree | brazil
+tree:plumeria | frangipani tree | white flowers, tropical
+tree:eucalyptus | eucalyptus | gum tree, australia
+tree:pine-umbrella | umbrella pine | stone pine, rome, mediterranean
+tree:pine-japanese | shaped Japanese pine | bonsai, garden, cloud pruned | japan
+tree:saguaro | saguaro cactus | desert, arizona, mexico
+tree:bamboo | bamboo clump | grass, garden, asia
+tree:banana | banana plant | tropical, fruit, leaves
+tree:oleander | oleander bush | pink flowers, mediterranean
+tree:bougainvillea | bougainvillea bush | pink flowers, tropical
+[plant]
+hedge | hedge | bush, garden, fence, green
+hedge-low | low hedge | bush, garden, border
+hedge-tall | tall hedge | bush, garden, privacy screen
+shrub | round shrub | bush, garden
+shrub-loose | loose shrub | bush, wild, garden
+shrub-flower | flowering shrub | bush, pink, garden
+topiary | clipped ball | bush, box, garden, formal
+bed-red | red flower bed | flowers, garden, begonia
+bed-white | white flower bed | flowers, garden
+bed-gold | orange flower bed | flowers, garden, marigold
+bed-blue | blue flower bed | flowers, garden, lavender
+bed-mixed | mixed flower bed | flowers, garden, colourful
+bed-green | green ground cover | ferns, leaves, garden
+box-red | window box with red flowers | flowers, balcony, geranium
+box-white | window box with white flowers | flowers, balcony
+box-mixed | window box with mixed flowers | flowers, balcony
+ivy | ivy column | climbing plant, wall, green
+ivy-top | ivy overhang | climbing plant, wall, green
+bougainvillea-wall | climbing bougainvillea | pink flowers, wall, mediterranean
+reeds | reeds | grass, pond, waterside
+pot-olive | potted olive tree | plant, terrace
+pot-topiary | potted clipped ball tree | plant, entrance, formal
+pot-cypress | potted cypress | plant, entrance
+pot-flowers | pot with red flowers | plant, terrace, geranium
+pot-fern | potted fern | plant, green
+pot-hosta | potted hosta | plant, leaves
+[animal]
+dog | dog | shiba, pet, puppy, orange white
+dog-husky | husky dog | pet, sled, grey
+dog-pug | pug dog | pet, small, funny
+cow | brown cow | cattle, farm, milk
+cow-spotted | black and white cow | cattle, farm, milk, holstein
+bull | black bull | cattle, horns, farm
+horse | brown horse | riding, farm, stallion
+horse-white | white horse | riding, farm
+donkey | donkey | farm, mule, grey
+deer | deer doe | forest, wild
+stag | stag with antlers | deer, forest, wild, christmas
+fox | fox | forest, wild, red
+wolf | wolf | forest, wild, grey
+alpaca | alpaca | farm, wool, andes
+llama | llama | farm, wool, andes
+sheep | sheep | farm, wool, lamb
+pig | pig | farm, pink
+zebra | zebra | savanna, stripes, safari
+goat | goat | farm, horns
+cat | cat | pet, kitten, tabby
+squirrel | squirrel | park, red, tail
+chicken | hen | poultry, farm, bird
+pigeon | pigeon | bird, city, dove
+crow | crow | bird, black, raven
+sparrow | sparrow | bird, small
+parakeet | green parakeet | bird, parrot
+gull | seagull | bird, sea, harbour
+heron | grey heron | bird, water, canal
+swan | swan | bird, water, white, lake
+duck | duck | bird, water, pond
+cormorant | cormorant | bird, water, black
+pelican | pelican | bird, sea, harbour
+[model]
+armchair | antique armchair | seat, sofa, furniture, wood, upholstery, living room
+table-garden | folding garden table with chairs | cafe, terrace, furniture, wood
+garbage-bag | black garbage bag | trash, rubbish, litter
+lamp-lantern | cast iron lantern post, detailed | street light, old town, black
+lamp-lantern-low | low cast iron lantern, detailed | street light, park, black
+bench-painted | painted wooden bench | seat, sit, red, furniture, worn
+chair-monobloc | plastic garden chairs | seat, sit, white, party
+utility-box | blue utility box | electricity, cabinet, pavement
+crate-chest | wooden chest | box, crate, storage, shipping
+car-covered | car under a cover | parked, tarpaulin, storage
+barrier-concrete | concrete road barrier | jersey, roadblock, construction, black white
+wine-bottles | wine bottles | glass, drink, bar, restaurant
+trash-can-metal | metal trash cans with lids | bin, garbage, rusty, alley
+hydrant-worn | worn fire hydrants | water, red, firefighter
+payphone | public payphone | telephone, call, retro, coin
+pot-plant | potted rubber plant | green, leaves, indoor, terracotta
+bench-modular | modular steel and wood street benches | seat, sit, plaza, modern
+[landmark]
+taj-mahal | Taj Mahal | mausoleum, tomb, marble, dome, minaret, mughal, agra, monument, wonder | india
+golden-temple | Golden Temple, Harmandir Sahib | sikh, gurdwara, gold, dome, pool, amritsar, temple, sacred | india
+brihadisvara-temple | Brihadisvara Temple, Thanjavur | hindu, chola, vimana, granite, tamil, tanjore, temple, shiva, tower | india
+meenakshi-gopuram | Meenakshi Temple gate tower | hindu, gopuram, madurai, tamil, colourful, sculptures, dravidian, temple, tower | india
+qutub-minar | Qutub Minar | minaret, tower, delhi, sandstone, brick, victory tower, monument | india
+india-gate | India Gate | war memorial, arch, delhi, monument | india
+gateway-of-india | Gateway of India | arch, mumbai, bombay, harbour, basalt, monument | india
+charminar | Charminar | mosque, hyderabad, four minarets, arch, monument | india
+hawa-mahal | Hawa Mahal, Palace of Winds | palace, jaipur, pink, rajasthan, windows, facade, rajput | india
+lotus-temple | Lotus Temple | bahai, flower, petals, white, delhi, temple, modern | india
+angkor-wat | Angkor Wat | khmer, temple, siem reap, towers, buddhist, hindu, sandstone, wonder | cambodia, asia
+borobudur | Borobudur | buddhist, temple, stupa, java, pyramid, terraces, indonesia | indonesia, asia
+temple-of-heaven | Temple of Heaven, Hall of Prayer | chinese, beijing, round, blue roof, ming, temple, altar | china, asia
+great-wall | Great Wall of China, a section with watchtowers | fortress, wall, mutianyu, ming, battlement, hill, wonder | china, asia
+golden-pavilion | Golden Pavilion, Kinkaku-ji | kyoto, zen, temple, gold, pagoda, pavilion, pond | japan, asia
+itsukushima-gate | Itsukushima floating torii | shinto, shrine, gate, miyajima, vermilion, red, sea | japan, asia
+wat-arun | Wat Arun, Temple of Dawn | bangkok, prang, buddhist, porcelain, river, temple, spire | thailand, asia
+shwedagon-pagoda | Shwedagon Pagoda | yangon, rangoon, gold, stupa, buddhist, temple | myanmar, asia
+hagia-sophia | Hagia Sophia | istanbul, mosque, church, dome, byzantine, minaret | turkey, europe
+stonehenge | Stonehenge | stone circle, prehistoric, megalith, druid, wiltshire, ruin, wonder | britain, europe
+big-ben | Big Ben, Elizabeth Tower | clock tower, london, westminster, parliament, gothic | britain, europe
+tower-bridge | Tower Bridge | london, thames, bridge, drawbridge, towers, river | britain, europe
+eiffel-tower | Eiffel Tower | paris, iron, lattice, tower | france, europe
+arc-de-triomphe | Arc de Triomphe | paris, arch, napoleon, champs elysees, monument | france, europe
+colosseum | Colosseum | rome, amphitheatre, arena, gladiator, roman, ruin, wonder | italy, europe
+leaning-tower | Leaning Tower of Pisa | pisa, bell tower, campanile, marble, tilted | italy, europe
+parthenon | Parthenon | athens, acropolis, greek, temple, doric, columns, ruin | greece, europe
+brandenburg-gate | Brandenburg Gate | berlin, arch, columns, quadriga, monument | germany, europe
+saint-basils-cathedral | Saint Basil's Cathedral | moscow, red square, church, onion domes, colourful, orthodox | russia, europe
+great-pyramid | Great Pyramid of Giza | khufu, cheops, egyptian, tomb, desert, cairo, ancient, wonder | egypt, africa
+pyramid-of-khafre | Pyramid of Khafre | chephren, giza, egyptian, tomb, desert, cairo, ancient | egypt, africa
+great-sphinx | Great Sphinx of Giza | egyptian, lion, statue, desert, cairo, ancient | egypt, africa
+djenne-mosque | Great Mosque of Djenne | mud brick, adobe, mali, sahel, mosque, timber | mali, africa
+petra-treasury | Treasury of Petra, Al-Khazneh | nabataean, rock-cut, tomb, canyon, rose, jordan, wonder | jordan, middle east
+burj-khalifa | Burj Khalifa | dubai, skyscraper, tallest, tower, glass | emirates, middle east
+statue-of-liberty | Statue of Liberty | new york, torch, crown, copper, monument, liberty island | usa, america
+golden-gate-bridge | Golden Gate Bridge | san francisco, suspension bridge, red, bay | usa, america
+chichen-itza-pyramid | Pyramid of Kukulcan, Chichen Itza | el castillo, maya, mayan, yucatan, temple, steps, wonder | mexico, america
+christ-the-redeemer | Christ the Redeemer | rio de janeiro, corcovado, statue, jesus, arms, wonder | brazil, america
+sydney-opera-house | Sydney Opera House | sails, shells, harbour, concert hall, white, modern | australia, oceania
+moai | Moai, Easter Island statue | rapa nui, stone head, statue, polynesia | chile, oceania
+moai-row | Moai of Ahu Tongariki, fifteen in a row | easter island, rapa nui, stone heads, statues, polynesia, platform | chile, oceania

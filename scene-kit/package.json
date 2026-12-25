@@ -1,0 +1,14 @@
+{
+  "name": "scene-kit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A 3D world, actors and cameras for making short films from a script",
+  "scripts": {
+    "kit": "node kit/kit.mjs"
+  },
+  "dependencies": {
+    "playwright": "^1.66.1",
+    "three": "^0.188.0"
+  }
+}

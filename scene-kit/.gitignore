@@ -1,0 +1,6 @@
+node_modules/
+cache/
+out/
+kit.json
+tools/image-over-ssh.sh
+world/node_modules/

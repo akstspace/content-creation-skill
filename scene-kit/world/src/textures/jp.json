@@ -1,0 +1,483 @@
+{
+ "jp-lattice": {
+  "as": "opening",
+  "size": [
+   1.91,
+   1.49
+  ],
+  "aspect": 1.283,
+  "glass": 0.241
+ },
+ "jp-shutterbox": {
+  "as": "opening",
+  "size": [
+   1.95,
+   1.32
+  ],
+  "aspect": 1.479,
+  "glass": 0.604
+ },
+ "jp-slit": {
+  "as": "opening",
+  "size": [
+   0.49,
+   1.64
+  ],
+  "aspect": 0.298,
+  "glass": 0.609
+ },
+ "jp-slide": {
+  "as": "opening",
+  "size": [
+   1.73,
+   1.21
+  ],
+  "aspect": 1.426,
+  "glass": 0.713
+ },
+ "jp-hakidashi": {
+  "as": "opening",
+  "size": [
+   1.75,
+   2.11
+  ],
+  "aspect": 0.828,
+  "glass": 0.666
+ },
+ "jp-awning": {
+  "as": "opening",
+  "size": [
+   0.8,
+   0.95
+  ],
+  "aspect": 0.846,
+  "glass": 0.467
+ },
+ "jp-veranda": {
+  "as": "opening",
+  "size": [
+   2.41,
+   2.26
+  ],
+  "aspect": 1.066,
+  "glass": 0.363
+ },
+ "jp-corridor": {
+  "as": "opening",
+  "size": [
+   1.54,
+   1.17
+  ],
+  "aspect": 1.323,
+  "glass": 0.551
+ },
+ "jp-mushiko": {
+  "as": "opening",
+  "size": [
+   1.96,
+   1.12
+  ],
+  "aspect": 1.753,
+  "glass": 0.218
+ },
+ "jp-door-koshi": {
+  "as": "opening",
+  "size": [
+   1.83,
+   2.07
+  ],
+  "aspect": 0.883,
+  "glass": 0.312
+ },
+ "jp-door-modern": {
+  "as": "opening",
+  "size": [
+   1.42,
+   2.3
+  ],
+  "aspect": 0.617,
+  "glass": 0.174
+ },
+ "jp-door-auto": {
+  "as": "opening",
+  "size": [
+   2.16,
+   2.3
+  ],
+  "aspect": 0.939,
+  "glass": 0.482
+ },
+ "jp-shop-machiya": {
+  "as": "opening",
+  "size": [
+   4.75,
+   2.7
+  ],
+  "aspect": 1.758,
+  "glass": 0.195
+ },
+ "jp-shop-konbini": {
+  "as": "opening",
+  "size": [
+   5.27,
+   3
+  ],
+  "aspect": 1.758,
+  "glass": 0.594
+ },
+ "jp-shop-noodle": {
+  "as": "opening",
+  "size": [
+   4.69,
+   2.7
+  ],
+  "aspect": 1.738,
+  "glass": 0.233
+ },
+ "jp-shop-street": {
+  "as": "opening",
+  "size": [
+   5.05,
+   2.9
+  ],
+  "aspect": 1.74,
+  "glass": 0.441
+ },
+ "jp-tile": {
+  "as": "surface",
+  "m": [
+   0.681,
+   0.708
+  ],
+  "mean": [
+   0.4913,
+   0.462,
+   0.4283
+  ],
+  "bump": 0.9,
+  "rough": 0.45
+ },
+ "jp-siding": {
+  "as": "surface",
+  "m": [
+   1.318,
+   1.503
+  ],
+  "mean": [
+   0.5157,
+   0.4693,
+   0.4155
+  ],
+  "bump": 1.1,
+  "rough": 0.85
+ },
+ "jp-kawara": {
+  "as": "surface",
+  "m": [
+   1.985,
+   1.925
+  ],
+  "mean": [
+   0.1513,
+   0.1582,
+   0.1754
+  ],
+  "bump": 1.8,
+  "rough": 0.5
+ },
+ "jp-frosted-pair": {
+  "as": "opening",
+  "size": [
+   1.6,
+   1.17
+  ],
+  "aspect": 1.363,
+  "glass": 0.588
+ },
+ "jp-corner-tall": {
+  "as": "opening",
+  "size": [
+   0.92,
+   2.05
+  ],
+  "aspect": 0.449,
+  "glass": 0.412
+ },
+ "jp-shoji": {
+  "as": "opening",
+  "size": [
+   1.8,
+   1.8
+  ],
+  "aspect": 1.005,
+  "glass": 0.646
+ },
+ "jp-sudare": {
+  "as": "opening",
+  "size": [
+   1.8,
+   1.9
+  ],
+  "aspect": 0.952,
+  "glass": 0.336
+ },
+ "jp-mansion-new": {
+  "as": "opening",
+  "size": [
+   2.38,
+   2.2
+  ],
+  "aspect": 1.08,
+  "glass": 0.426
+ },
+ "jp-zakkyo": {
+  "as": "opening",
+  "size": [
+   2.3,
+   1.7
+  ],
+  "aspect": 1.352,
+  "glass": 0.625
+ },
+ "jp-office-band": {
+  "as": "opening",
+  "size": [
+   2.46,
+   1.9
+  ],
+  "aspect": 1.298,
+  "glass": 0.521
+ },
+ "jp-round": {
+  "as": "opening",
+  "size": [
+   0.99,
+   1.01
+  ],
+  "aspect": 0.975,
+  "glass": 0
+ },
+ "jp-factory": {
+  "as": "opening",
+  "size": [
+   2.43,
+   1.78
+  ],
+  "aspect": 1.368,
+  "glass": 0.676
+ },
+ "jp-door-wood": {
+  "as": "opening",
+  "size": [
+   1.41,
+   2.3
+  ],
+  "aspect": 0.614,
+  "glass": 0.136
+ },
+ "jp-door-alu": {
+  "as": "opening",
+  "size": [
+   1.74,
+   2.05
+  ],
+  "aspect": 0.85,
+  "glass": 0.585
+ },
+ "jp-door-stairs": {
+  "as": "opening",
+  "size": [
+   1.56,
+   2.3
+  ],
+  "aspect": 0.676,
+  "glass": 0.385
+ },
+ "jp-shop-ramen": {
+  "as": "opening",
+  "size": [
+   4.71,
+   2.9
+  ],
+  "aspect": 1.624,
+  "glass": 0.151
+ },
+ "jp-shop-kissaten": {
+  "as": "opening",
+  "size": [
+   4.65,
+   2.9
+  ],
+  "aspect": 1.602,
+  "glass": 0.192
+ },
+ "jp-shop-drug": {
+  "as": "opening",
+  "size": [
+   6.25,
+   2.9
+  ],
+  "aspect": 2.156,
+  "glass": 0.553
+ },
+ "jp-yakisugi": {
+  "as": "surface",
+  "m": [
+   1.13,
+   1.13
+  ],
+  "mean": [
+   0.0473,
+   0.041,
+   0.0378
+  ],
+  "bump": 1.2
+ },
+ "jp-interlock": {
+  "as": "surface",
+  "m": [
+   1.174,
+   1.259
+  ],
+  "mean": [
+   0.3712,
+   0.3297,
+   0.301
+  ],
+  "bump": 1.2
+ },
+ "jp-ky-machiya": {
+  "as": "opening",
+  "size": [
+   2.35,
+   1.84
+  ],
+  "aspect": 1.28,
+  "glass": 0.231
+ },
+ "jp-ky-sudare": {
+  "as": "opening",
+  "size": [
+   1.68,
+   2.03
+  ],
+  "aspect": 0.828,
+  "glass": 0.188
+ },
+ "jp-ky-mushiko": {
+  "as": "opening",
+  "size": [
+   2.14,
+   1.03
+  ],
+  "aspect": 2.073,
+  "glass": 0.266
+ },
+ "jp-ky-modern": {
+  "as": "opening",
+  "size": [
+   1.77,
+   1.73
+  ],
+  "aspect": 1.027,
+  "glass": 0.365
+ },
+ "jp-ky-door": {
+  "as": "opening",
+  "size": [
+   1.75,
+   2.16
+  ],
+  "aspect": 0.812,
+  "glass": 0.275
+ },
+ "jp-ky-gate": {
+  "as": "opening",
+  "size": [
+   1.81,
+   2.3
+  ],
+  "aspect": 0.786,
+  "glass": 0.229
+ },
+ "jp-juraku": {
+  "as": "surface",
+  "m": [
+   2.122,
+   2.174
+  ],
+  "mean": [
+   0.5547,
+   0.3278,
+   0.0952
+  ],
+  "bump": 1.2
+ },
+ "jp-ho-double": {
+  "as": "opening",
+  "size": [
+   1.56,
+   1.23
+  ],
+  "aspect": 1.267,
+  "glass": 0.464
+ },
+ "jp-ho-tall": {
+  "as": "opening",
+  "size": [
+   0.85,
+   1.7
+  ],
+  "aspect": 0.5,
+  "glass": 0.333
+ },
+ "jp-ho-brick": {
+  "as": "opening",
+  "size": [
+   1.32,
+   2.07
+  ],
+  "aspect": 0.637,
+  "glass": 0.278
+ },
+ "jp-ho-flat": {
+  "as": "opening",
+  "size": [
+   2.11,
+   1.77
+  ],
+  "aspect": 1.194,
+  "glass": 0.382
+ },
+ "jp-ho-door": {
+  "as": "opening",
+  "size": [
+   1.8,
+   2.2
+  ],
+  "aspect": 0.817,
+  "glass": 0.56
+ },
+ "jp-ho-door-red": {
+  "as": "opening",
+  "size": [
+   1,
+   2.2
+  ],
+  "aspect": 0.454,
+  "glass": 0.015
+ },
+ "jp-ribmetal": {
+  "as": "surface",
+  "m": [
+   1.308,
+   1.185
+  ],
+  "mean": [
+   0.0429,
+   0.0458,
+   0.0521
+  ],
+  "bump": 1.2
+ }
+}

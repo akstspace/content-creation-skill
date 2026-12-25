@@ -63,7 +63,7 @@ The shorts, code and data workflows use the video explainer renderer. Keep the c
 git clone https://github.com/akstspace/content-creation-skill.git
 cd content-creation-skill
 mkdir -p "$HOME/.codex/skills"
-cp -R skills/* "$HOME/.codex/skills/"
+cp -R skills/content-creation-skill skills/sift-* "$HOME/.codex/skills/"
 ```
 
 Restart the agent or reload its skills. Try one of these prompts.
@@ -77,6 +77,20 @@ Restart the agent or reload its skills. Try one of these prompts.
 > Use $sift-frames and $sift-studio to animate a pendulum. Start with the arc, then add the bob and a label at each turning point. Give me an editable timeline and a film I can play.
 
 > Use $sift-code-art and $sift-plotter to draw three wind fields from one seed. Show me the differences and prepare the clearest one for a single pen.
+
+## Optional Scene Kit skills
+
+[Story video](scene-kit/skills/story-3d-video/SKILL.md), [assets](scene-kit/skills/3d-assets/SKILL.md), [characters](scene-kit/skills/3d-characters/SKILL.md) and [retexturing](scene-kit/skills/3d-retexture/SKILL.md) share the [Scene Kit runtime](scene-kit/README.md). Keep the checkout in place. From the repository root with Node 22+:
+
+```sh
+npm ci --prefix scene-kit --ignore-scripts
+skills/story-3d-video/scripts/kit doctor
+skills/3d-assets/scripts/kit search 'taj mahal'
+# Optional: link into Codex after creating its skills directory above.
+ln -s "$PWD"/scene-kit/skills/* "$HOME/.codex/skills/"
+```
+
+Rendering requires Google Chrome, ffmpeg and ffprobe. Local speech uses macOS `say`. Map searches and street scenes can send locations to external services. Get permission before enabling online speech. Only use trusted film scripts (even `check` executes JavaScript) and trusted image commands (`SCENE_KIT_IMAGE` or `kit.json` runs through `sh`). Keep films in dedicated folders because the loopback server serves files from the film directory.
 
 ## Render an example
 

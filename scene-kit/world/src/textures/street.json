@@ -1,0 +1,85 @@
+{
+ "poster-1": {
+  "as": "image"
+ },
+ "poster-2": {
+  "as": "image"
+ },
+ "poster-3": {
+  "as": "image"
+ },
+ "poster-4": {
+  "as": "image"
+ },
+ "poster-5": {
+  "as": "image"
+ },
+ "poster-6": {
+  "as": "image"
+ },
+ "magazines": {
+  "as": "image"
+ },
+ "vending": {
+  "as": "image"
+ },
+ "oranges": {
+  "as": "image"
+ },
+ "apples": {
+  "as": "image"
+ },
+ "lettuce": {
+  "as": "image"
+ },
+ "bananas": {
+  "as": "image"
+ },
+ "tomatoes": {
+  "as": "image"
+ },
+ "grapes": {
+  "as": "image"
+ },
+ "peppers": {
+  "as": "image"
+ },
+ "strawberries": {
+  "as": "image"
+ },
+ "mangoes": {
+  "as": "image"
+ },
+ "food-noodles": {
+  "as": "image"
+ },
+ "food-skewers": {
+  "as": "image"
+ },
+ "food-curry": {
+  "as": "image"
+ },
+ "food-rolls": {
+  "as": "image"
+ },
+ "stickers": {
+  "as": "cutout",
+  "aspect": 1.5,
+  "cover": 0.616
+ },
+ "torn": {
+  "as": "cutout",
+  "aspect": 1.5,
+  "cover": 0.477
+ },
+ "scribble": {
+  "as": "cutout",
+  "aspect": 1.5,
+  "cover": 0.066
+ },
+ "rust": {
+  "as": "cutout",
+  "aspect": 1.5,
+  "cover": 0.043
+ }
+}

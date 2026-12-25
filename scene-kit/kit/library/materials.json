@@ -1,0 +1,9 @@
+[
+{"id": "tex:fur", "name": "curly fur", "kind": "material", "tags": ["wool", "fleece", "teddy", "animal", "cream", "soft"], "size": [0.34, 0.33]},
+{"id": "tex:planks-worn", "name": "worn painted planks", "kind": "material", "tags": ["wood", "boards", "old", "peeling", "colourful"], "size": [1.4, 1.4]},
+{"id": "tex:marble", "name": "cream marble", "kind": "material", "tags": ["stone", "polished", "statue", "floor"], "size": [1.5, 1.5]},
+{"id": "tex:metal-rusty", "name": "rusty metal", "kind": "material", "tags": ["iron", "steel", "corroded", "old", "industrial"], "size": [1.5, 1.5]},
+{"id": "tex:leather-brown", "name": "brown leather", "kind": "material", "tags": ["hide", "upholstery", "bag"], "size": [0.4, 0.4]},
+{"id": "tex:felt-wool", "name": "woollen felt", "kind": "material", "tags": ["cloth", "fabric", "coat", "grey"], "size": [0.27, 0.27]},
+{"id": "tex:herringbone", "name": "herringbone tweed", "kind": "material", "tags": ["cloth", "fabric", "wool", "suit", "pattern"], "size": [0.27, 0.28]}
+]

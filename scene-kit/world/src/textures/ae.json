@@ -1,0 +1,414 @@
+{
+ "ae-fahidi": {
+  "as": "opening",
+  "size": [
+   0.9,
+   1.89
+  ],
+  "aspect": 0.475,
+  "glass": 0.219
+ },
+ "ae-arch": {
+  "as": "opening",
+  "size": [
+   1.33,
+   2.2
+  ],
+  "aspect": 0.605,
+  "glass": 0.395
+ },
+ "ae-villa": {
+  "as": "opening",
+  "size": [
+   1.7,
+   1.78
+  ],
+  "aspect": 0.955,
+  "glass": 0.482
+ },
+ "ae-mashrabiya": {
+  "as": "opening",
+  "size": [
+   1.49,
+   2.2
+  ],
+  "aspect": 0.678,
+  "glass": 0.452
+ },
+ "ae-tower": {
+  "as": "opening",
+  "size": [
+   3.35,
+   3.7
+  ],
+  "aspect": 0.905,
+  "glass": 0.742
+ },
+ "ae-slide": {
+  "as": "opening",
+  "size": [
+   1.78,
+   1.42
+  ],
+  "aspect": 1.251,
+  "glass": 0.571
+ },
+ "ae-balcony": {
+  "as": "opening",
+  "size": [
+   2.61,
+   2.6
+  ],
+  "aspect": 1.002,
+  "glass": 0.644
+ },
+ "ae-balcony-arch": {
+  "as": "opening",
+  "size": [
+   2.44,
+   2.7
+  ],
+  "aspect": 0.904,
+  "glass": 0.379
+ },
+ "ae-slit": {
+  "as": "opening",
+  "size": [
+   0.66,
+   2.4
+  ],
+  "aspect": 0.275,
+  "glass": 0.344
+ },
+ "ae-door-old": {
+  "as": "opening",
+  "size": [
+   1.58,
+   2.4
+  ],
+  "aspect": 0.657,
+  "glass": 0
+ },
+ "ae-door-villa": {
+  "as": "opening",
+  "size": [
+   2.18,
+   2.9
+  ],
+  "aspect": 0.752,
+  "glass": 0.178
+ },
+ "ae-door-lobby": {
+  "as": "opening",
+  "size": [
+   2.55,
+   3
+  ],
+  "aspect": 0.851,
+  "glass": 0.4
+ },
+ "ae-shop-grocer": {
+  "as": "opening",
+  "size": [
+   5.2,
+   3.4
+  ],
+  "aspect": 1.531,
+  "glass": 0.496
+ },
+ "ae-shop-tailor": {
+  "as": "opening",
+  "size": [
+   5.2,
+   3.4
+  ],
+  "aspect": 1.529,
+  "glass": 0.545
+ },
+ "ae-shop-souk": {
+  "as": "opening",
+  "size": [
+   4.75,
+   3.1
+  ],
+  "aspect": 1.532,
+  "glass": 0.486
+ },
+ "ae-shop-modern": {
+  "as": "opening",
+  "size": [
+   5.82,
+   3.8
+  ],
+  "aspect": 1.532,
+  "glass": 0.549
+ },
+ "ae-coral": {
+  "as": "surface",
+  "m": [
+   2.55,
+   1.96
+  ],
+  "mean": [
+   0.6556,
+   0.4981,
+   0.3465
+  ],
+  "bump": 1.3
+ },
+ "ae-stone": {
+  "as": "surface",
+  "m": [
+   2.308,
+   2.722
+  ],
+  "mean": [
+   0.6532,
+   0.534,
+   0.3878
+  ],
+  "bump": 0.7,
+  "rough": 0.85
+ },
+ "ae-paver": {
+  "as": "surface",
+  "m": [
+   1.333,
+   1.428
+  ],
+  "mean": [
+   0.2738,
+   0.2549,
+   0.2284
+  ],
+  "bump": 1.2
+ },
+ "ae-barjeel": {
+  "as": "opening",
+  "size": [
+   1.09,
+   2.4
+  ],
+  "aspect": 0.456,
+  "glass": 0
+ },
+ "ae-marina": {
+  "as": "opening",
+  "size": [
+   2.87,
+   2.55
+  ],
+  "aspect": 1.124,
+  "glass": 0.783
+ },
+ "ae-townhouse": {
+  "as": "opening",
+  "size": [
+   1.82,
+   2.3
+  ],
+  "aspect": 0.79,
+  "glass": 0.454
+ },
+ "ae-sharjah": {
+  "as": "opening",
+  "size": [
+   1.65,
+   1.65
+  ],
+  "aspect": 1,
+  "glass": 0.324
+ },
+ "ae-lattice": {
+  "as": "opening",
+  "size": [
+   1.87,
+   2.4
+  ],
+  "aspect": 0.781,
+  "glass": 0.303
+ },
+ "ae-ac-old": {
+  "as": "opening",
+  "size": [
+   1.67,
+   1.26
+  ],
+  "aspect": 1.327,
+  "glass": 0.37
+ },
+ "ae-gold": {
+  "as": "opening",
+  "size": [
+   3.25,
+   3.7
+  ],
+  "aspect": 0.877,
+  "glass": 0.758
+ },
+ "ae-fin-tower": {
+  "as": "opening",
+  "size": [
+   3.37,
+   3.7
+  ],
+  "aspect": 0.91,
+  "glass": 0.694
+ },
+ "ae-shed": {
+  "as": "opening",
+  "size": [
+   2.44,
+   1.38
+  ],
+  "aspect": 1.774,
+  "glass": 0.676
+ },
+ "ae-door-majlis": {
+  "as": "opening",
+  "size": [
+   2.22,
+   2.9
+  ],
+  "aspect": 0.765,
+  "glass": 0
+ },
+ "ae-door-town": {
+  "as": "opening",
+  "size": [
+   1.55,
+   2.4
+  ],
+  "aspect": 0.647,
+  "glass": 0.14
+ },
+ "ae-door-old2": {
+  "as": "opening",
+  "size": [
+   2.22,
+   2.5
+  ],
+  "aspect": 0.886,
+  "glass": 0.477
+ },
+ "ae-shop-karak": {
+  "as": "opening",
+  "size": [
+   4.69,
+   3.1
+  ],
+  "aspect": 1.514,
+  "glass": 0.28
+ },
+ "ae-shop-textile": {
+  "as": "opening",
+  "size": [
+   5.19,
+   3.2
+  ],
+  "aspect": 1.623,
+  "glass": 0.318
+ },
+ "ae-shop-lux": {
+  "as": "opening",
+  "size": [
+   6.32,
+   3.4
+  ],
+  "aspect": 1.858,
+  "glass": 0.555
+ },
+ "ae-render": {
+  "as": "surface",
+  "m": [
+   2.544,
+   2.667
+  ],
+  "mean": [
+   0.7339,
+   0.5566,
+   0.3595
+  ],
+  "bump": 1.2
+ },
+ "ae-interlock-red": {
+  "as": "surface",
+  "m": [
+   1.124,
+   1.292
+  ],
+  "mean": [
+   0.4221,
+   0.2589,
+   0.194
+  ],
+  "bump": 1.2
+ },
+ "ae-ol-gypsum": {
+  "as": "opening",
+  "size": [
+   0.96,
+   1.98
+  ],
+  "aspect": 0.484,
+  "glass": 0
+ },
+ "ae-ol-majlis": {
+  "as": "opening",
+  "size": [
+   1.52,
+   1.46
+  ],
+  "aspect": 1.039,
+  "glass": 0.292
+ },
+ "ae-ol-arcade": {
+  "as": "opening",
+  "size": [
+   1.88,
+   2.4
+  ],
+  "aspect": 0.784,
+  "glass": 0.467
+ },
+ "ae-ol-flat": {
+  "as": "opening",
+  "size": [
+   1.84,
+   1.37
+  ],
+  "aspect": 1.349,
+  "glass": 0.398
+ },
+ "ae-ol-door": {
+  "as": "opening",
+  "size": [
+   1.69,
+   2.3
+  ],
+  "aspect": 0.734,
+  "glass": 0
+ },
+ "ae-ol-gate": {
+  "as": "opening",
+  "size": [
+   1.97,
+   2.4
+  ],
+  "aspect": 0.821,
+  "glass": 0.121
+ },
+ "ae-gypsum": {
+  "as": "surface",
+  "m": [
+   2.187,
+   2.438
+  ],
+  "mean": [
+   0.7171,
+   0.5608,
+   0.4014
+  ],
+  "bump": 1.2
+ }
+}

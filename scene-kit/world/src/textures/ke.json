@@ -1,0 +1,200 @@
+{
+ "ke-louvre": {
+  "as": "opening",
+  "size": [
+   0.77,
+   0.83
+  ],
+  "aspect": 0.934,
+  "glass": 0.538
+ },
+ "ke-grille": {
+  "as": "opening",
+  "size": [
+   1.89,
+   1.69
+  ],
+  "aspect": 1.119,
+  "glass": 0.425
+ },
+ "ke-bars": {
+  "as": "opening",
+  "size": [
+   1.7,
+   1.43
+  ],
+  "aspect": 1.185,
+  "glass": 0.454
+ },
+ "ke-casement": {
+  "as": "opening",
+  "size": [
+   2.18,
+   1.71
+  ],
+  "aspect": 1.274,
+  "glass": 0.531
+ },
+ "ke-slide": {
+  "as": "opening",
+  "size": [
+   1.88,
+   1.7
+  ],
+  "aspect": 1.11,
+  "glass": 0.626
+ },
+ "ke-tinted": {
+  "as": "opening",
+  "size": [
+   1.72,
+   1.47
+  ],
+  "aspect": 1.172,
+  "glass": 0.554
+ },
+ "ke-vents": {
+  "as": "opening",
+  "size": [
+   0.91,
+   2.2
+  ],
+  "aspect": 0.413,
+  "glass": 0.324
+ },
+ "ke-balcony": {
+  "as": "opening",
+  "size": [
+   2.25,
+   2.4
+  ],
+  "aspect": 0.938,
+  "glass": 0.146
+ },
+ "ke-steel": {
+  "as": "opening",
+  "size": [
+   2.61,
+   1.39
+  ],
+  "aspect": 1.877,
+  "glass": 0.566
+ },
+ "ke-door-gate": {
+  "as": "opening",
+  "size": [
+   1.11,
+   2.2
+  ],
+  "aspect": 0.504,
+  "glass": 0.277
+ },
+ "ke-door-grille": {
+  "as": "opening",
+  "size": [
+   2.17,
+   2.5
+  ],
+  "aspect": 0.869,
+  "glass": 0.477
+ },
+ "ke-door-lobby": {
+  "as": "opening",
+  "size": [
+   2.08,
+   2.6
+  ],
+  "aspect": 0.8,
+  "glass": 0.591
+ },
+ "ke-door-mesh": {
+  "as": "opening",
+  "size": [
+   1.29,
+   2.2
+  ],
+  "aspect": 0.585,
+  "glass": 0
+ },
+ "ke-shop-duka": {
+  "as": "opening",
+  "size": [
+   4.03,
+   3
+  ],
+  "aspect": 1.342,
+  "glass": 0.142
+ },
+ "ke-shop-shutter": {
+  "as": "opening",
+  "size": [
+   4.26,
+   3
+  ],
+  "aspect": 1.421,
+  "glass": 0
+ },
+ "ke-shop-chemist": {
+  "as": "opening",
+  "size": [
+   3.95,
+   3
+  ],
+  "aspect": 1.316,
+  "glass": 0.402
+ },
+ "ke-shop-mart": {
+  "as": "opening",
+  "size": [
+   5.2,
+   3.4
+  ],
+  "aspect": 1.531,
+  "glass": 0.496
+ },
+ "ke-shop-salon": {
+  "as": "opening",
+  "size": [
+   5.67,
+   3.2
+  ],
+  "aspect": 1.771,
+  "glass": 0.533
+ },
+ "ke-shop-phones": {
+  "as": "opening",
+  "size": [
+   4.08,
+   3
+  ],
+  "aspect": 1.359,
+  "glass": 0.556
+ },
+ "ke-shop-tailor": {
+  "as": "opening",
+  "size": [
+   5.2,
+   3.4
+  ],
+  "aspect": 1.529,
+  "glass": 0.545
+ },
+ "ke-shop-hardware": {
+  "as": "opening",
+  "size": [
+   4.74,
+   3
+  ],
+  "aspect": 1.579,
+  "glass": 0.282
+ },
+ "ke-shop-bank": {
+  "as": "opening",
+  "size": [
+   5.82,
+   3.8
+  ],
+  "aspect": 1.532,
+  "glass": 0.549
+ }
+}

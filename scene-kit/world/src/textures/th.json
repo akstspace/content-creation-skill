@@ -1,0 +1,401 @@
+{
+ "th-shophouse-old": {
+  "as": "opening",
+  "size": [
+   1.2,
+   1.8
+  ],
+  "aspect": 0.667,
+  "glass": 0.128
+ },
+ "th-louvre": {
+  "as": "opening",
+  "size": [
+   1.74,
+   1.29
+  ],
+  "aspect": 1.357,
+  "glass": 0.581
+ },
+ "th-steel-grille": {
+  "as": "opening",
+  "size": [
+   1.85,
+   1.54
+  ],
+  "aspect": 1.198,
+  "glass": 0.258
+ },
+ "th-dark": {
+  "as": "opening",
+  "size": [
+   1.73,
+   1.25
+  ],
+  "aspect": 1.389,
+  "glass": 0.468
+ },
+ "th-teak": {
+  "as": "opening",
+  "size": [
+   1.36,
+   1.24
+  ],
+  "aspect": 1.092,
+  "glass": 0.365
+ },
+ "th-condo": {
+  "as": "opening",
+  "size": [
+   2.3,
+   2.4
+  ],
+  "aspect": 0.957,
+  "glass": 0.614
+ },
+ "th-fins": {
+  "as": "opening",
+  "size": [
+   2.66,
+   1.63
+  ],
+  "aspect": 1.634,
+  "glass": 0.447
+ },
+ "th-villa": {
+  "as": "opening",
+  "size": [
+   1.57,
+   2.14
+  ],
+  "aspect": 0.734,
+  "glass": 0.443
+ },
+ "th-block": {
+  "as": "opening",
+  "size": [
+   0.94,
+   1.49
+  ],
+  "aspect": 0.631,
+  "glass": 0.179
+ },
+ "th-door-teak": {
+  "as": "opening",
+  "size": [
+   1.6,
+   2.4
+  ],
+  "aspect": 0.667,
+  "glass": 0.081
+ },
+ "th-door-slide": {
+  "as": "opening",
+  "size": [
+   2.6,
+   2.3
+  ],
+  "aspect": 1.131,
+  "glass": 0.594
+ },
+ "th-door-glass": {
+  "as": "opening",
+  "size": [
+   1.98,
+   2.5
+  ],
+  "aspect": 0.79,
+  "glass": 0.65
+ },
+ "th-shop-open": {
+  "as": "opening",
+  "size": [
+   3.93,
+   3.2
+  ],
+  "aspect": 1.229,
+  "glass": 0.324
+ },
+ "th-shop-closed": {
+  "as": "opening",
+  "size": [
+   3.95,
+   3.2
+  ],
+  "aspect": 1.233,
+  "glass": 0
+ },
+ "th-shop-wood": {
+  "as": "opening",
+  "size": [
+   3.8,
+   3.1
+  ],
+  "aspect": 1.227,
+  "glass": 0.131
+ },
+ "th-shop-cafe": {
+  "as": "opening",
+  "size": [
+   3.95,
+   3.2
+  ],
+  "aspect": 1.235,
+  "glass": 0.424
+ },
+ "th-footpath": {
+  "as": "surface",
+  "m": [
+   1.2,
+   1.197
+  ],
+  "mean": [
+   0.3819,
+   0.2656,
+   0.2123
+  ],
+  "bump": 1.2
+ },
+ "th-tile": {
+  "as": "surface",
+  "m": [
+   0.681,
+   0.708
+  ],
+  "mean": [
+   0.4913,
+   0.462,
+   0.4283
+  ],
+  "bump": 0.9,
+  "rough": 0.45
+ },
+ "th-sino": {
+  "as": "opening",
+  "size": [
+   1.11,
+   2.3
+  ],
+  "aspect": 0.484,
+  "glass": 0.011
+ },
+ "th-mosquito": {
+  "as": "opening",
+  "size": [
+   1.75,
+   1.46
+  ],
+  "aspect": 1.195,
+  "glass": 0.533
+ },
+ "th-balcony-old": {
+  "as": "opening",
+  "size": [
+   2.24,
+   2.2
+  ],
+  "aspect": 1.02,
+  "glass": 0
+ },
+ "th-laan": {
+  "as": "opening",
+  "size": [
+   1.81,
+   1.59
+  ],
+  "aspect": 1.138,
+  "glass": 0.564
+ },
+ "th-condo-glass": {
+  "as": "opening",
+  "size": [
+   2.47,
+   2.4
+  ],
+  "aspect": 1.029,
+  "glass": 0.802
+ },
+ "th-wood-louvre": {
+  "as": "opening",
+  "size": [
+   1.49,
+   1.5
+  ],
+  "aspect": 0.992,
+  "glass": 0.161
+ },
+ "th-office": {
+  "as": "opening",
+  "size": [
+   2.49,
+   1.81
+  ],
+  "aspect": 1.377,
+  "glass": 0.475
+ },
+ "th-factory": {
+  "as": "opening",
+  "size": [
+   2.47,
+   1.47
+  ],
+  "aspect": 1.678,
+  "glass": 0.568
+ },
+ "th-aircon": {
+  "as": "opening",
+  "size": [
+   1.72,
+   1.88
+  ],
+  "aspect": 0.916,
+  "glass": 0.3
+ },
+ "th-door-fold": {
+  "as": "opening",
+  "size": [
+   2.51,
+   2.7
+  ],
+  "aspect": 0.93,
+  "glass": 0.085
+ },
+ "th-door-house": {
+  "as": "opening",
+  "size": [
+   1.13,
+   2.3
+  ],
+  "aspect": 0.493,
+  "glass": 0.08
+ },
+ "th-door-condo": {
+  "as": "opening",
+  "size": [
+   2.48,
+   2.7
+  ],
+  "aspect": 0.919,
+  "glass": 0.373
+ },
+ "th-shop-noodle": {
+  "as": "opening",
+  "size": [
+   4.7,
+   3.1
+  ],
+  "aspect": 1.516,
+  "glass": 0.206
+ },
+ "th-shop-massage": {
+  "as": "opening",
+  "size": [
+   4.81,
+   3.1
+  ],
+  "aspect": 1.551,
+  "glass": 0.424
+ },
+ "th-shop-mart": {
+  "as": "opening",
+  "size": [
+   5.92,
+   3.1
+  ],
+  "aspect": 1.909,
+  "glass": 0.59
+ },
+ "th-stained": {
+  "as": "surface",
+  "m": [
+   2.5,
+   2.301
+  ],
+  "mean": [
+   0.5649,
+   0.5305,
+   0.4071
+  ],
+  "bump": 1.2
+ },
+ "th-granolithic": {
+  "as": "surface",
+  "m": [
+   1.799,
+   1.791
+  ],
+  "mean": [
+   0.3476,
+   0.3197,
+   0.2918
+  ],
+  "bump": 1.2
+ },
+ "th-cm-teak": {
+  "as": "opening",
+  "size": [
+   1.32,
+   1.59
+  ],
+  "aspect": 0.832,
+  "glass": 0
+ },
+ "th-cm-lattice": {
+  "as": "opening",
+  "size": [
+   1.59,
+   1.41
+  ],
+  "aspect": 1.131,
+  "glass": 0
+ },
+ "th-cm-shop": {
+  "as": "opening",
+  "size": [
+   1.74,
+   1.96
+  ],
+  "aspect": 0.888,
+  "glass": 0
+ },
+ "th-cm-cafe": {
+  "as": "opening",
+  "size": [
+   2.2,
+   2
+  ],
+  "aspect": 1.099,
+  "glass": 0.539
+ },
+ "th-cm-door": {
+  "as": "opening",
+  "size": [
+   1.59,
+   2.5
+  ],
+  "aspect": 0.636,
+  "glass": 0
+ },
+ "th-cm-door-fold": {
+  "as": "opening",
+  "size": [
+   2.59,
+   2.6
+  ],
+  "aspect": 0.996,
+  "glass": 0
+ },
+ "th-teakwall": {
+  "as": "surface",
+  "m": [
+   1.685,
+   1.605
+  ],
+  "mean": [
+   0.1246,
+   0.099,
+   0.0883
+  ],
+  "bump": 1.2
+ }
+}
