@@ -53,6 +53,8 @@ kit character list; ls films characters models textures 2>/dev/null   # what ear
 7. **`draft`**, and look at frames where something moves: `ffmpeg -ss 12 -i ... -frames:v 1 f.jpg`.
 8. **`render`**, then check length, a few frames, and any requested audio: `ffmpeg -i film.mp4 -af volumedetect -f null -`. Tell the user what you could not check: you cannot hear it.
 
+Review motion at the delivery aspect ratio. Check framing, occlusion and text placement at the start, middle and end of each shot and after camera changes. Resolve collision warnings by adjusting blocking or camera position. Respect the requested text overlays and retain required attribution. Label previews and partial drafts clearly.
+
 ## Voices
 
 **Speech is off by default.** Keep `say` lines: they time captions, gestures and cuts without recording speech. Music and effects are independent. If the user wants silence, omit effects and set `music: false`.
@@ -67,7 +69,7 @@ kit character list; ls films characters models textures 2>/dev/null   # what ear
 3. Set `voice: { service: 'edge', name: 'en-GB-SoniaNeural' }` for a narrator, or use `service: 'elevenlabs'` with the approved voice ID. Give each speaking character a matching field, e.g. `"voice": { "edge": "en-US-AriaNeural" }`. Run `kit check film.mjs`.
 4. Only after approval add `--online-voices` to `kit draft` or `kit render`. Without that flag even a configured film uses captions only. Contact sheets always skip speech.
 
-Recordings stay in `voices/` next to the film. The same words are not sent or paid for twice; only changed lines are.
+Before recording, follow the [dialogue checks](references/dialogue-checks.md) for casting, quota and timing. Keep the cast and all production choices with the film. Reuse verified recordings in `voices/` when the text, voice, model and settings match.
 Never use a voice cloned from a real person without that person's agreement.
 
 ## Rules

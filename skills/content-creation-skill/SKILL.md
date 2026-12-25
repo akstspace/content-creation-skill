@@ -14,6 +14,8 @@ Before creating anything, identify the requested result, audience, source materi
 
 Choose the most specific workflow that covers the result. A subject alone is insufficient: a PDF about code belongs here; a video tracing each line belongs to `sift-code-video`. A shared renderer or helper is part of a workflow. For example, a 3D film with a recurring presenter uses `story-3d-video` with `3d-characters` as needed. If the user asks for multiple outputs, route each separately.
 
+Treat aspect ratio as an output setting of the chosen workflow. For revisions, reuse approved assets and render only the parts that changed. If a dependency fails, explain the constraint and get approval before changing the medium, visual style or service.
+
 **If two or more distinct approaches still fit, ask one focused question and wait for the user's answer before drafting, installing or rendering.** Describe the visible difference in plain language. Recommend one with a short reason when the brief supports it. If the user delegates the choice, state your choice and proceed. Carry the decision forward unless requirements change.
 
 | Desired result | Primary skill |
