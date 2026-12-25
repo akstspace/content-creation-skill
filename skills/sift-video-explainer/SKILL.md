@@ -6,6 +6,8 @@ license: MIT
 
 # Sift Video Explainer
 
+Check `content-creation-skill` for specialized formats. If a guided lesson and another approach both fit, ask which result the user wants and wait unless they already chose or delegated. Skip this step when providing the renderer for a selected skill.
+
 Adapted from the video and visual storytelling workflows in [Visual Explainer](https://github.com/nicobailon/visual-explainer) by **Nico Bailon and contributors**, © 2025 Nico Bailon. Retain the [original license](licenses/visual-explainer.txt). The renderer uses [Sift Design](https://github.com/akstspace/sift-design).
 
 Use sift-frames for generative motion graphics or sift-studio for a native HyperFrames editing timeline. Import a finished lesson as media in Studio. A lesson JSON file uses a different format from a Sift Frames project.

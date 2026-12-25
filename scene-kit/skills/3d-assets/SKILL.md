@@ -5,6 +5,8 @@ description: Find and use 3D models and materials by plain words - street furnit
 
 # 3D assets
 
+If the request could mean finding a material or applying it to a model (`3d-retexture`), ask which output the user wants and wait unless they already chose or delegated. Skip this for asset searches supporting a selected workflow.
+
 `scripts/kit` in the folder of this skill is one command for everything below; called `kit` here. Add `--json` to get data. The library is on this computer and works without internet.
 
 ```sh

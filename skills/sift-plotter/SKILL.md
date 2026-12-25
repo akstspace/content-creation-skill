@@ -6,6 +6,8 @@ license: MIT
 
 # Sift Plotter
 
+If both a physical pen drawing and digital vector art (`sift-code-art`) fit, ask how the user will use the drawing and wait unless they already chose or delegated.
+
 Design around a single nib. Use line direction, density and crossing frequency to create tone. Leave a recognizable open area near the center or the perimeter. Ask for paper size or nib width only when it affects the requested result. The built-in drawing is centered on portrait A4 with a nominal 0.30 mm stroke.
 
 Set `PEN` to this folder. Use Node and the adjacent sift-frames skill. Read [Bend and return](print.json). Its three scenes explore tiled arcs, interlocking loops and a contour rose. Use one of the eight drawing kinds for a pen export. The exporter takes only procedural paths, omitting backgrounds, lettering, overlay layers, captions, animation and transitions.

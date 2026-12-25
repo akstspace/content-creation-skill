@@ -47,7 +47,7 @@ export default {
     },
     {
       id: "end-7", min: 3, say: [],
-      setup(S) { S.add('fade').style.opacity = 1; S.end = S.add('end', "Wrong door<small>Everybody in it is invented. The voices are synthetic.</small>") },
+      setup(S) { S.add('fade').style.opacity = 1; S.end = S.add('end', "Wrong door<small>Everybody in it is invented. Any narration is synthetic.</small>") },
       frame(S, t, k) { S.shoot({ d: 0, s: 0, y: 2 }, { d: 10, s: 0, y: 2 }, 40); S.end.style.opacity = ease(t / 0.6) },
     },
   ],

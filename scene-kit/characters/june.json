@@ -2,5 +2,5 @@
   "about": "Retired geography teacher, travels with a paper map on principle. Kind, exact.",
   "face": "woman-elder", "clothes": "rain-f", "height": 1.6,
   "skin": "#e0b79c", "top": "#c79a2a", "bottom": "#2f3f5a",
-  "voice": { "name": "Karen", "rate": 168 }
+  "voice": { "rate": 168 }
 }

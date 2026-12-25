@@ -5,6 +5,8 @@ description: Give existing 3D models new surfaces without touching their shape -
 
 # New surfaces for 3D models
 
+If the request could mean applying a finish or finding a material (`3d-assets`), ask which output the user wants and wait unless they already chose or delegated. Skip this when supporting a selected film.
+
 `kit` is `scripts/kit` in the folder of this skill. All of it happens in a film (see story-3d-video) with one call, before or after other coats of paint:
 
 ```js

@@ -4,7 +4,8 @@ import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { LIB, STUDIO, launch, open, serve } from './stage.mjs'
-import { SERVICES, installed, online, speak, voiceFor } from './voice.mjs'
+import { captionDuration, online, speak, speechEnabled } from './voice.mjs'
+import { mediaTool } from './programs.mjs'
 import { load } from './load.mjs'
 import { mayStart } from './resources.mjs'
 import { music, sfx, writeWav, RATE } from './sound.mjs'
@@ -15,23 +16,20 @@ const [fw, fh] = flag('vertical') ? [1080, 1920] : flag('square') ? [1080, 1080]
 const shape = fw === fh ? '-square' : fh > fw && !film.size ? '-vertical' : ''
 const OUT = join(dirname(file), 'out'), TMP = join(OUT, `tmp-${process.pid}`), MAP = film.studio && !film.place ? join(LIB, 'studio-map') : join(dirname(file), 'map'); mkdirSync(TMP, { recursive: true }); mkdirSync(MAP, { recursive: true })
 process.on('exit', () => { if (!flag('keep')) rmSync(TMP, { recursive: true, force: true }) })
-const sh = (c, a) => execFileSync(c, a, { stdio: ['ignore', 'pipe', 'pipe'] }).toString()
+const sh = (c, a) => execFileSync(mediaTool(c), a, { stdio: ['ignore', 'pipe', 'pipe'] }).toString()
 const long = (f) => Number(sh('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]))
 
 /* words: one recording per line, so that pictures can follow what is said */
-const service = film.voice?.service, live = service && flag('online-voices'), voice = live ? null : await voiceFor(film)
-if (live && !installed(service)) { console.error(`${SERVICES[service].program} is not installed here`); process.exit(1) }
-if (service && !live) {
-  if (!draft) { console.error(`This film wants voices of ${service}, which sends its words over the internet. Ask the user; when they agree: --online-voices. Otherwise take \`service\` out of \`voice\`.`); process.exit(1) }
-  console.log(`note   voices of this Mac stand in for ${service}; nothing was sent. When the user has agreed: --online-voices`)
-}
+const live = speechEnabled(film, flag('online-voices') && !flag('sheet'))
 for (const s of film.shots) {
   let at = s.lead ?? 0.35
   s.cues = (s.say ?? []).map((l, i) => {
     const text = typeof l === 'string' ? l : l.text, f = join(TMP, `${s.id}-${i}.wav`)
-    const own = l.by && film.characters.find((c) => c.name === l.by)?.voice, v = live ? null : own ? { ...voice, ...own } : voice
-    speak(live ? online(film, l.by) : v, text, f, join(dirname(file), 'voices'))
-    const cue = { at: at + (l.wait ?? 0), long: long(f), text: l.show ?? text, file: f }; at = cue.at + cue.long + (l.pause ?? 0.28); return cue
+    if (live) speak(online(film, l.by), text, f, join(dirname(file), 'voices'))
+    const cue = { at: at + (l.wait ?? 0), text: l.show ?? text,
+      long: live ? long(f) : captionDuration(l.show ?? text, film.voice?.rate), ...(live && { file: f }) }
+    at = cue.at + cue.long + (l.pause ?? 0.28)
+    return cue
   })
   s.long = Math.max(s.min ?? 0, at + (s.tail ?? 0.45)); s.frames = Math.round(s.long * FPS)
 }
@@ -59,7 +57,7 @@ async function shoot(s) {
       const want = [0.12, 0.5, 0.9].map((k) => Math.floor(k * (s.frames - 1)))
       for (let i = 0; i <= want[2]; i++) { const k = want.indexOf(i); await p.evaluate(([n, d]) => take(n, d), [i, k >= 0]); if (k >= 0) await p.screenshot({ path: join(TMP, `sheet-${String(film.shots.indexOf(s)).padStart(2, '0')}-${k}.jpg`), type: 'jpeg', quality: 88 }) }
     } else {
-      const f = join(TMP, `${s.id}.mp4`), x = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', String(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-pix_fmt', 'yuv420p', '-r', String(FPS), f]), done = new Promise((ok, no) => x.on('close', (c) => (c ? no(new Error('ffmpeg')) : ok())))
+      const f = join(TMP, `${s.id}.mp4`), x = spawn(mediaTool('ffmpeg'), ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', String(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-pix_fmt', 'yuv420p', '-r', String(FPS), f]), done = new Promise((ok, no) => x.on('close', (c) => (c ? no(new Error('ffmpeg')) : ok())))
       x.stderr.on('data', (d) => console.log(String(d)))
       for (let i = 0; i < s.frames; i++) { await p.evaluate((n) => take(n), i); const j = await p.screenshot({ type: 'jpeg', quality: 95 }); if (!x.stdin.write(j)) await new Promise((ok) => x.stdin.once('drain', ok)) }
       x.stdin.end(); await done
@@ -68,7 +66,7 @@ async function shoot(s) {
   } finally { await b.close() }
 }
 const todo = [...shots].sort((a, b) => b.long - a.long), t0 = Date.now()
-await Promise.all(Array.from({ length: Math.min(Number(value('jobs') ?? 4), jobs, shots.length) }, async () => { for (let s; (s = todo.shift()); ) await shoot(s) }))
+await Promise.all(Array.from({ length: Math.min(Number(value('jobs') ?? 1), jobs, shots.length) }, async () => { for (let s; (s = todo.shift()); ) await shoot(s) }))
 stage.close()
 if (flag('sheet')) { const f = join(OUT, `sheet${shape}.jpg`), tall = H > W, tile = tall ? `6x${Math.ceil(shots.length / 2)}` : `3x${shots.length}`; sh('ffmpeg', ['-v', 'error', '-y', '-pattern_type', 'glob', '-i', join(TMP, 'sheet-*.jpg'), '-vf', `scale=${tall ? 320 : 640}:-2,tile=${tile}:padding=6`, '-frames:v', '1', '-q:v', '3', f]); console.log(f, ((Date.now() - t0) / 1000).toFixed(0), 's'); process.exit() }
 if (only) process.exit()
@@ -78,7 +76,8 @@ const total = film.shots.reduce((a, s) => a + s.frames / FPS, 0), n = Math.ceil(
 let start = 0
 for (const s of film.shots) {
   for (const c of s.cues) {
-    const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', c.file, '-f', 'f32le', '-ac', '1', '-ar', String(RATE), '-'], { maxBuffer: 1 << 28 }), v = new Float32Array(raw.buffer, raw.byteOffset, raw.length / 4), o = Math.round((start + c.at) * RATE)
+    if (!c.file) continue
+    const raw = execFileSync(mediaTool('ffmpeg'), ['-v', 'error', '-i', c.file, '-f', 'f32le', '-ac', '1', '-ar', String(RATE), '-'], { maxBuffer: 1 << 28 }), v = new Float32Array(raw.buffer, raw.byteOffset, raw.length / 4), o = Math.round((start + c.at) * RATE)
     for (let i = 0; i < v.length && o + i < n; i++) mix[o + i] += v[i] * 1.15
     for (let i = Math.max(0, o - 4000); i < Math.min(n, o + v.length + 6000); i++) duck[i] = 0.34
   }

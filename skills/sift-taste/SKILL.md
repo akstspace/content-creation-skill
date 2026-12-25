@@ -6,6 +6,8 @@ license: MIT
 
 # Sift Taste
 
+If the request could mean feedback alone or producing a revised artifact, ask which the user wants and wait unless they already chose or delegated. For revisions select the production skill using `content-creation-skill`.
+
 Start with the reader's question. Hide the prose for five seconds. Identify the first visible claim, the evidence that supports it and where the eye goes next. If the answer is unclear, change order or scale before adding decoration. Keep existing navigation, data and interactions.
 
 ## Make one editorial decision at a time

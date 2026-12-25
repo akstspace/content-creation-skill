@@ -1,11 +1,13 @@
 ---
 name: story-3d-video
-description: Make short narrated 3D videos (explainers, comic stories, dialogues, "how to" guides, product films, social clips; wide, vertical or square) set in a real street anywhere in the world or in an empty studio, with walking and talking characters, animals, vehicles, props, camera moves, speech bubbles, captions, voices, music and sound effects, rendered to MP4 on this computer. Also tells stories in several episodes with the same characters, keeping their looks, voices, clothes, places and history straight. Use when the user asks for a 3D video, an animated story or explainer, a series or serial with recurring characters, an episode, a story bible, a street scene, a product turntable, a storyboard in 3D, or wants an idea, situation or place told as a video.
+description: Make short 3D videos with optional narration (explainers, comic stories, dialogues, "how to" guides, product films, social clips; wide, vertical or square) set in a real street anywhere in the world or in an empty studio, with walking and talking characters, animals, vehicles, props, camera moves, speech bubbles, captions, voices, music and sound effects, rendered to MP4 on this computer. Also tells stories in several episodes with the same characters, keeping their looks, voices, clothes, places and history straight. Use when the user asks for a 3D video, an animated story or explainer, a series or serial with recurring characters, an episode, a story bible, a street scene, a product turntable, a storyboard in 3D, or wants an idea, situation or place told as a video.
 ---
 
 # 3D story videos
 
-A film is one script file. The kit builds the street from map data (or a studio), puts people and things in it, films every shot frame by frame and mixes voices, music and noises. `kit` is `scripts/kit` in the folder of this skill; run it from the folder where the film should be. `kit doctor` says what is missing (macOS voices, Node 22, Google Chrome, ffmpeg).
+If both a staged product film and a silent exploded diagram of three layers (`sift-three-video`) fit, ask which view the user wants and wait unless they already chose or delegated. Asset, character and texture work can support the same film.
+
+A film is one script file. The kit builds the street from map data (or a studio), puts people and things in it, films every shot frame by frame and mixes voices, music and noises. `kit` is `scripts/kit` in the folder of this skill; run it from the folder where the film should be. `kit doctor` says what is missing (Node 22+, Playwright headless Chromium, ffmpeg and ffprobe).
 
 ```sh
 kit new short-cut --template story      # story | dialogue | product | explainer: complete small films to change
@@ -31,7 +33,7 @@ kit render films/short-cut/film.mjs     # the film, about 3 s of work per second
 Do this once per task, before planning, and plan with what you find. Details and what to do when something is short: `references/resources.md`.
 
 ```sh
-kit doctor        # programs, voices, picture maker
+kit doctor        # programs and optional picture maker
 kit resources     # memory, disk, load, and how much may run at once. Again before every sheet, draft and render
 kit character list; ls films characters models textures 2>/dev/null   # what earlier work left to build on
 ```
@@ -49,21 +51,21 @@ kit character list; ls films characters models textures 2>/dev/null   # what ear
 5. **Write `film.mjs`** from a template. Everything `S` can do is in `references/api.md`.
 6. **`check`, then `sheet`, and look at the picture.** Is the face free? Is the subject where the eye goes? Does the caption cover anything that matters? Does anybody stand in a wall or a parked car? Fix, look again. Never render a film whose sheet you have not seen.
 7. **`draft`**, and look at frames where something moves: `ffmpeg -ss 12 -i ... -frames:v 1 f.jpg`.
-8. **`render`**, then check length, a few frames, and that there is sound: `ffmpeg -i film.mp4 -af volumedetect -f null -`. Tell the user what you could not check: you cannot hear it.
+8. **`render`**, then check length, a few frames, and any requested audio: `ffmpeg -i film.mp4 -af volumedetect -f null -`. Tell the user what you could not check: you cannot hear it.
 
 ## Voices
 
-The voices of this Mac need no internet and cost nothing. They are the default and good for drafts. `kit voices en` lists them, and says whether one of these is installed for more natural ones:
+**Speech is off by default.** Keep `say` lines: they time captions, gestures and cuts without recording speech. Music and effects are independent. If the user wants silence, omit effects and set `music: false`.
 
 | `voice.service` | Program | What it means for the user |
 | --- | --- | --- |
 | `edge` | `edge-tts` | Free, no account. Every spoken line goes to Microsoft's speech service. An unofficial program: it can stop working, and the user should check its terms before commercial use |
 | `elevenlabs` | `elevenlabs` (the ElevenLabs CLI, logged in) | Most natural. Every spoken line goes to ElevenLabs and uses the credits of the user's account |
 
-1. Finish and check the film with the voices of this Mac.
-2. If a program is installed, **ask the user**: which service, that all lines of the film are sent there, how many letters (`kit check` says it), and that ElevenLabs costs credits. **Use one only after a clear yes in this conversation**, for this film. Not installed: name the possibility once; install nothing and log in nowhere without being asked to.
-3. After the yes: `voice: { service: 'edge', name: 'en-GB-SoniaNeural' }` in the film for the narrator (for ElevenLabs a voice id), and in the file of every character who speaks `"voice": { "name": "Samantha", "rate": 182, "edge": "en-US-AriaNeural", "elevenlabs": "<voice id>" }`.
-4. `kit draft film.mjs --online-voices`, listen or let the user listen, then `kit render film.mjs --online-voices`. Without the flag nothing is sent: a draft uses the voices of this Mac, a render stops.
+1. For a film with dialogue or narration, run `kit voices --json` locally. Ask once: “Keep speech off, or use …?” Include only the installed options in `online`. Skip the question if the user already chose, requested silence, or no provider is installed. If the requested provider is missing, explain and keep speech off. Never install, log in or switch providers automatically.
+2. Show the exact lines, selected voice names or IDs, destination and possible cost. Wait for explicit approval for this film before calling a provider. Ask again for changed text, voice or provider. A saved setting is never consent.
+3. Set `voice: { service: 'edge', name: 'en-GB-SoniaNeural' }` for a narrator, or use `service: 'elevenlabs'` with the approved voice ID. Give each speaking character a matching field, e.g. `"voice": { "edge": "en-US-AriaNeural" }`. Run `kit check film.mjs`.
+4. Only after approval add `--online-voices` to `kit draft` or `kit render`. Without that flag even a configured film uses captions only. Contact sheets always skip speech.
 
 Recordings stay in `voices/` next to the film. The same words are not sent or paid for twice; only changed lines are.
 Never use a voice cloned from a real person without that person's agreement.
@@ -74,5 +76,5 @@ Never use a voice cloned from a real person without that person's agreement.
 - No real persons, and no real organisations as the target. Shop names on the houses come from the map; keep them out of close-ups.
 - Places are not costumes: people of all kinds live everywhere. Do not reach for clichés because a prop exists.
 - Trees and lamps are the usual ones of the country, not the real ones of the street. Some countries borrow the houses and shops of a neighbour; `scout` says so. People are always those of the place.
-- Say at the end that people are invented and voices synthetic. The map credit in the corner has to stay.
+- Disclose fictional characters and any synthetic speech used. The map credit in the corner has to stay.
 - Do not state anecdotes as facts.

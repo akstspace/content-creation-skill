@@ -4,6 +4,8 @@ A 3D world, people, things and cameras for making films from a script, for peopl
 
 ```sh
 npm ci --ignore-scripts
+npx playwright install chromium --only-shell
+node kit/kit.mjs voices        # installed providers; speech defaults to off
 node kit/kit.mjs doctor        # is everything there
 node kit/kit.mjs help          # everything it can do
 ```
