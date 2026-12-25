@@ -74,7 +74,7 @@ export async function launch() {
   } catch (e) { leave(); throw e }
 }
 /** A page with the world at `place`, landed and with its people. `month` 1 to 12 decides what they wear. */
-export async function open(browser, base, { place = STUDIO, size: [width, height], map, month = 6, name = '' }) {
+export async function open(browser, base, { place = STUDIO, size: [width, height], map, month = 6, name = '', film = false }) {
   place = spot(place)
   const p = await browser.newPage({ viewport: { width, height } }), tell = (t) => console.error(name ? `[${name}] ${t}` : t)
   p.on('pageerror', (e) => tell(e.message)); p.on('console', (m) => m.type() === 'error' && !/503/.test(m.text()) && tell(m.text().slice(0, 1500)))
@@ -84,6 +84,15 @@ export async function open(browser, base, { place = STUDIO, size: [width, height
     const then = new Date(2026, month - 1, 15).getTime(); globalThis.Date = class extends Date { constructor(...v) { v.length ? super(...v) : super(then) } }
   }, month)
   await p.route(/openfreemap\.org|interpreter/, (r) => mapped(r, map))
-  await p.goto(`${base}/?debug&quality=high#${place},run`, { timeout: 60000 }); await p.waitForFunction('window.gt?.landed && gt.crowd.ready', null, { timeout: 60000 })
+  await p.goto(`${base}/?debug&quality=high${film ? '&film' : ''}#${place},run`, { timeout: 60000 })
+  if (film) {
+    // Let map and cast loading advance without queuing expensive GPU draws.
+    await p.waitForFunction('window.gt', null, { timeout: 60000 })
+    await p.waitForFunction(() => {
+      gt.step(1 / 30, false)
+      return gt.landed && gt.crowd.ready
+    }, null, { polling: 25, timeout: 120000 })
+    p.setDefaultTimeout(120000)
+  } else await p.waitForFunction('window.gt?.landed && gt.crowd.ready', null, { timeout: 60000 })
   return p
 }

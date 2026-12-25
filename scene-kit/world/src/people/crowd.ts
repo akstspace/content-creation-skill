@@ -216,6 +216,7 @@ export class Crowd {
     }
     f.bones[e + EXTRA.who * 4 + 1] = p.fade
     f.bones[e + EXTRA.hand * 4 + 3] = this.codes[p.id * 2]
+    f.bones[e + EXTRA.mouth * 4] = Math.min(1, Math.max(0, p.act.mouth || 0))
     // A blink every few seconds, sometimes two; the eyes are quicker than the head and never quite still.
     const every = 2.6 + (p.id * 0.377) % 2.4, t = (time + p.id * 1.9) % every, shut = Math.max(0, 1 - Math.abs(t - 0.09) / 0.075, (p.id + Math.floor(time / every)) % 5 ? 0 : 1 - Math.abs(t - 0.36) / 0.075), k = e + EXTRA.face * 4
     const flick = Math.sin(Math.floor(time * 1.3 + p.id) * 12.9) * 0.3

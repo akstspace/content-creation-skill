@@ -55,6 +55,8 @@ kit character list; ls films characters models textures 2>/dev/null   # what ear
 
 Review motion at the delivery aspect ratio. Check framing, occlusion and text placement at the start, middle and end of each shot and after camera changes. Resolve collision warnings by adjusting blocking or camera position. Respect the requested text overlays and retain required attribution. Label previews and partial drafts clearly.
 
+For moving subjects, use 24 fps or higher for delivery. Render a short representative shot at the requested size before committing to a long export. Inspect consecutive frames of speech, motion and detailed surfaces. Run `kit motion output.mp4 --cuts 2.5,6 --strips review` with actual cut times in seconds. Investigate flags in context; a clean report does not guarantee smooth motion. If the machine is constrained, shorten the test or reduce concurrency before changing delivery quality.
+
 ## Voices
 
 Follow the [shared audio guidance](../../../skills/content-creation-skill/references/video-audio.md) for all films, including drafts and episodes.
@@ -71,7 +73,7 @@ Follow the [shared audio guidance](../../../skills/content-creation-skill/refere
 3. Set `voice: { service: 'edge', name: 'en-GB-SoniaNeural' }` for a narrator, or use `service: 'elevenlabs'` with the approved voice ID. Give each speaking character a matching field, e.g. `"voice": { "edge": "en-US-AriaNeural" }`. Run `kit check film.mjs`.
 4. Only after approval add `--online-voices` to `kit draft` or `kit render`. Without that flag even a configured film uses captions only. Contact sheets always skip speech.
 
-Before recording, follow the [dialogue checks](references/dialogue-checks.md) for casting, quota and timing. Keep the cast and all production choices with the film. Reuse verified recordings in `voices/` when the text, voice, model and settings match.
+Before recording, follow the [dialogue checks](references/dialogue-checks.md) for casting, quota and timing. Keep the cast and all production choices with the film. Reuse verified recordings in `voices/` when the text, voice, model and settings match. To attach a local recording to a line, set `audio` to its path relative to the film directory. This plays in both draft and render without an online call. Omit `audio` for a silent version. Use `by` for the actor whose mouth should move; leave it out for off-screen narration. Mouth opening follows speech energy and does not model individual speech sounds.
 Never use a voice cloned from a real person without that person's agreement.
 
 ## Rules

@@ -100,7 +100,16 @@ export class Copies {
 
   /** How many were looked at and how many of them stand behind houses */
   seen = { all: 0, hidden: 0 }
-  update(x: number, z: number, yaw: number, sight?: Sight) {
+  /** Build a full turn around the take's origin, including things a moving camera may reveal. */
+  snapshot(x: number, z: number) {
+    for (const q of this.queue) q.put()
+    this.queue.length = 0
+    this.stale = true
+    this.update(x, z, 0, undefined, true)
+    this.stale = true // Repack on the first ordinary update after release.
+  }
+
+  update(x: number, z: number, yaw: number, sight?: Sight, panorama = false) {
     this.eyeX = x; this.eyeZ = z
     // A shape that exists already costs nothing; new ones as far as the time goes, one at least.
     for (const until = performance.now() + this.patience; this.queue.length; ) { const q = this.queue.shift()!, fresh = !this.kinds.has(q.key); q.put(); if (fresh && performance.now() >= until) break }
@@ -119,7 +128,7 @@ export class Copies {
             if (b.off?.[i]) continue
             const dx = b.x[i * 2] - x, dz = b.x[i * 2 + 1] - z, d = Math.hypot(dx, dz)
             // Behind you only what can still throw a shadow into view
-            if (d > far || (d > 45 && dx * fx + dz * fz < d * 0.1)) continue
+            if (d > far || (!panorama && d > 45 && dx * fx + dz * fz < d * 0.1)) continue
             // Behind a house: neither the thing nor its shadow is seen. The answer has to hold for a few steps, hence the extra girth.
             if (sight && d > 9) { const s = Math.hypot(b.m[i * 16 + 4], b.m[i * 16 + 5], b.m[i * 16 + 6]), hid = b.hid ??= new Uint8Array(n); if (!pass) { hid[i] = sight.hidesAt(b.x[i * 2], b.x[i * 2 + 1], k.size[0] * s + 1.3, k.size[1] * s + 0.4) ? 1 : 0; seen.all++; seen.hidden += hid[i] } if (hid[i]) continue }
             let lod = 0

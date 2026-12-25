@@ -4,7 +4,7 @@ import { image } from '../textures/load'
 import { LAMP_GLSL, env } from '../world/materials'
 import { HAND_WIDE, POSES, handSet, type HandSet } from './hands'
 import { Pics } from './pictures'
-import { CARDS, CARD_ROWS, BONES, bonesAt, Kind, PARTS, PICS, VERTS, shape, triangles, uvs, type Level } from './shape'
+import { CARDS, CARD_ROWS, BONES, bonesAt, GUTTER, Kind, mouthMorph, PARTS, partOf, PICS, VERTS, shape, triangles, uvs, type Level } from './shape'
 import type { Dyed } from './wardrobe'
 
 /** What else is known about each person, one texel each, after the three texels of every bone. */
@@ -18,6 +18,7 @@ export const EXTRA = {
   /** eyes on the picture: offset, height, metres per unit both ways */ eye: 6,
   /** pose of the left hand, lids 0 open 1 shut, where the eyes look: right, up */ face: 7,
   /** scarf, shawl or mask, and its pattern */ stole: 8,
+  /** speech aperture */ mouth: 9,
 } as const
 export const STRIDE = BONES.length * 3 + Object.keys(EXTRA).length
 const WIDE = 1024, HIGH = Math.ceil(VERTS / WIDE), FIRST = BONES.length * 3
@@ -48,12 +49,14 @@ const HEAD = () => /* glsl */ `
     // Under a hat no lock stands up.
     if (kind == ${Kind.Hair}. && texelFetch(uBones, ivec2(${FIRST + EXTRA.hair}, int(who.x)), 0).w > .5) { at = vec3(0., 1., 0.); to = vec3(0., 1., 0.); open = 1.; return; }
     ivec2 s = shapeAt(); vec4 w = texelFetch(uWgt, s, 0), n = texelFetch(uNor, s, 0); vec3 p = vec3(texelFetch(uPos, s, 0).xyz) * ${(SPAN / 65535).toExponential(8)} + vec3(${LOW.join(', ')});
+    if (kind == ${Kind.Head}.) p.yz += photo.zw * texelFetch(uBones, ivec2(${FIRST + EXTRA.mouth}, int(who.x)), 0).x;
     mat4 m = boneAt(bones.x) * w.x + boneAt(bones.y) * w.y + boneAt(bones.z) * w.z + boneAt(bones.w) * w.w;
     at = (m * vec4(p, 1.)).xyz / max(w.x + w.y + w.z + w.w, .01); to = normalize(mat3(m) * (n.xyz * 2. - 1.)); open = n.w;
   }`
 
 /** Everything on the GPU for one cast: their shapes, their pictures and three versions of the mesh. */
 export class Figures {
+  readonly patternOffset = FIRST + EXTRA.dyeA
   readonly near: THREE.InstancedMesh; readonly mid: THREE.InstancedMesh; readonly far: THREE.InstancedMesh
   /** Bone matrices and extras, STRIDE texels a row, one row per person in the street */
   readonly bones: Float32Array<ArrayBuffer>
@@ -80,6 +83,9 @@ export class Figures {
     UV.set(uvs())
     for (const p of PARTS) for (let i = p.at; i < p.at + p.rows * p.cols; i++) { B.set(bonesAt(p, (i - p.at) % p.cols), i * 4); K[i] = p.kind }
     const hair = PARTS.find((p) => p.kind === Kind.Hair)!
+    // The hand photo attribute is free on the head. Keep ears and hair off the lip chart.
+    const head = partOf('head')
+    for (let r = 0; r < head.rows; r++) for (let c = 0; c < head.cols; c++) F.set(mouthMorph(r, c), (head.at + r * head.cols + c) * 4)
     for (let k = 0; k < CARDS; k++) for (let r = 0; r < CARD_ROWS; r++) for (let c = 0; c < 2; c++) C.set([c, (r / (CARD_ROWS - 1)) * 0.998 + k], (hair.at + (k * CARD_ROWS + r) * 2 + c) * 2)
     for (let i = 0; i < H.count * 2; i++) { const j = i % H.count, b = BONES.indexOf(i < H.count ? 'gripR' : 'gripL'); B.set([b, b, b, b], (VERTS + i) * 4); K[VERTS + i] = Kind.Hand; F.set(H.photo.subarray(j * 4, j * 4 + 4), (VERTS + i) * 4) }
     const ats = { uv: new THREE.BufferAttribute(UV, 2), bones: new THREE.BufferAttribute(B, 4), kind: new THREE.BufferAttribute(K, 1), card: new THREE.BufferAttribute(C, 2), photo: new THREE.BufferAttribute(F, 4), position: new THREE.BufferAttribute(new Float32Array(total * 3), 3) }
@@ -231,6 +237,19 @@ const COLOR = /* glsl */ `
         else pWet = in0;
         pEye = q;
       }
+      // The seam stretches as the jaw drops. Pull the photographed lips back
+      // to the rim and shade the newly exposed area in the same grid space.
+      float speech = about(${EXTRA.mouth}).x, cavity = 0.; vec3 inside = vec3(0.);
+      if (speech > 0. && vAt.y < .84) {
+        float x = vPhoto.x / 6., y = vPhoto.y, span = max(0., 1. - x * x);
+        float gap = .69 * speech * span, edge = clamp(.55 * fwidth(y), .06, 1.);
+        cavity = (1. - smoothstep(gap - edge, gap + edge, abs(y))) * smoothstep(0., edge, gap);
+        pAt.y -= sign(y) * min(abs(y), gap * .8) * (1. - smoothstep(.7, 2.7, abs(y))) * ${(partOf('head').chart[3] - 2 * GUTTER) / ((partOf('head').rows - 1) * PICS.head[1])};
+        float depth = y / max(.05, gap);
+        float teeth = (1. - smoothstep(-.72, -.47, depth)) * smoothstep(.25, .75, gap) * span;
+        inside = mix(vec3(.015, .003, .005), vec3(.14, .025, .032), smoothstep(.32, .95, depth) * span);
+        inside = mix(inside, vec3(.52, .45, .37), teeth);
+      }
       diffuseColor.rgb = headPic(pAt, c);
       float hairy = 1. - smoothstep(.12, .36, c.z);
       if (pWet > 0. && f.y > .02) diffuseColor.rgb *= mix(.6, 1., smoothstep(0., .0025, mix(.0052, -.0042, f.y) * (1. - pow(q.x / .0145, 2.)) - q.y));
@@ -242,6 +261,8 @@ const COLOR = /* glsl */ `
       diffuseColor.rgb *= mix(vec3(1.), pow(vec3(1. + aWho.w), vec3(.8, 1., 1.15)), pSkin);
       pRough = mix(.7, mix(.5, .46, soft(vAt * 90.)), pSkin); pRough = mix(pRough, .12, pWet); pGloss = mix(.4, 1., max(pSkin, pWet));
       pAmp = mix(.0022, .0009, pSkin) * (1. - pWet);
+      diffuseColor.rgb = mix(diffuseColor.rgb, inside, cavity);
+      pSkin *= 1. - cavity; pAmp *= 1. - cavity; pGloss *= 1. - cavity; pOpen *= 1. - .45 * cavity;
     }
   } else if (vKind == ${Kind.Cloth} || vKind == ${Kind.Shoe}) {
     pLayer = aWho.z; vec4 c; diffuseColor.rgb = clothPic(vAt, c);

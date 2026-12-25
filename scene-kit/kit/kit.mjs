@@ -41,6 +41,7 @@ Stories in several films, with the same people (run inside the folder of the sto
 Films
   new <name>                 films/<name>/film.mjs    --template story|dialogue|product|explainer
   check <film.mjs>           finds mistakes in a second, without rendering
+  motion <video.mp4>         inspect motion and holds    --cuts 2,5.5 --strips folder
   sheet <film.mjs>           three stills of every shot; look at it before going on
   draft <film.mjs>           small and fast, with sound      render <film.mjs>   the real one
                              --only shot,shot   --vertical   --square   --jobs 3
@@ -140,6 +141,10 @@ const DO = {
   },
   async check() { const { check } = await import('./check.mjs'), r = await check(film()); say(r, [...r.errors.map((e) => `WRONG  ${e}`), ...r.warnings.map((e) => `look   ${e}`), r.errors.length ? `${r.errors.length} to put right` : `Fine to render, about ${r.seconds} s of film`].join('\n')); if (r.errors.length) process.exitCode = 1 },
   resources() { const r = resources(); say(r, [`${r.memoryFreeGB} GB of memory and ${r.diskFreeGB} GB of disk are free, load ${r.load} with ${r.processors} processors`, `browsers of the kit: ${r.browsersRunning} at work, at most ${r.browsersAtMost} at once, ${r.jobs} now`, ...r.stop.map((s) => `STOP   ${s}`), ...r.slow.map((s) => `note   ${s}`), r.stop.length ? 'Do not render now. Tell the user.' : 'Fine to render'].join('\n')) },
+  async motion() {
+    const child = spawn(process.execPath, [join(HERE, 'motion-review.mjs'), ...rest], { stdio: 'inherit' })
+    process.exitCode = await new Promise((ok, no) => { child.once('error', no); child.once('close', code => ok(code ?? 1)) })
+  },
   sheet: () => run('--sheet'), draft: () => run('--draft'), render: () => run(),
   async doctor() {
     const { mediaTool } = await import('./programs.mjs')

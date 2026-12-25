@@ -13,12 +13,18 @@ export const SERVICES = {
 const percent = (rate) => { const p = Math.max(-50, Math.min(50, Math.round((rate / 178 - 1) * 100))); return `${p < 0 ? '' : '+'}${p}%` }
 export const installed = service => Object.hasOwn(SERVICES, service) && Boolean(executable(SERVICES[service].program))
 
+export function ttsLines(film) {
+  return film.shots.flatMap(s => s.say ?? []).filter(l => l.audio === undefined).map(l => typeof l === 'string' ? { text: l } : l)
+}
+
 export function speechEnabled(film, approved, available = installed) {
   if (!approved) return false
+  const lines = film.shots && ttsLines(film)
+  if (lines?.length === 0) return false
   const service = film.voice?.service
   if (!Object.hasOwn(SERVICES, service)) throw new Error('Choose edge or elevenlabs in voice.service after user approval. See: kit voices')
   if (!available(service)) throw new Error(`${SERVICES[service].program} is unavailable. Omit --online-voices for captions only.`)
-  for (const shot of film.shots) for (const line of shot.say ?? []) {
+  for (const line of lines) {
     if (!online(film, line.by)?.name) throw new Error(`Missing ${service} voice for ${line.by ?? 'narrator'}`)
   }
   return true
