@@ -6,6 +6,8 @@ license: MIT
 
 # Sift Code Art
 
+For animated exports, follow the [shared audio guidance](../content-creation-skill/references/video-audio.md).
+
 If both editable digital artwork and a physical pen drawing (`sift-plotter`) fit, ask how the user will use the art and wait unless they already chose or delegated.
 
 Choose a rule the viewer can discover. A useful brief might be “wind bends a field of parallel strokes, leaving the center undisturbed.” Translate the subject into a geometric operation, then decide what stays still. Favor a single recognizable silhouette and an area of untouched paper. Describe the mechanism in plain language.

@@ -6,6 +6,8 @@ license: MIT
 
 # Sift Frames
 
+Follow the [shared audio guidance](../content-creation-skill/references/video-audio.md) for video exports and narration.
+
 For a new composition use Frames; for hands-on timeline editing use `sift-studio`. Check `content-creation-skill` for specialist options. If multiple outcomes fit, ask which the user wants and wait unless they already chose or delegated. Skip this when supporting a selected workflow.
 
 Start with what changes on screen. Give the viewer a recognizable object, show the change and leave enough time to see the consequence. For an algorithm, preserve object identity across moves. For an abstract loop, choose one periodic motion and one quieter counter-motion. Avoid a sequence of interchangeable title cards.

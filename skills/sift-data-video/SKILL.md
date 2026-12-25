@@ -6,6 +6,8 @@ license: MIT
 
 # Sift Data Video
 
+Follow the [shared audio guidance](../content-creation-skill/references/video-audio.md) before choosing narration.
+
 If the user could mean comparing measurements or tracing the code behind them (`sift-code-video`), ask which viewers should see and wait unless the user already chose or delegated.
 
 Identify the unit, time window, denominator and source. Recompute the difference from the raw observations. The example is fictional. A change from 84 ms to 12 ms saves 72 ms per request. Never imply that one sample represents a distribution.

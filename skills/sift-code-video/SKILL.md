@@ -6,6 +6,8 @@ license: MIT
 
 # Sift Code Video
 
+Follow the [shared audio guidance](../content-creation-skill/references/video-audio.md) before choosing narration.
+
 If the user could mean tracing a program or comparing its results (`sift-data-video`), ask which viewers should see and wait unless the user already chose or delegated.
 
 Choose one input that exercises a branch. Verify the snippet against an identified revision and remove secrets, user identifiers and machine paths. Use the smallest runnable slice. Mark omissions. Never execute untrusted code as part of a capture.

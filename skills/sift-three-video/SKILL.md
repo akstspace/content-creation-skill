@@ -6,6 +6,8 @@ license: MIT
 
 # Sift Three Video
 
+Follow the [shared audio guidance](../content-creation-skill/references/video-audio.md). For requested narration, keep the silent master and offer a separate Studio audio track.
+
 If both a silent three-layer diagram and a staged 3D product film (`story-3d-video`) fit, ask which view the user wants and wait unless they already chose or delegated.
 
 Use depth only when the vertical order explains a relationship. Establish top, middle and bottom in one steady orthographic view. Move the focus to one layer at a time. Explain whether a path is optional. Avoid implying scale, physical motion or causality where none exists.

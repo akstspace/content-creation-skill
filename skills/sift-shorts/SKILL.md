@@ -6,6 +6,8 @@ license: MIT
 
 # Sift Shorts
 
+Follow the [shared audio guidance](../content-creation-skill/references/video-audio.md) before choosing narration.
+
 For portrait videos, check whether a phone-first lesson or animated lettering (`sift-kinetic-type`) is the goal. If both fit and the user hasn't chosen or delegated, ask which outcome they want and wait.
 
 Open on the action and give the viewer a prediction to make. In the queue example ask which job leaves first. Show the result before introducing the stack. End on a useful contrast that can be read with sound off.
