@@ -1,0 +1,614 @@
+{
+ "in-jharokha": {
+  "as": "opening",
+  "size": [
+   1.77,
+   2.3
+  ],
+  "aspect": 0.771,
+  "glass": 0.186
+ },
+ "in-colonial": {
+  "as": "opening",
+  "size": [
+   1.75,
+   2.5
+  ],
+  "aspect": 0.701,
+  "glass": 0.271
+ },
+ "in-pol": {
+  "as": "opening",
+  "size": [
+   1.43,
+   1.64
+  ],
+  "aspect": 0.87,
+  "glass": 0.226
+ },
+ "in-box-grille": {
+  "as": "opening",
+  "size": [
+   1.89,
+   1.69
+  ],
+  "aspect": 1.119,
+  "glass": 0.425
+ },
+ "in-wood-bars": {
+  "as": "opening",
+  "size": [
+   1.45,
+   1.4
+  ],
+  "aspect": 1.038,
+  "glass": 0.199
+ },
+ "in-tinted": {
+  "as": "opening",
+  "size": [
+   1.72,
+   1.47
+  ],
+  "aspect": 1.172,
+  "glass": 0.554
+ },
+ "in-balcony": {
+  "as": "opening",
+  "size": [
+   2.25,
+   2.4
+  ],
+  "aspect": 0.938,
+  "glass": 0.146
+ },
+ "in-stair": {
+  "as": "opening",
+  "size": [
+   0.91,
+   2.2
+  ],
+  "aspect": 0.413,
+  "glass": 0.324
+ },
+ "in-french": {
+  "as": "opening",
+  "size": [
+   1.65,
+   2.3
+  ],
+  "aspect": 0.716,
+  "glass": 0.303
+ },
+ "in-door-haveli": {
+  "as": "opening",
+  "size": [
+   2.21,
+   3
+  ],
+  "aspect": 0.738,
+  "glass": 0
+ },
+ "in-door-gate": {
+  "as": "opening",
+  "size": [
+   1.28,
+   2.4
+  ],
+  "aspect": 0.534,
+  "glass": 0
+ },
+ "in-door-lobby": {
+  "as": "opening",
+  "size": [
+   2.05,
+   2.5
+  ],
+  "aspect": 0.819,
+  "glass": 0.314
+ },
+ "in-shop-store": {
+  "as": "opening",
+  "size": [
+   4.03,
+   3
+  ],
+  "aspect": 1.342,
+  "glass": 0.142
+ },
+ "in-shop-closed": {
+  "as": "opening",
+  "size": [
+   4.02,
+   3
+  ],
+  "aspect": 1.341,
+  "glass": 0
+ },
+ "in-shop-granite": {
+  "as": "opening",
+  "size": [
+   4.07,
+   3
+  ],
+  "aspect": 1.356,
+  "glass": 0.349
+ },
+ "in-shop-cloth": {
+  "as": "opening",
+  "size": [
+   4.08,
+   3
+  ],
+  "aspect": 1.359,
+  "glass": 0.556
+ },
+ "in-sandstone": {
+  "as": "surface",
+  "m": [
+   2.027,
+   2.109
+  ],
+  "mean": [
+   0.5186,
+   0.1954,
+   0.1358
+  ],
+  "bump": 1
+ },
+ "in-paver": {
+  "as": "surface",
+  "m": [
+   1.333,
+   1.428
+  ],
+  "mean": [
+   0.2738,
+   0.2549,
+   0.2284
+  ],
+  "bump": 1.2
+ },
+ "in-bombay-deco": {
+  "as": "opening",
+  "size": [
+   1.7,
+   1.7
+  ],
+  "aspect": 1.002,
+  "glass": 0.475
+ },
+ "in-chettinad": {
+  "as": "opening",
+  "size": [
+   1.23,
+   1.85
+  ],
+  "aspect": 0.667,
+  "glass": 0.324
+ },
+ "in-kerala": {
+  "as": "opening",
+  "size": [
+   1.64,
+   1.56
+  ],
+  "aspect": 1.051,
+  "glass": 0.232
+ },
+ "in-uPVC": {
+  "as": "opening",
+  "size": [
+   1.88,
+   1.7
+  ],
+  "aspect": 1.11,
+  "glass": 0.626
+ },
+ "in-corner-grille": {
+  "as": "opening",
+  "size": [
+   1.5,
+   1.6
+  ],
+  "aspect": 0.94,
+  "glass": 0.446
+ },
+ "in-duct": {
+  "as": "opening",
+  "size": [
+   0.88,
+   1.23
+  ],
+  "aspect": 0.716,
+  "glass": 0.534
+ },
+ "in-balcony-glass": {
+  "as": "opening",
+  "size": [
+   2.49,
+   2.4
+  ],
+  "aspect": 1.038,
+  "glass": 0.658
+ },
+ "in-planter-box": {
+  "as": "opening",
+  "size": [
+   2.01,
+   1.89
+  ],
+  "aspect": 1.066,
+  "glass": 0.392
+ },
+ "in-office-old": {
+  "as": "opening",
+  "size": [
+   2.18,
+   1.71
+  ],
+  "aspect": 1.274,
+  "glass": 0.531
+ },
+ "in-door-blue": {
+  "as": "opening",
+  "size": [
+   1.56,
+   2.4
+  ],
+  "aspect": 0.649,
+  "glass": 0
+ },
+ "in-door-carved": {
+  "as": "opening",
+  "size": [
+   1.53,
+   2.5
+  ],
+  "aspect": 0.613,
+  "glass": 0
+ },
+ "in-door-shutter": {
+  "as": "opening",
+  "size": [
+   2.43,
+   2.6
+  ],
+  "aspect": 0.935,
+  "glass": 0
+ },
+ "in-shop-chai": {
+  "as": "opening",
+  "size": [
+   4.08,
+   3
+  ],
+  "aspect": 1.359,
+  "glass": 0.232
+ },
+ "in-shop-sari": {
+  "as": "opening",
+  "size": [
+   5.16,
+   3.1
+  ],
+  "aspect": 1.665,
+  "glass": 0.534
+ },
+ "in-shop-medical": {
+  "as": "opening",
+  "size": [
+   3.95,
+   3
+  ],
+  "aspect": 1.316,
+  "glass": 0.402
+ },
+ "in-kota": {
+  "as": "surface",
+  "m": [
+   1.795,
+   1.751
+  ],
+  "mean": [
+   0.2321,
+   0.2669,
+   0.2207
+  ],
+  "bump": 1.2
+ },
+ "in-limewash": {
+  "as": "surface",
+  "m": [
+   2.362,
+   1.889
+  ],
+  "mean": [
+   0.4631,
+   0.6006,
+   0.4899
+  ],
+  "bump": 1.2
+ },
+ "in-raj-jali": {
+  "as": "opening",
+  "size": [
+   1.5,
+   2.1
+  ],
+  "aspect": 0.712,
+  "glass": 0.132
+ },
+ "in-raj-jharokha": {
+  "as": "opening",
+  "size": [
+   2.05,
+   2.4
+  ],
+  "aspect": 0.853,
+  "glass": 0.158
+ },
+ "in-raj-blue": {
+  "as": "opening",
+  "size": [
+   1.13,
+   1.56
+  ],
+  "aspect": 0.721,
+  "glass": 0.071
+ },
+ "in-raj-haveli": {
+  "as": "opening",
+  "size": [
+   1.36,
+   1.96
+  ],
+  "aspect": 0.692,
+  "glass": 0
+ },
+ "in-raj-door": {
+  "as": "opening",
+  "size": [
+   2.29,
+   2.9
+  ],
+  "aspect": 0.789,
+  "glass": 0
+ },
+ "in-raj-door-blue": {
+  "as": "opening",
+  "size": [
+   1.6,
+   2.3
+  ],
+  "aspect": 0.695,
+  "glass": 0
+ },
+ "in-jaipur": {
+  "as": "surface",
+  "m": [
+   1.943,
+   2.262
+  ],
+  "mean": [
+   0.6304,
+   0.2203,
+   0.1427
+  ],
+  "bump": 1.2
+ },
+ "in-ka-monkey": {
+  "as": "opening",
+  "size": [
+   1.78,
+   1.72
+  ],
+  "aspect": 1.038,
+  "glass": 0.212
+ },
+ "in-ka-grill": {
+  "as": "opening",
+  "size": [
+   1.78,
+   1.43
+  ],
+  "aspect": 1.24,
+  "glass": 0.405
+ },
+ "in-ka-concrete": {
+  "as": "opening",
+  "size": [
+   1.74,
+   1.86
+  ],
+  "aspect": 0.935,
+  "glass": 0.198
+ },
+ "in-ka-louver": {
+  "as": "opening",
+  "size": [
+   1.43,
+   1.79
+  ],
+  "aspect": 0.799,
+  "glass": 0.033
+ },
+ "in-ka-door": {
+  "as": "opening",
+  "size": [
+   1.49,
+   2.4
+  ],
+  "aspect": 0.622,
+  "glass": 0
+ },
+ "in-ka-door-grille": {
+  "as": "opening",
+  "size": [
+   1.66,
+   2.4
+  ],
+  "aspect": 0.692,
+  "glass": 0
+ },
+ "in-mangalore": {
+  "as": "surface",
+  "m": [
+   2.169,
+   2.287
+  ],
+  "mean": [
+   0.392,
+   0.124,
+   0.0528
+  ],
+  "bump": 1.2
+ },
+ "in-goa-oyster": {
+  "as": "opening",
+  "size": [
+   1.31,
+   1.89
+  ],
+  "aspect": 0.691,
+  "glass": 0.196
+ },
+ "in-mum-chawl": {
+  "as": "opening",
+  "size": [
+   1.42,
+   1.87
+  ],
+  "aspect": 0.761,
+  "glass": 0.224
+ },
+ "in-mum-gothic": {
+  "as": "opening",
+  "size": [
+   1.73,
+   2.5
+  ],
+  "aspect": 0.692,
+  "glass": 0.229
+ },
+ "in-mum-tower": {
+  "as": "opening",
+  "size": [
+   2.06,
+   2.21
+  ],
+  "aspect": 0.934,
+  "glass": 0.241
+ },
+ "in-goa-door": {
+  "as": "opening",
+  "size": [
+   1.7,
+   2.7
+  ],
+  "aspect": 0.631,
+  "glass": 0.059
+ },
+ "in-mum-door": {
+  "as": "opening",
+  "size": [
+   2.07,
+   2.5
+  ],
+  "aspect": 0.829,
+  "glass": 0.047
+ },
+ "in-laterite": {
+  "as": "surface",
+  "m": [
+   1.919,
+   1.639
+  ],
+  "mean": [
+   0.3682,
+   0.091,
+   0.0404
+  ],
+  "bump": 1.2
+ },
+ "in-dk-grille": {
+  "as": "opening",
+  "size": [
+   1.54,
+   1.4
+  ],
+  "aspect": 1.105,
+  "glass": 0.316
+ },
+ "in-dk-slider": {
+  "as": "opening",
+  "size": [
+   1.7,
+   1.43
+  ],
+  "aspect": 1.185,
+  "glass": 0.454
+ },
+ "in-dk-balcony": {
+  "as": "opening",
+  "size": [
+   2.08,
+   2.15
+  ],
+  "aspect": 0.966,
+  "glass": 0.125
+ },
+ "in-dk-door": {
+  "as": "opening",
+  "size": [
+   1.29,
+   2.2
+  ],
+  "aspect": 0.585,
+  "glass": 0
+ },
+ "in-dk-gate": {
+  "as": "opening",
+  "size": [
+   2.65,
+   2.2
+  ],
+  "aspect": 1.207,
+  "glass": 0.114
+ },
+ "in-dk-stair": {
+  "as": "opening",
+  "size": [
+   1.55,
+   2.4
+  ],
+  "aspect": 0.645,
+  "glass": 0
+ },
+ "in-dk-plaster": {
+  "as": "surface",
+  "m": [
+   2.331,
+   1.987
+  ],
+  "mean": [
+   0.6127,
+   0.6138,
+   0.5634
+  ],
+  "bump": 0.9
+ },
+ "in-dk-slab": {
+  "as": "surface",
+  "m": [
+   1.604,
+   2.015
+  ],
+  "mean": [
+   0.2277,
+   0.2118,
+   0.2039
+  ],
+  "bump": 1.4
+ }
+}

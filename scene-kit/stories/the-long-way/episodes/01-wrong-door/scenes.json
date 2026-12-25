@@ -1,0 +1,90 @@
+{
+  "title": "Wrong door",
+  "place": "street",
+  "summary": "Mara looks for number forty-one and finds Tomas's bakery at number fourteen. He offers her a chair instead of directions, and she takes it.",
+  "changes": "Mara has a reason to come back, and does not admit it.",
+  "scenes": [
+    {
+      "stage": "title",
+      "say": [
+        "Every street has two ends. Mara has a rule about both."
+      ]
+    },
+    {
+      "stage": "walk",
+      "who": [
+        "mara"
+      ],
+      "say": [
+        {
+          "by": "mara",
+          "text": "Number forty-one. I know exactly where that is."
+        }
+      ]
+    },
+    {
+      "stage": "notice",
+      "who": [
+        "mara"
+      ],
+      "thing": "dog",
+      "say": [
+        {
+          "by": "mara",
+          "text": "Do not look at me like that. I am not lost."
+        }
+      ]
+    },
+    {
+      "stage": "arrive",
+      "who": [
+        "mara",
+        "tomas"
+      ],
+      "say": [
+        {
+          "by": "tomas",
+          "text": "Good morning. This is fourteen."
+        }
+      ]
+    },
+    {
+      "stage": "talk",
+      "who": [
+        "mara",
+        "tomas"
+      ],
+      "say": [
+        {
+          "by": "mara",
+          "text": "It says forty-one."
+        },
+        {
+          "by": "tomas",
+          "text": "You are holding it the wrong way round."
+        },
+        {
+          "by": "mara",
+          "text": "The street is the wrong way round.",
+          "wait": 0.4
+        }
+      ]
+    },
+    {
+      "stage": "sit",
+      "who": [
+        "mara"
+      ],
+      "with": [
+        "dog"
+      ],
+      "say": [
+        "She stayed for one roll. It took two hours."
+      ]
+    },
+    {
+      "stage": "end",
+      "text": "Wrong door"
+    }
+  ]
+}

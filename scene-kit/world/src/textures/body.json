@@ -1,0 +1,143 @@
+{
+ "hand-back": {
+  "as": "cutout",
+  "aspect": 1,
+  "cover": 0.298
+ },
+ "hand-palm": {
+  "as": "cutout",
+  "aspect": 1,
+  "cover": 0.281
+ },
+ "skin": {
+  "as": "surface",
+  "m": [
+   0.076,
+   0.071
+  ],
+  "mean": [
+   0.5003,
+   0.2356,
+   0.122
+  ],
+  "bump": 0.7
+ },
+ "run-top": {
+  "as": "cutout",
+  "aspect": 1.014,
+  "cover": 0.228
+ },
+ "run-out": {
+  "as": "cutout",
+  "aspect": 1.014,
+  "cover": 0.293
+ },
+ "run-in": {
+  "as": "cutout",
+  "aspect": 1.014,
+  "cover": 0.299
+ },
+ "run-rear": {
+  "as": "cutout",
+  "aspect": 1.014,
+  "cover": 0.31
+ },
+ "ride-top": {
+  "as": "cutout",
+  "aspect": 1.061,
+  "cover": 0.221
+ },
+ "ride-out": {
+  "as": "cutout",
+  "aspect": 1.061,
+  "cover": 0.259
+ },
+ "ride-in": {
+  "as": "cutout",
+  "aspect": 1.061,
+  "cover": 0.257
+ },
+ "ride-rear": {
+  "as": "cutout",
+  "aspect": 1.061,
+  "cover": 0.37
+ },
+ "jersey": {
+  "as": "surface",
+  "m": [
+   0.018,
+   0.025
+  ],
+  "mean": [
+   0.428,
+   0.4397,
+   0.4666
+  ],
+  "bump": 1.2
+ },
+ "folds": {
+  "as": "surface",
+  "m": [
+   0.25,
+   0.482
+  ],
+  "mean": [
+   0.5396,
+   0.5585,
+   0.598
+  ],
+  "bump": 1
+ },
+ "lycra": {
+  "as": "surface",
+  "m": [
+   0.014,
+   0.011
+  ],
+  "mean": [
+   0.4401,
+   0.4414,
+   0.4571
+  ],
+  "bump": 1
+ },
+ "sock": {
+  "as": "surface",
+  "m": [
+   0.024,
+   0.041
+  ],
+  "mean": [
+   0.5915,
+   0.5633,
+   0.5316
+  ],
+  "bump": 1.6
+ },
+ "grip": {
+  "as": "surface",
+  "m": [
+   0.02,
+   0.02
+  ],
+  "mean": [
+   0.0459,
+   0.0477,
+   0.0522
+  ],
+  "bump": 1.3
+ },
+ "tyre": {
+  "as": "surface",
+  "m": [
+   0.033,
+   0.04
+  ],
+  "mean": [
+   0.0378,
+   0.0393,
+   0.0389
+  ],
+  "bump": 1.4
+ }
+}

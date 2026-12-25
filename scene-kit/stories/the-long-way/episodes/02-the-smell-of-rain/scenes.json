@@ -1,0 +1,70 @@
+{
+  "title": "The smell of rain",
+  "place": "corner",
+  "summary": "Months later the parcel is still undelivered. Tomas tells Mara that forty-one was pulled down years ago, and she keeps walking the round anyway.",
+  "changes": "Both know the parcel is an excuse. Neither says it.",
+  "scenes": [
+    {
+      "stage": "title",
+      "say": [
+        "November. The parcel has seen more of the city than most people."
+      ]
+    },
+    {
+      "stage": "arrive",
+      "who": [
+        "tomas@rain",
+        "mara@rain"
+      ],
+      "say": [
+        {
+          "by": "tomas",
+          "text": "There is no forty-one. They pulled it down."
+        }
+      ]
+    },
+    {
+      "stage": "talk",
+      "who": [
+        "mara@rain",
+        "tomas@rain"
+      ],
+      "say": [
+        {
+          "by": "mara",
+          "text": "Then I will be early when they build it again."
+        },
+        {
+          "by": "tomas",
+          "text": "That could take years."
+        },
+        {
+          "by": "mara",
+          "text": "Is there bread?",
+          "wait": 0.6
+        }
+      ]
+    },
+    {
+      "stage": "leave",
+      "who": [
+        "mara@rain",
+        "tomas@rain"
+      ],
+      "say": [
+        {
+          "by": "mara",
+          "text": "I am not lost, you know."
+        },
+        {
+          "by": "tomas",
+          "text": "No. You are not."
+        }
+      ]
+    },
+    {
+      "stage": "end",
+      "text": "The smell of rain"
+    }
+  ]
+}

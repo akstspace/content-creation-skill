@@ -1,0 +1,105 @@
+{
+ "leaves-elm": {
+  "as": "cutout",
+  "aspect": 1.026,
+  "cover": 0.591
+ },
+ "leaves-plane": {
+  "as": "cutout",
+  "aspect": 1.037,
+  "cover": 0.613
+ },
+ "sprays-a": {
+  "as": "cutout",
+  "aspect": 1,
+  "cover": 0.331
+ },
+ "sprays-b": {
+  "as": "cutout",
+  "aspect": 1,
+  "cover": 0.422
+ },
+ "sprays-c": {
+  "as": "cutout",
+  "aspect": 0.962,
+  "cover": 0.44
+ },
+ "sprays-d": {
+  "as": "cutout",
+  "aspect": 1,
+  "cover": 0.421
+ },
+ "fronds": {
+  "as": "cutout",
+  "aspect": 2,
+  "cover": 0.488
+ },
+ "lawn": {
+  "as": "cutout",
+  "aspect": 2,
+  "cover": 0.496
+ },
+ "wildflowers": {
+  "as": "cutout",
+  "aspect": 1,
+  "cover": 0.35
+ },
+ "flowers": {
+  "as": "cutout",
+  "aspect": 0.962,
+  "cover": 0.593
+ },
+ "greens": {
+  "as": "cutout",
+  "aspect": 1,
+  "cover": 0.536
+ },
+ "hedge-face": {
+  "as": "surface",
+  "m": [
+   0.867,
+   0.825
+  ],
+  "mean": [
+   0.0726,
+   0.1651,
+   0.0208
+  ]
+ },
+ "bark-birch": {
+  "as": "surface",
+  "m": [
+   0.578,
+   0.435
+  ],
+  "mean": [
+   0.6287,
+   0.6176,
+   0.6077
+  ]
+ },
+ "bark-plane": {
+  "as": "surface",
+  "m": [
+   0.706,
+   0.772
+  ],
+  "mean": [
+   0.4171,
+   0.3696,
+   0.2525
+  ]
+ },
+ "bark-palm": {
+  "as": "surface",
+  "m": [
+   0.762,
+   0.699
+  ],
+  "mean": [
+   0.2406,
+   0.1987,
+   0.1638
+  ]
+ }
+}

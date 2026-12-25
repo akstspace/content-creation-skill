@@ -1,0 +1,62 @@
+nl|52.36870,4.88480|Amsterdam
+nl-zaan|52.47000,4.80500|Zaandijk
+nl-limburg|50.84800,5.69000|Maastricht
+fr|45.76400,4.83570|Lyon
+fr-paris|48.85380,2.33350|Paris
+fr-alsace|48.07700,7.35800|Colmar
+fr-midi|43.52900,5.44800|Aix-en-Provence
+fr-nord|48.11150,-1.68200|Rennes
+gb|51.51300,-0.13100|London
+gb-cotswold|51.38300,-2.36000|Bath
+gb-scotland|55.95000,-3.18800|Edinburgh
+us|41.89250,-87.63450|Chicago
+us-ny|40.72900,-73.99900|New York
+us-ne|42.35900,-71.06200|Boston
+us-sw|32.22260,-110.96800|Tucson
+us-south|29.95900,-90.06500|New Orleans
+de|52.50050,13.41900|Berlin
+de-south|48.13600,11.57600|Munich
+de-north|53.55600,9.96600|Hamburg
+it|44.49490,11.34260|Bologna
+it-rome|41.89550,12.47050|Rome
+it-venice|45.43840,10.99160|Verona
+it-south|40.35250,18.17200|Lecce
+es|40.41580,-3.70940|Madrid
+es-andalucia|37.38600,-5.99300|Seville
+es-north|43.25700,-2.92300|Bilbao
+gr|37.97550,23.72750|Athens
+gr-cyclades|37.44600,25.32800|Mykonos
+tr|41.03400,28.97700|Istanbul
+tr-aegean|38.42000,27.12900|Izmir
+in|12.97190,77.64120|Bengaluru
+in-delhi|28.63150,77.21670|Delhi
+in-kashmir|34.07500,74.80800|Srinagar
+in-raj|26.29500,73.02300|Jodhpur
+in-deccan|17.36160,78.47470|Hyderabad
+in-south|9.96600,76.24300|Kochi
+in-west|18.92300,72.83200|Mumbai
+jp|35.70130,139.74100|Tokyo
+jp-kansai|35.00300,135.77500|Kyoto
+jp-north|43.05600,141.35300|Sapporo
+cn|39.94000,116.40400|Beijing
+cn-jiangnan|31.31400,120.62900|Suzhou
+cn-south|23.11800,113.24400|Guangzhou
+th|13.74000,100.51000|Bangkok
+th-north|18.78800,98.99300|Chiang Mai
+mx|19.41246,-99.17092|Mexico City
+mx-lakes|19.25900,-99.10300|Xochimilco
+mx-yucatan|20.96700,-89.62300|Merida
+br|-23.56200,-46.66900|Sao Paulo
+br-bahia|-12.97300,-38.50900|Salvador
+ae|24.48750,54.36000|Abu Dhabi
+ae-old|25.35900,55.38500|Sharjah
+ke|-1.28222,36.82050|Nairobi
+ke-lagos|6.45210,3.39700|Lagos
+ke-accra|5.55600,-0.18200|Accra
+x-jakarta|-6.19500,106.83000|Jakarta
+x-cairo|30.04800,31.24000|Cairo
+x-buenosaires|-34.60300,-58.38000|Buenos Aires
+x-sydney|-33.88400,151.21100|Sydney
+x-seoul|37.57400,126.98600|Seoul
+x-warsaw|52.23100,21.01800|Warsaw
+x-karachi|24.91110,67.08140|Karachi

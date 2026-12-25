@@ -1,0 +1,21 @@
+{
+  "about": "Baker on the corner. Up since three, cheerful about it. Believes bread solves most things.",
+  "face": "man-polo",
+  "clothes": "man-casual",
+  "build": 1.08,
+  "height": 1.8,
+  "skin": "#c99a78",
+  "hair": "#2a1c14",
+  "top": "#e9e4d6",
+  "bottom": "#3a4150",
+  "voice": {
+    "name": "Daniel",
+    "rate": 172
+  },
+  "outfits": {
+    "rain": {
+      "clothes": "puffer",
+      "top": "#1f4f8a"
+    }
+  }
+}

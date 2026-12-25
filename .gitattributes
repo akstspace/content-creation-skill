@@ -3,6 +3,10 @@
 *.pdf binary
 *.mp4 binary
 *.webp binary
+scene-kit/**/*.glb binary
+scene-kit/**/*.bin binary
+scene-kit/stage/** linguist-generated=true
+scene-kit/kit/library/** linguist-generated=true
 examples/catalog.html -diff linguist-generated=true
 skills/*/references/schema.json linguist-generated=true
 tokens/** linguist-vendored=true

@@ -1,0 +1,101 @@
+{
+ "files": {
+  "dog": [
+   "animals/dog.glb",
+   0.55
+  ],
+  "dog-husky": [
+   "animals/dog-husky.glb",
+   0.75
+  ],
+  "dog-pug": [
+   "animals/dog-pug.glb",
+   0.36
+  ],
+  "cow": [
+   "animals/cow.glb",
+   1.5
+  ],
+  "cow-spotted": [
+   "animals/cow-spotted.glb",
+   1.5
+  ],
+  "bull": [
+   "animals/bull.glb",
+   1.65
+  ],
+  "horse": [
+   "animals/horse.glb",
+   2.1
+  ],
+  "horse-white": [
+   "animals/horse-white.glb",
+   2.1
+  ],
+  "donkey": [
+   "animals/donkey.glb",
+   1.5
+  ],
+  "deer": [
+   "animals/deer.glb",
+   1.4
+  ],
+  "stag": [
+   "animals/stag.glb",
+   2.1
+  ],
+  "fox": [
+   "animals/fox.glb",
+   0.55
+  ],
+  "wolf": [
+   "animals/wolf.glb",
+   0.95
+  ],
+  "alpaca": [
+   "animals/alpaca.glb",
+   1.6
+  ],
+  "llama": [
+   "animals/llama.glb",
+   1.8
+  ],
+  "sheep": [
+   "animals/sheep.glb",
+   0.95
+  ],
+  "pig": [
+   "animals/pig.glb",
+   0.8
+  ],
+  "zebra": [
+   "animals/zebra.glb",
+   1.6
+  ]
+ },
+ "closeup": {
+  "hydrant-us": "hydrant-worn",
+  "bin-mesh": "trash-can-metal",
+  "lamp-classic": "lamp-lantern",
+  "chair-plastic": "chair-monobloc",
+  "bags-kerb": "garbage-bag",
+  "pot-hosta": "pot-plant",
+  "cabinet": "utility-box",
+  "bench-stone": "bench-modular",
+  "cafe-set": "table-garden"
+ },
+ "walk": [
+  "dog",
+  "dog-husky",
+  "cow",
+  "bull",
+  "horse",
+  "horse-white",
+  "donkey",
+  "deer",
+  "stag",
+  "fox",
+  "wolf",
+  "alpaca"
+ ]
+}

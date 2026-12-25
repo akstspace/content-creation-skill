@@ -1,0 +1,27 @@
+# scene-kit
+
+A 3D world, people, things and cameras for making films from a script, for people and for AI agents.
+
+```sh
+npm ci --ignore-scripts
+node kit/kit.mjs doctor        # is everything there
+node kit/kit.mjs help          # everything it can do
+```
+
+| Skill | For |
+| --- | --- |
+| `skills/story-3d-video` | Films: streets anywhere in the world or a studio, wide, vertical, square |
+| `skills/3d-assets` | Finding things: 328 models, 42 of them landmarks from the Taj Mahal to Stonehenge, and 7 materials on this computer, searched with plain words |
+| `skills/3d-characters` | People who stay the same in every shot and every film |
+| `skills/3d-retexture` | New surfaces, logos and paint jobs for existing models |
+
+Link the folders in `skills/` into the skill folder of an agent; each has `scripts/kit`, which finds its way back here.
+
+- `kit/`: the command, the director that runs in the page, search, checker, renderer. `kit/library/`: indexes and thumbnails
+- `world/`: the source of the streets, houses, people and things; `stage/`: what is built from it. `models/`, `materials/`: what the library adds to it. `characters/`: people to use or copy. `stories/`: stories in episodes, with an example. `cache/`: maps of scouted streets, safe to delete
+- `tools/build-library.mjs`: measure and photograph the stage's things again; names are in `tools/words.txt`
+- `tools/landmarks/`: the landmarks as code. `node tools/landmarks/make.mjs [id]` builds them, `view.mjs` photographs them, `places.json` says where they stand; then `build-stage.sh` and `build-library.mjs --only <id>`
+- `tools/build-stage.sh`: tests `world/` and builds `stage/` from it. First run `npm ci --prefix world --ignore-scripts` from `scene-kit/`.
+- `kit.json`: the command that turns a prompt into a PNG, for `kit texture --prompt`. Or set `SCENE_KIT_IMAGE`
+
+Map data: [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) ([ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)), through OpenFreeMap and OpenMapTiles. Keep film credits visible. See [third-party notices](licenses/).

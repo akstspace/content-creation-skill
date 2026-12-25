@@ -1,0 +1,467 @@
+{
+ "de-altbau": {
+  "as": "opening",
+  "size": [
+   1.41,
+   2.6
+  ],
+  "aspect": 0.54,
+  "glass": 0.322
+ },
+ "de-altbau-plain": {
+  "as": "opening",
+  "size": [
+   1.19,
+   2.03
+  ],
+  "aspect": 0.585,
+  "glass": 0.477
+ },
+ "de-fachwerk": {
+  "as": "opening",
+  "size": [
+   1.09,
+   1.21
+  ],
+  "aspect": 0.905,
+  "glass": 0.299
+ },
+ "de-shutters": {
+  "as": "opening",
+  "size": [
+   1.91,
+   1.34
+  ],
+  "aspect": 1.421,
+  "glass": 0.257
+ },
+ "de-rollladen": {
+  "as": "opening",
+  "size": [
+   1.41,
+   1.44
+  ],
+  "aspect": 0.983,
+  "glass": 0.374
+ },
+ "de-tilt": {
+  "as": "opening",
+  "size": [
+   1.02,
+   2.2
+  ],
+  "aspect": 0.465,
+  "glass": 0.577
+ },
+ "de-platte": {
+  "as": "opening",
+  "size": [
+   1.83,
+   1.47
+  ],
+  "aspect": 1.245,
+  "glass": 0.524
+ },
+ "de-platte-loggia": {
+  "as": "opening",
+  "size": [
+   2.64,
+   2.5
+  ],
+  "aspect": 1.056,
+  "glass": 0.209
+ },
+ "de-stair": {
+  "as": "opening",
+  "size": [
+   1,
+   2.6
+  ],
+  "aspect": 0.385,
+  "glass": 0.428
+ },
+ "de-door-altbau": {
+  "as": "opening",
+  "size": [
+   1.93,
+   3.2
+  ],
+  "aspect": 0.602,
+  "glass": 0.132
+ },
+ "de-door-house": {
+  "as": "opening",
+  "size": [
+   1.43,
+   2.2
+  ],
+  "aspect": 0.648,
+  "glass": 0.192
+ },
+ "de-door-block": {
+  "as": "opening",
+  "size": [
+   2.27,
+   2.4
+  ],
+  "aspect": 0.947,
+  "glass": 0.5
+ },
+ "de-shop-baker": {
+  "as": "opening",
+  "size": [
+   5.07,
+   3.1
+  ],
+  "aspect": 1.635,
+  "glass": 0.419
+ },
+ "de-shop-kneipe": {
+  "as": "opening",
+  "size": [
+   5.08,
+   3.1
+  ],
+  "aspect": 1.64,
+  "glass": 0.201
+ },
+ "de-shop-kiosk": {
+  "as": "opening",
+  "size": [
+   4.83,
+   3
+  ],
+  "aspect": 1.609,
+  "glass": 0.368
+ },
+ "de-shop-plain": {
+  "as": "opening",
+  "size": [
+   5.04,
+   3.1
+  ],
+  "aspect": 1.625,
+  "glass": 0.629
+ },
+ "de-panel": {
+  "as": "surface",
+  "m": [
+   5.395,
+   2.818
+  ],
+  "mean": [
+   0.4786,
+   0.4637,
+   0.4424
+  ],
+  "bump": 0.7
+ },
+ "de-gehweg": {
+  "as": "surface",
+  "m": [
+   1.526,
+   1.522
+  ],
+  "mean": [
+   0.2363,
+   0.2292,
+   0.2146
+  ],
+  "bump": 1.1
+ },
+ "de-stuck": {
+  "as": "opening",
+  "size": [
+   1.46,
+   2.7
+  ],
+  "aspect": 0.541,
+  "glass": 0.24
+ },
+ "de-jugendstil": {
+  "as": "opening",
+  "size": [
+   1.49,
+   2.4
+  ],
+  "aspect": 0.622,
+  "glass": 0.41
+ },
+ "de-hamburg": {
+  "as": "opening",
+  "size": [
+   1.26,
+   1.9
+  ],
+  "aspect": 0.665,
+  "glass": 0.307
+ },
+ "de-siedlung": {
+  "as": "opening",
+  "size": [
+   1.5,
+   1.4
+  ],
+  "aspect": 1.069,
+  "glass": 0.422
+ },
+ "de-neubau": {
+  "as": "opening",
+  "size": [
+   1.46,
+   2.3
+  ],
+  "aspect": 0.634,
+  "glass": 0.461
+ },
+ "de-bavaria": {
+  "as": "opening",
+  "size": [
+   1.54,
+   1.28
+  ],
+  "aspect": 1.203,
+  "glass": 0.197
+ },
+ "de-balkon": {
+  "as": "opening",
+  "size": [
+   2.06,
+   2.3
+  ],
+  "aspect": 0.896,
+  "glass": 0.364
+ },
+ "de-kontor": {
+  "as": "opening",
+  "size": [
+   1.72,
+   2.2
+  ],
+  "aspect": 0.783,
+  "glass": 0.458
+ },
+ "de-fabrik": {
+  "as": "opening",
+  "size": [
+   2.17,
+   2.4
+  ],
+  "aspect": 0.903,
+  "glass": 0.682
+ },
+ "de-door-stuck": {
+  "as": "opening",
+  "size": [
+   2.01,
+   3.1
+  ],
+  "aspect": 0.647,
+  "glass": 0.24
+ },
+ "de-door-reihe": {
+  "as": "opening",
+  "size": [
+   1.59,
+   2.2
+  ],
+  "aspect": 0.722,
+  "glass": 0.259
+ },
+ "de-door-siedlung": {
+  "as": "opening",
+  "size": [
+   1.32,
+   2.4
+  ],
+  "aspect": 0.551,
+  "glass": 0.247
+ },
+ "de-shop-cafe": {
+  "as": "opening",
+  "size": [
+   5.38,
+   3.1
+  ],
+  "aspect": 1.736,
+  "glass": 0.407
+ },
+ "de-shop-imbiss": {
+  "as": "opening",
+  "size": [
+   4.78,
+   3
+  ],
+  "aspect": 1.594,
+  "glass": 0.35
+ },
+ "de-shop-apotheke": {
+  "as": "opening",
+  "size": [
+   5.59,
+   3.1
+  ],
+  "aspect": 1.805,
+  "glass": 0.389
+ },
+ "de-klinker": {
+  "as": "surface",
+  "m": [
+   0.952,
+   0.825
+  ],
+  "mean": [
+   0.0648,
+   0.0419,
+   0.0466
+  ],
+  "bump": 1.2
+ },
+ "de-mosaik": {
+  "as": "surface",
+  "m": [
+   0.888,
+   0.753
+  ],
+  "mean": [
+   0.2452,
+   0.2429,
+   0.2476
+  ],
+  "bump": 1.2
+ },
+ "de-by-luftl": {
+  "as": "opening",
+  "size": [
+   1.45,
+   1.76
+  ],
+  "aspect": 0.825,
+  "glass": 0.109
+ },
+ "de-by-munich": {
+  "as": "opening",
+  "size": [
+   1.47,
+   2.3
+  ],
+  "aspect": 0.638,
+  "glass": 0.261
+ },
+ "de-by-balkon": {
+  "as": "opening",
+  "size": [
+   2.2,
+   2.3
+  ],
+  "aspect": 0.955,
+  "glass": 0.11
+ },
+ "de-sw-fachwerk": {
+  "as": "opening",
+  "size": [
+   1.06,
+   1.35
+  ],
+  "aspect": 0.79,
+  "glass": 0.193
+ },
+ "de-by-door": {
+  "as": "opening",
+  "size": [
+   1.6,
+   2.6
+  ],
+  "aspect": 0.614,
+  "glass": 0
+ },
+ "de-by-door-green": {
+  "as": "opening",
+  "size": [
+   1.19,
+   2.2
+  ],
+  "aspect": 0.543,
+  "glass": 0.105
+ },
+ "de-biber": {
+  "as": "surface",
+  "m": [
+   1.274,
+   1.548
+  ],
+  "mean": [
+   0.3619,
+   0.0858,
+   0.0455
+  ],
+  "bump": 1.2
+ },
+ "de-hh-white": {
+  "as": "opening",
+  "size": [
+   1.26,
+   2.2
+  ],
+  "aspect": 0.573,
+  "glass": 0.331
+ },
+ "de-hh-klinker": {
+  "as": "opening",
+  "size": [
+   1.69,
+   1.61
+  ],
+  "aspect": 1.048,
+  "glass": 0.294
+ },
+ "de-hh-speicher": {
+  "as": "opening",
+  "size": [
+   1.37,
+   2.3
+  ],
+  "aspect": 0.594,
+  "glass": 0.41
+ },
+ "de-hh-reet": {
+  "as": "opening",
+  "size": [
+   1.25,
+   1.25
+  ],
+  "aspect": 1,
+  "glass": 0.386
+ },
+ "de-hh-door": {
+  "as": "opening",
+  "size": [
+   1.23,
+   2.4
+  ],
+  "aspect": 0.514,
+  "glass": 0
+ },
+ "de-hh-door-old": {
+  "as": "opening",
+  "size": [
+   1.7,
+   3
+  ],
+  "aspect": 0.566,
+  "glass": 0.226
+ },
+ "de-backstein": {
+  "as": "surface",
+  "m": [
+   1.06,
+   0.875
+  ],
+  "mean": [
+   0.3985,
+   0.1534,
+   0.1173
+  ],
+  "bump": 1.2
+ }
+}

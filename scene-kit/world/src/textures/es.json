@@ -1,0 +1,468 @@
+{
+ "es-balcon": {
+  "as": "opening",
+  "size": [
+   1.64,
+   2.6
+  ],
+  "aspect": 0.629,
+  "glass": 0.295
+ },
+ "es-balcon-shut": {
+  "as": "opening",
+  "size": [
+   1.78,
+   2.6
+  ],
+  "aspect": 0.684,
+  "glass": 0.19
+ },
+ "es-mirador": {
+  "as": "opening",
+  "size": [
+   2.55,
+   2.7
+  ],
+  "aspect": 0.943,
+  "glass": 0.329
+ },
+ "es-reja": {
+  "as": "opening",
+  "size": [
+   1.29,
+   1.91
+  ],
+  "aspect": 0.675,
+  "glass": 0.225
+ },
+ "es-persiana": {
+  "as": "opening",
+  "size": [
+   1.46,
+   1.34
+  ],
+  "aspect": 1.088,
+  "glass": 0.322
+ },
+ "es-terraza": {
+  "as": "opening",
+  "size": [
+   2.45,
+   2.3
+  ],
+  "aspect": 1.063,
+  "glass": 0.517
+ },
+ "es-cierro": {
+  "as": "opening",
+  "size": [
+   1.41,
+   2.6
+  ],
+  "aspect": 0.543,
+  "glass": 0.296
+ },
+ "es-ladrillo": {
+  "as": "opening",
+  "size": [
+   1.15,
+   1.35
+  ],
+  "aspect": 0.85,
+  "glass": 0.355
+ },
+ "es-galeria": {
+  "as": "opening",
+  "size": [
+   2.83,
+   2.4
+  ],
+  "aspect": 1.178,
+  "glass": 0.492
+ },
+ "es-portal": {
+  "as": "opening",
+  "size": [
+   2.13,
+   3.3
+  ],
+  "aspect": 0.644,
+  "glass": 0.178
+ },
+ "es-door-zaguan": {
+  "as": "opening",
+  "size": [
+   1.96,
+   2.8
+  ],
+  "aspect": 0.701,
+  "glass": 0
+ },
+ "es-door-alu": {
+  "as": "opening",
+  "size": [
+   1.61,
+   2.3
+  ],
+  "aspect": 0.7,
+  "glass": 0.353
+ },
+ "es-shop-bar": {
+  "as": "opening",
+  "size": [
+   4.85,
+   3.1
+  ],
+  "aspect": 1.564,
+  "glass": 0.287
+ },
+ "es-shop-grocer": {
+  "as": "opening",
+  "size": [
+   4.84,
+   3.1
+  ],
+  "aspect": 1.562,
+  "glass": 0.464
+ },
+ "es-shop-old": {
+  "as": "opening",
+  "size": [
+   4.77,
+   3.1
+  ],
+  "aspect": 1.54,
+  "glass": 0.34
+ },
+ "es-shop-shutter": {
+  "as": "opening",
+  "size": [
+   4.79,
+   3.1
+  ],
+  "aspect": 1.544,
+  "glass": 0.276
+ },
+ "es-panot": {
+  "as": "surface",
+  "m": [
+   1.002,
+   0.985
+  ],
+  "mean": [
+   0.2429,
+   0.2314,
+   0.2124
+  ],
+  "bump": 1.4
+ },
+ "es-teja": {
+  "as": "surface",
+  "m": [
+   1.423,
+   1.367
+  ],
+  "mean": [
+   0.3901,
+   0.1818,
+   0.0921
+  ],
+  "bump": 2,
+  "rough": 0.9
+ },
+ "es-barna": {
+  "as": "opening",
+  "size": [
+   1.45,
+   2.6
+  ],
+  "aspect": 0.556,
+  "glass": 0.172
+ },
+ "es-esgrafiado": {
+  "as": "opening",
+  "size": [
+   1.78,
+   2.6
+  ],
+  "aspect": 0.685,
+  "glass": 0.2
+ },
+ "es-patio": {
+  "as": "opening",
+  "size": [
+   1.19,
+   1.66
+  ],
+  "aspect": 0.716,
+  "glass": 0.204
+ },
+ "es-moderno": {
+  "as": "opening",
+  "size": [
+   2.18,
+   2.2
+  ],
+  "aspect": 0.991,
+  "glass": 0.351
+ },
+ "es-toldo": {
+  "as": "opening",
+  "size": [
+   1.96,
+   2.15
+  ],
+  "aspect": 0.913,
+  "glass": 0.325
+ },
+ "es-norte": {
+  "as": "opening",
+  "size": [
+   1.44,
+   1.85
+  ],
+  "aspect": 0.776,
+  "glass": 0.269
+ },
+ "es-oficina": {
+  "as": "opening",
+  "size": [
+   2.41,
+   1.79
+  ],
+  "aspect": 1.345,
+  "glass": 0.512
+ },
+ "es-nave": {
+  "as": "opening",
+  "size": [
+   2.82,
+   1.47
+  ],
+  "aspect": 1.915,
+  "glass": 0.588
+ },
+ "es-chalet": {
+  "as": "opening",
+  "size": [
+   1.52,
+   1.48
+  ],
+  "aspect": 1.028,
+  "glass": 0.446
+ },
+ "es-door-barna": {
+  "as": "opening",
+  "size": [
+   2.22,
+   3.2
+  ],
+  "aspect": 0.694,
+  "glass": 0.167
+ },
+ "es-door-patio": {
+  "as": "opening",
+  "size": [
+   1.48,
+   2.4
+  ],
+  "aspect": 0.617,
+  "glass": 0
+ },
+ "es-door-portal": {
+  "as": "opening",
+  "size": [
+   1.88,
+   2.5
+  ],
+  "aspect": 0.752,
+  "glass": 0.401
+ },
+ "es-shop-bodega": {
+  "as": "opening",
+  "size": [
+   5.04,
+   3.1
+  ],
+  "aspect": 1.625,
+  "glass": 0.335
+ },
+ "es-shop-panaderia": {
+  "as": "opening",
+  "size": [
+   4.92,
+   3.1
+  ],
+  "aspect": 1.587,
+  "glass": 0.451
+ },
+ "es-shop-ropa": {
+  "as": "opening",
+  "size": [
+   5.88,
+   3.2
+  ],
+  "aspect": 1.838,
+  "glass": 0.588
+ },
+ "es-ladrillo-visto": {
+  "as": "surface",
+  "m": [
+   0.825,
+   0.858
+  ],
+  "mean": [
+   0.6445,
+   0.2041,
+   0.1002
+  ],
+  "bump": 1.2
+ },
+ "es-encalado": {
+  "as": "surface",
+  "m": [
+   2.554,
+   2.53
+  ],
+  "mean": [
+   0.8229,
+   0.8138,
+   0.815
+  ],
+  "bump": 1.2
+ },
+ "es-an-reja": {
+  "as": "opening",
+  "size": [
+   1.12,
+   2.2
+  ],
+  "aspect": 0.509,
+  "glass": 0.15
+ },
+ "es-an-cierro": {
+  "as": "opening",
+  "size": [
+   1.87,
+   2.7
+  ],
+  "aspect": 0.691,
+  "glass": 0.339
+ },
+ "es-an-arch": {
+  "as": "opening",
+  "size": [
+   1.35,
+   1.92
+  ],
+  "aspect": 0.703,
+  "glass": 0.389
+ },
+ "es-an-esparto": {
+  "as": "opening",
+  "size": [
+   1.4,
+   2.4
+  ],
+  "aspect": 0.585,
+  "glass": 0.116
+ },
+ "es-an-door": {
+  "as": "opening",
+  "size": [
+   2.26,
+   2.9
+  ],
+  "aspect": 0.778,
+  "glass": 0
+ },
+ "es-an-cancela": {
+  "as": "opening",
+  "size": [
+   2.05,
+   2.8
+  ],
+  "aspect": 0.732,
+  "glass": 0.302
+ },
+ "es-azulejo": {
+  "as": "surface",
+  "m": [
+   0.832,
+   0.832
+  ],
+  "mean": [
+   0.4122,
+   0.3404,
+   0.2674
+  ],
+  "bump": 1.2
+ },
+ "es-no-galeria": {
+  "as": "opening",
+  "size": [
+   2.26,
+   2.7
+  ],
+  "aspect": 0.839,
+  "glass": 0.38
+ },
+ "es-no-caserio": {
+  "as": "opening",
+  "size": [
+   1.27,
+   1.54
+  ],
+  "aspect": 0.827,
+  "glass": 0.128
+ },
+ "es-no-granito": {
+  "as": "opening",
+  "size": [
+   1.25,
+   1.73
+  ],
+  "aspect": 0.724,
+  "glass": 0.223
+ },
+ "es-no-bilbao": {
+  "as": "opening",
+  "size": [
+   1.5,
+   2.6
+  ],
+  "aspect": 0.576,
+  "glass": 0.32
+ },
+ "es-no-door": {
+  "as": "opening",
+  "size": [
+   1.71,
+   2.6
+  ],
+  "aspect": 0.658,
+  "glass": 0
+ },
+ "es-no-portal": {
+  "as": "opening",
+  "size": [
+   2.09,
+   3
+  ],
+  "aspect": 0.697,
+  "glass": 0.258
+ },
+ "es-granito": {
+  "as": "surface",
+  "m": [
+   2.295,
+   1.856
+  ],
+  "mean": [
+   0.2976,
+   0.2879,
+   0.2596
+  ],
+  "bump": 1.2
+ }
+}

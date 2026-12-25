@@ -1,0 +1,31 @@
+{
+  "about": "Bike courier who knows every short cut and says so. Dry humour, never admits to being lost.",
+  "face": "woman-dress",
+  "clothes": "coat-f",
+  "kin": 3,
+  "height": 1.74,
+  "skin": "#8a5a3c",
+  "hair": "#1a1412",
+  "top": "#2f6b4a",
+  "pattern": "plaid",
+  "wears": {
+    "glasses": "#17181a"
+  },
+  "drape": {
+    "kind": "scarf",
+    "color": "#b5402f"
+  },
+  "voice": {
+    "name": "Samantha",
+    "rate": 182
+  },
+  "outfits": {
+    "rain": {
+      "clothes": "rain-f",
+      "top": "#d9a22b",
+      "wears": {
+        "glasses": "#17181a"
+      }
+    }
+  }
+}

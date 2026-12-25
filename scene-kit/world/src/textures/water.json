@@ -1,0 +1,66 @@
+{
+ "foam": {
+  "as": "surface",
+  "m": [
+   1.726,
+   1.7
+  ],
+  "mean": [
+   0.0471,
+   0.0474,
+   0.0472
+  ]
+ },
+ "algae": {
+  "as": "surface",
+  "m": [
+   0.909,
+   0.77
+  ],
+  "mean": [
+   0.0476,
+   0.0555,
+   0.0159
+  ]
+ },
+ "drake": {
+  "as": "cutout",
+  "aspect": 1,
+  "cover": 0.205
+ },
+ "hen": {
+  "as": "cutout",
+  "aspect": 1,
+  "cover": 0.194
+ },
+ "coot": {
+  "as": "cutout",
+  "aspect": 1,
+  "cover": 0.181
+ },
+ "swan": {
+  "as": "cutout",
+  "aspect": 1,
+  "cover": 0.228
+ },
+ "leaf-yellow": {
+  "as": "cutout",
+  "aspect": 1,
+  "cover": 0.37
+ },
+ "leaf-brown": {
+  "as": "cutout",
+  "aspect": 1,
+  "cover": 0.358
+ },
+ "leaf-willow": {
+  "as": "cutout",
+  "aspect": 1,
+  "cover": 0.176
+ },
+ "feather": {
+  "as": "cutout",
+  "aspect": 1,
+  "cover": 0.242
+ }
+}

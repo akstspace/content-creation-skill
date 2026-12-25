@@ -1,0 +1,63 @@
+{
+  "title": "The Long Way",
+  "premise": "A courier who is never lost keeps ending up at the same bakery with a parcel nobody will take.",
+  "theme": "Being found is not the same as being lost.",
+  "tone": "dry, warm, never cruel; small stakes, taken seriously",
+  "world": {
+    "rules": [
+      "The parcel is never opened",
+      "Nobody explains a joke"
+    ],
+    "places": {
+      "street": {
+        "place": "38.71093,-9.13720",
+        "side": 0.6,
+        "hour": 9,
+        "month": 5,
+        "note": "Narrow shopping street without cars; bakery at d 10"
+      },
+      "corner": {
+        "place": "38.71143,-9.13754",
+        "side": 0.4,
+        "hour": 17,
+        "month": 11,
+        "note": "The same quarter, late in the year"
+      }
+    }
+  },
+  "cast": {
+    "mara": {
+      "role": "lead",
+      "wants": "to deliver the parcel and be right about the way",
+      "flaw": "cannot ask for help",
+      "speech": "Short sentences. States guesses as facts. \"This is it. This was always it.\"",
+      "with": {
+        "tomas": "pretends to come for the address, comes for the bread"
+      }
+    },
+    "tomas": {
+      "role": "friend",
+      "wants": "company before noon",
+      "flaw": "never says so",
+      "speech": "Gentle, answers a question with bread. \"You look like someone who has not sat down.\"",
+      "with": {
+        "mara": "knows exactly whose parcel it is"
+      }
+    }
+  },
+  "look": {
+    "music": "cheeky",
+    "size": [
+      1920,
+      1080
+    ],
+    "crowd": 0.2
+  },
+  "running": [
+    "The parcel for number forty-one",
+    "\"I am not lost.\"",
+    "The dog, who is never lost either"
+  ],
+  "soFar": [],
+  "locked": {}
+}

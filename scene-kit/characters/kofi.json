@@ -1,0 +1,7 @@
+{
+  "about": "Product designer with too many tabs open. Quick, curious, asks the second question.",
+  "face": "man-hoodie", "clothes": "man-casual", "kin": 2, "build": 0.95, "height": 1.84,
+  "skin": "#5a3a28", "hair": "#14110f", "top": "#d98a2b", "bottom": "#26304a",
+  "wears": { "phones": "#17181a" },
+  "voice": { "name": "Daniel", "rate": 186 }
+}
