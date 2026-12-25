@@ -10,6 +10,7 @@ import type { Country } from './looks/types'
 import { isoAt } from './looks/where'
 import type { LampSpot } from './lamps'
 import { STEP, type KerbData } from './kerbs'
+import { depthCell, groundDepthGrid } from './ground-depth'
 import { open } from '../textures/openings'
 import { dryAt } from './details/trades'
 import { land } from './land'
@@ -96,9 +97,13 @@ export class World {
     this.base = new THREE.Mesh(g, mat.ground)
     this.base.renderOrder = Order.Base
     this.base.receiveShadow = true
-    this.floor = new THREE.Mesh(g, mat.groundDepth)
+    // Clipping kilometre-wide triangles at the near plane can put the depth
+    // surface above a 4 mm kerb. Keep short triangles around the viewer and
+    // stretch only the distant ones. Both stencil passes share every edge.
+    const depth = groundDepthGrid(S)
+    this.floor = new THREE.Mesh(depth, mat.groundDepth)
     this.floor.renderOrder = Order.Depth
-    this.lowFloor = new THREE.Mesh(g, mat.lowDepth)
+    this.lowFloor = new THREE.Mesh(depth, mat.lowDepth)
     this.lowFloor.position.y = -STEP
     this.lowFloor.renderOrder = Order.Depth
     this.base.frustumCulled = this.floor.frustumCulled = this.lowFloor.frustumCulled = false
@@ -165,6 +170,8 @@ export class World {
   /** Load what is near, drop what is far. */
   update(x: number, z: number, now: number, fx: number, fz: number, yaw: number) {
     this.now = now; this.x = x; this.z = z
+    this.floor.position.x = this.lowFloor.position.x = Math.round(this.eye.x / depthCell) * depthCell
+    this.floor.position.z = this.lowFloor.position.z = Math.round(this.eye.z / depthCell) * depthCell
     if (this.deferred) {
       // Moving actors still need the current skyline, even with street geometry fixed.
       this.sight.update(this.eye.x, this.eye.y, this.eye.z, this.views(), this.changes)
@@ -534,6 +541,7 @@ export class World {
     for (const d of this.details.values()) this.free(d.group)
     this.copies.dispose()
     this.base.geometry.dispose()
+    this.floor.geometry.dispose()
     this.group.removeFromParent()
   }
 }
