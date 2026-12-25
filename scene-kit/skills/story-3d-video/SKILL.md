@@ -57,6 +57,8 @@ Review motion at the delivery aspect ratio. Check framing, occlusion and text pl
 
 ## Voices
 
+Follow the [shared audio guidance](../../../skills/content-creation-skill/references/video-audio.md) for all films, including drafts and episodes.
+
 **Speech is off by default.** Keep `say` lines: they time captions, gestures and cuts without recording speech. Music and effects are independent. If the user wants silence, omit effects and set `music: false`.
 
 | `voice.service` | Program | What it means for the user |
@@ -64,7 +66,7 @@ Review motion at the delivery aspect ratio. Check framing, occlusion and text pl
 | `edge` | `edge-tts` | Free, no account. Every spoken line goes to Microsoft's speech service. An unofficial program: it can stop working, and the user should check its terms before commercial use |
 | `elevenlabs` | `elevenlabs` (the ElevenLabs CLI, logged in) | Most natural. Every spoken line goes to ElevenLabs and uses the credits of the user's account |
 
-1. For a film with dialogue or narration, run `kit voices --json` locally. Ask once: “Keep speech off, or use …?” Include only the installed options in `online`. Skip the question if the user already chose, requested silence, or no provider is installed. If the requested provider is missing, explain and keep speech off. Never install, log in or switch providers automatically.
+1. For dialogue or narration, run `kit voices --json` locally. Offer speech off, Edge TTS (label it “install first” if missing), and ElevenLabs only if installed. Respect an existing choice or request for silence. After approved Edge TTS setup, verify again with `kit voices --json`.
 2. Show the exact lines, selected voice names or IDs, destination and possible cost. Wait for explicit approval for this film before calling a provider. Ask again for changed text, voice or provider. A saved setting is never consent.
 3. Set `voice: { service: 'edge', name: 'en-GB-SoniaNeural' }` for a narrator, or use `service: 'elevenlabs'` with the approved voice ID. Give each speaking character a matching field, e.g. `"voice": { "edge": "en-US-AriaNeural" }`. Run `kit check film.mjs`.
 4. Only after approval add `--online-voices` to `kit draft` or `kit render`. Without that flag even a configured film uses captions only. Contact sheets always skip speech.

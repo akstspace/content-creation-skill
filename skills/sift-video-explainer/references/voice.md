@@ -1,6 +1,6 @@
 # Optional online narration
 
-Both providers send the narration outside the machine. Make the choice visible. Run `command -v edge-tts` and `command -v elevenlabs` or the platform equivalent to check availability without a network call. Offer only installed options, plus a silent captioned version. For an unavailable requested provider, explain what is missing and keep the silent render usable.
+Follow the [shared audio guidance](../../content-creation-skill/references/video-audio.md) for provider selection and Edge TTS installation. Use the following approval process for the Sift video renderer.
 
 1. Remove sensitive text and identifiers. Confirm the intended script and language. Use a standard voice or a voice the user has permission to use. Keep account configuration and keys outside all source files, outputs, chat, logs and examples.
 2. Prepare a local preview with the command below. Set `PROVIDER` to `edge` or `elevenlabs`, and `VOICE` to the intended voice name or ID. The preview makes no speech requests.

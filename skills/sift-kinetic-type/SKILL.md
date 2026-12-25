@@ -6,6 +6,8 @@ license: MIT
 
 # Sift Kinetic Type
 
+For video exports, follow the [shared audio guidance](../content-creation-skill/references/video-audio.md).
+
 If the brief could mean animated lettering or a captioned portrait lesson (`sift-shorts`), ask which should lead and wait unless the user already chose or delegated.
 
 Read the phrase aloud. Choose the word that carries the stress. Give it the largest area, strongest contrast or longest hold. A long sentence belongs in a caption or body copy. Keep the title readable in a paused frame.

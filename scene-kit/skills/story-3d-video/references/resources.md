@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Memory, disk, load | `kit resources` (`--json` for numbers) | See below |
 | Programs | `kit doctor` names each fix | Ask before installing anything |
-| Speech | `kit voices --json`; offer only installed providers after explaining data sharing and cost | Speech off by default; keep `say` for captions |
+| Speech | `kit voices --json`; offer installed providers and [Edge TTS setup](../../../../skills/content-creation-skill/references/video-audio.md#edge-tts-setup) if missing | Speech off by default; keep `say` for captions |
 | Assets | `kit search`, `kit character list` | Skill 3d-assets: change something, build it, research the web |
 | Picture maker | `kit doctor`; your own image tool | A photo by web research, or a material of the library |
 | Pictures left today | The maker says so when it refuses; ask it first if it can tell | Say how many you need and when more are free. Do not work around a limit |

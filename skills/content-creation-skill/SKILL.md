@@ -10,6 +10,8 @@ Based on [Visual Explainer](https://github.com/nicobailon/visual-explainer) by *
 
 ## Choose a skill
 
+For every video request, follow the [shared audio guidance](references/video-audio.md) across all selected skills. Speech defaults to off. Carry the user's audio choices through handoffs.
+
 Before creating anything, identify the requested result, audience, source material and constraints (format, aspect ratio, sound, editability and privacy). Use prior answers. Honor an explicit skill choice when compatible. If it conflicts with a requirement, explain the conflict and ask which to prioritize.
 
 Choose the most specific workflow that covers the result. A subject alone is insufficient: a PDF about code belongs here; a video tracing each line belongs to `sift-code-video`. A shared renderer or helper is part of a workflow. For example, a 3D film with a recurring presenter uses `story-3d-video` with `3d-characters` as needed. If the user asks for multiple outputs, route each separately.

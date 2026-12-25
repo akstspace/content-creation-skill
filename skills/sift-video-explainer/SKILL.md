@@ -33,6 +33,8 @@ The default video is silent, with burned-in captions and a matching SRT. Use `--
 
 ## Consent before speech
 
+Follow the [shared audio guidance](../content-creation-skill/references/video-audio.md). Offer Edge TTS setup with permission and ElevenLabs only when installed.
+
 If narration is wanted, follow [voice.md](references/voice.md). Check which CLIs are installed with a local path lookup. Show the exact script, voice, provider and potential cost. Ask the user before sending any text or making any provider call. Wait for an explicit yes covering this run. A CLI, stored login, plan code or default choice is never consent. With no consent, keep the captioned version silent. Never silently switch providers or retry a paid request. Do not install a speech CLI or change account settings as a side effect.
 
 ## Check and deliver
