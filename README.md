@@ -1,4 +1,4 @@
-# Sift Content Creation
+# Content Creation Skill
 
 Build interactive guides, PDFs, slide decks, React documentation sites and captioned videos. Use Sift Frames to draw with code, animate a title, or edit a scored film on a multitrack timeline.
 
@@ -6,13 +6,13 @@ Build interactive guides, PDFs, slide decks, React documentation sites and capti
 
 ![A Sift guide comparing cache response times with a bar chart and a response-time line plot](examples/guide.png)
 
-[Download the interactive catalog](https://raw.githubusercontent.com/akstspace/sift-content-creation/main/examples/catalog.html) · [Read the PDF](examples/cache.pdf) · [Download the Edge TTS narrated MP4](https://raw.githubusercontent.com/akstspace/sift-content-creation/main/examples/cache.mp4) · [Get the subtitles](examples/cache.srt)
+[Download the interactive catalog](https://raw.githubusercontent.com/akstspace/content-creation-skill/main/examples/catalog.html) · [Read the PDF](examples/cache.pdf) · [Download the Edge TTS narrated MP4](https://raw.githubusercontent.com/akstspace/content-creation-skill/main/examples/cache.mp4) · [Get the subtitles](examples/cache.srt)
 
 Save the catalog as an HTML file and open it in a browser. Search **Contents** for a topic, try a figure, then choose **View JSON** to copy its source. The examples use fictional data.
 
 ## Play Sift Frames
 
-[Download the offline sketchbook](https://raw.githubusercontent.com/akstspace/sift-content-creation/main/examples/frames/studio.html) · [Play Resonance with sound](https://raw.githubusercontent.com/akstspace/sift-content-creation/main/examples/frames/resonance.mp4) · [Get the captions](examples/frames/resonance.srt) · [Open the Studio guide](docs/frames.md)
+[Download the offline sketchbook](https://raw.githubusercontent.com/akstspace/content-creation-skill/main/examples/frames/studio.html) · [Play Resonance with sound](https://raw.githubusercontent.com/akstspace/content-creation-skill/main/examples/frames/resonance.mp4) · [Get the captions](examples/frames/resonance.srt) · [Open the Studio guide](docs/frames.md)
 
 Save the sketchbook as HTML, open it locally and press **Play**. Switch between five projects, change a drawing’s seed or density, scrub to a frame and save the result as SVG. **Save project** downloads editable JSON. The sketchbook keeps changes in memory until you save them.
 
@@ -38,7 +38,7 @@ The first launch builds Studio. Later launches resume edits in `build/studio/res
 
 | Skill | Best for | Example |
 | --- | --- | --- |
-| [sift-content-creation](skills/sift-content-creation/SKILL.md) | HTML, slides, PDF and React docs | [Cache guide](examples/cache.pdf) |
+| [content-creation-skill](skills/content-creation-skill/SKILL.md) | HTML, slides, PDF and React docs | [Cache guide](examples/cache.pdf) |
 | [sift-video-explainer](skills/sift-video-explainer/SKILL.md) | Captioned lessons with optional speech | [Edge TTS narration](examples/cache.mp4) |
 | [sift-shorts](skills/sift-shorts/SKILL.md) | Portrait lessons | [Queue versus stack](examples/shorts.mp4) |
 | [sift-data-video](skills/sift-data-video/SKILL.md) | Chart comparisons and their limits | [Cache timing](examples/data-video.mp4) |
@@ -55,20 +55,22 @@ The cache clip uses Microsoft Edge TTS with en-US-AriaNeural. The other lesson v
 
 ## Install the skills
 
-The repository and main skill were renamed from `sift-visual-explainer` to `sift-content-creation`. Run `git remote set-url origin https://github.com/akstspace/sift-content-creation.git` in existing checkouts. Disable the old skill after migrating any local edits. The shorts, code and data workflows use the video explainer renderer. Keep the checkout for Studio, the Three.js renderer and browser exports. The art, type and plotter skills use the adjacent sift-frames renderer. To install all twelve in Codex from a fresh location on macOS or Linux, run the following.
+If you previously installed `sift-content-creation` or `sift-visual-explainer`, migrate any local edits and disable the old skill. In existing checkouts, run `git remote set-url origin https://github.com/akstspace/content-creation-skill.git`.
+
+The shorts, code and data workflows use the video explainer renderer. Keep the checkout for Studio, the Three.js renderer and browser exports. The art, type and plotter skills use the adjacent sift-frames renderer. To install all twelve in Codex from a fresh location on macOS or Linux, run the following.
 
 ```sh
-git clone https://github.com/akstspace/sift-content-creation.git
-cd sift-content-creation
+git clone https://github.com/akstspace/content-creation-skill.git
+cd content-creation-skill
 mkdir -p "$HOME/.codex/skills"
-cp -R skills/sift-* "$HOME/.codex/skills/"
+cp -R skills/* "$HOME/.codex/skills/"
 ```
 
 Restart the agent or reload its skills. Try one of these prompts.
 
-> Use $sift-content-creation to trace a request through this repo. Show a miss and a hit, cite the relevant lines, and give me HTML and PDF.
+> Use $content-creation-skill to trace a request through this repo. Show a miss and a hit, cite the relevant lines, and give me HTML and PDF.
 
-> Use $sift-content-creation to turn these guides into a searchable React documentation site with a getting-started page, examples and troubleshooting.
+> Use $content-creation-skill to turn these guides into a searchable React documentation site with a getting-started page, examples and troubleshooting.
 
 > Use $sift-video-explainer to explain a queue in three scenes. Make a portrait MP4 with captions. Ask me before using online speech.
 
@@ -81,7 +83,7 @@ Restart the agent or reload its skills. Try one of these prompts.
 Use Node 22.19+ or 24 for the whole repository. HTML output and site scaffolding need only Node. The prebuilt assets are included. The renderer refuses to overwrite existing destinations.
 
 ```sh
-visual=skills/sift-content-creation
+visual=skills/content-creation-skill
 node "$visual/scripts/render.mjs" --list
 node "$visual/scripts/render.mjs" --example code-walkthrough
 node "$visual/scripts/render.mjs" "$visual/examples/cache.json" --check
@@ -93,7 +95,7 @@ node "$visual/scripts/render.mjs" "$visual/examples/catalog.json" build/catalog.
 For a full documentation site, each chapter becomes an addressable page. Contents searches headings and text. Individual figures have deep links. The generated project includes React source, local fonts, Sift tokens, components, TypeScript and Vite configuration.
 
 ```sh
-node skills/sift-content-creation/scripts/render.mjs skills/sift-content-creation/examples/site.json --site build/manual
+node skills/content-creation-skill/scripts/render.mjs skills/content-creation-skill/examples/site.json --site build/manual
 cd build/manual
 npm install
 npm run build
@@ -108,7 +110,7 @@ From the repository root, install the export dependencies and Chromium. The vide
 ```sh
 npm ci
 npx playwright install chromium
-node skills/sift-content-creation/scripts/render.mjs skills/sift-content-creation/examples/cache.json build/guide.pdf
+node skills/content-creation-skill/scripts/render.mjs skills/content-creation-skill/examples/cache.json build/guide.pdf
 node skills/sift-video-explainer/scripts/video.mjs skills/sift-video-explainer/examples/cache.json build/lesson.mp4
 node skills/sift-video-explainer/scripts/video.mjs skills/sift-video-explainer/examples/queue.json build/queue.mp4 --portrait --dark --reduced
 ```
@@ -126,7 +128,7 @@ node skills/sift-video-explainer/scripts/video.mjs skills/sift-shorts/example.js
 
 ## Choose a figure
 
-The [component guide](skills/sift-content-creation/references/components.md) and [catalog source](skills/sift-content-creation/examples/catalog.json) cover **120 block types**. Related types share rendering code and specialize layout, data or interaction.
+The [component guide](skills/content-creation-skill/references/components.md) and [catalog source](skills/content-creation-skill/examples/catalog.json) cover **120 block types**. Related types share rendering code and specialize layout, data or interaction.
 
 | Reader's question | Useful figures |
 | --- | --- |
@@ -137,7 +139,7 @@ The [component guide](skills/sift-content-creation/references/components.md) and
 | Which choice holds up? | Comparison, sensitivity, scorecard, risk grid, calculator |
 | How can I practice? | Flashcards, quiz, derivation, annotated image, conversion |
 
-Authoring details are in the [visual skill](skills/sift-content-creation/SKILL.md), [video skill](skills/sift-video-explainer/SKILL.md) and [JSON Schema](skills/sift-content-creation/references/schema.json). A document embeds its data. Review all text, images and citations before sharing.
+Authoring details are in the [visual skill](skills/content-creation-skill/SKILL.md), [video skill](skills/sift-video-explainer/SKILL.md) and [JSON Schema](skills/content-creation-skill/references/schema.json). A document embeds its data. Review all text, images and citations before sharing.
 
 ## Develop and test
 

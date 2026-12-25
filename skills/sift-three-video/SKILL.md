@@ -10,7 +10,7 @@ Use depth only when the vertical order explains a relationship. Establish top, m
 
 Copy [layers.json](layers.json) and replace the title (32 characters maximum), three labels (12 each) and three captions (54 each). Each layer gets three seconds. Inspect long words and keep captions short enough to read aloud. This preset is silent. Never send text to a voice provider from this workflow.
 
-From the Sift Content Creation repository root after npm ci and npx playwright install chromium, run
+From the Content Creation Skill repository root after npm ci and npx playwright install chromium, run
 
 ```sh
 node skills/sift-three-video/scripts/render.mjs layers.json output.mp4

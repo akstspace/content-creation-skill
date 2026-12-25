@@ -12,7 +12,7 @@ Start with what changes on screen. Give the viewer a recognizable object, show t
 
 Use the adjacent sift-code-art, sift-kinetic-type or sift-plotter skill for a focused study. Use sift-studio when the user wants to trim, layer, inspect or edit a film on a timeline. For spoken lessons, use sift-video-explainer and its consent process. Never send a script to a provider without approval of that script, voice and provider. A request for music can use the local bells score.
 
-Set `FRAMES` to the directory containing this file. Use Node 22.13+ or 24. Work in a fresh output folder. JSON, HTML, SVG, WAV and HyperFrames export work from the installed skill. For PNG or video, run from a checkout of [Sift Content Creation](https://github.com/akstspace/sift-content-creation) with `npm ci` and `npx playwright install chromium`.
+Set `FRAMES` to the directory containing this file. Use Node 22.13+ or 24. Work in a fresh output folder. JSON, HTML, SVG, WAV and HyperFrames export work from the installed skill. For PNG or video, run from a checkout of [Content Creation Skill](https://github.com/akstspace/content-creation-skill) with `npm ci` and `npx playwright install chromium`.
 
 ## Author a film
 

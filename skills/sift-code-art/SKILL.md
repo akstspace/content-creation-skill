@@ -26,7 +26,7 @@ node "$F" wind.json wind-306-f054.svg --frame 54
 
 ## Write a new algorithm
 
-For a custom brief, work in a checkout of [Sift Content Creation](https://github.com/akstspace/sift-content-creation). The `plates` object in `skills/sift-frames/scripts/art.mjs` contains executable studies. Add a named function to a project copy. Keep the origin at the center and all geometry inside ±500. Use the provided seeded stream, local phase in radians and palette. Emit paths via `line(path,color,width,opacity)`. For example, this construction varies the sag of each thread while keeping two fixed edges.
+For a custom brief, work in a checkout of [Content Creation Skill](https://github.com/akstspace/content-creation-skill). The `plates` object in `skills/sift-frames/scripts/art.mjs` contains executable studies. Add a named function to a project copy. Keep the origin at the center and all geometry inside ±500. Use the provided seeded stream, local phase in radians and palette. Emit paths via `line(path,color,width,opacity)`. For example, this construction varies the sag of each thread while keeping two fixed edges.
 
 ```js
 threads({ line, count, phase, palette, bias }) {

@@ -11,13 +11,13 @@ import {
   types,
   browserPage,
   ready,
-} from "../skills/sift-content-creation/scripts/runtime.mjs"
+} from "../skills/content-creation-skill/scripts/runtime.mjs"
 import { plan } from "../skills/sift-video-explainer/scripts/voice.mjs"
 import { createRequire } from "node:module"
 const require = createRequire(import.meta.url)
 const temp = mkdtempSync(join(tmpdir(), "sift-test-"))
 after(() => rmSync(temp, { recursive: true, force: true }))
-const visual = resolve("skills/sift-content-creation"),
+const visual = resolve("skills/content-creation-skill"),
   video = resolve("skills/sift-video-explainer")
 const src = visual + "/examples/cache.json",
   render = visual + "/scripts/render.mjs",

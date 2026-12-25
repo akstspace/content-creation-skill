@@ -1,6 +1,6 @@
 # Sift Frames and Studio
 
-[Download the sketchbook](https://raw.githubusercontent.com/akstspace/sift-content-creation/main/examples/frames/studio.html) · [Play Resonance](https://raw.githubusercontent.com/akstspace/sift-content-creation/main/examples/frames/resonance.mp4) · [Read the composition format](../skills/sift-frames/references/format.md)
+[Download the sketchbook](https://raw.githubusercontent.com/akstspace/content-creation-skill/main/examples/frames/studio.html) · [Play Resonance](https://raw.githubusercontent.com/akstspace/content-creation-skill/main/examples/frames/resonance.mp4) · [Read the composition format](../skills/sift-frames/references/format.md)
 
 The sketchbook is a single HTML file. Use it to explore a drawing, play a loop and save a variation. Studio is a local application built around the [HyperFrames browser editor](https://github.com/heygen-com/hyperframes/blob/main/packages/studio/README.md). Use it to cut a sequence, edit source, add media, inspect layers and export a finished film.
 
@@ -15,7 +15,7 @@ The sketchbook is a single HTML file. Use it to explore a drawing, play a loop a
 
 ## Start Studio
 
-Use Node 24 or Node 22.19+ from a [repository checkout](https://github.com/akstspace/sift-content-creation). Run the commands from its root.
+Use Node 24 or Node 22.19+ from a [repository checkout](https://github.com/akstspace/content-creation-skill). Run the commands from its root.
 
 ```sh
 npm ci

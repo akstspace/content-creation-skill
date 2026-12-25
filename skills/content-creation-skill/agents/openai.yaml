@@ -1,0 +1,4 @@
+interface:
+  display_name: "Content Creation Skill"
+  short_description: "Build interactive guides, PDFs, slides and React docs"
+  default_prompt: "Use $content-creation-skill to explain this system with a traced request, then export HTML and PDF."

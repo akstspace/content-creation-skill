@@ -6,7 +6,7 @@ license: MIT
 
 # Sift Frames Studio
 
-Use a checkout of [Sift Content Creation](https://github.com/akstspace/sift-content-creation). The editor and its server are a repository workspace. An installed SKILL.md by itself cannot serve the editor. Run from the checkout root with Node 22.19+ or 24. On a fresh checkout run `npm ci` and `npx playwright install chromium`. Use `npm run build:studio` after changing the integration.
+Use a checkout of [Content Creation Skill](https://github.com/akstspace/content-creation-skill). The editor and its server are a repository workspace. An installed SKILL.md by itself cannot serve the editor. Run from the checkout root with Node 22.19+ or 24. On a fresh checkout run `npm ci` and `npx playwright install chromium`. Use `npm run build:studio` after changing the integration.
 
 ## Choose the input
 

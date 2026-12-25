@@ -10,7 +10,7 @@ const root = mkdtempSync(join(tmpdir(), "sift-site-"))
 const site = join(root, "docs")
 const browser = await chromium.launch()
 try {
-  const skill = "skills/sift-content-creation"
+  const skill = "skills/content-creation-skill"
   execFileSync(process.execPath, [
     skill + "/scripts/render.mjs",
     skill + "/examples/site.json",

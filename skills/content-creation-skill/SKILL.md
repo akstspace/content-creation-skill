@@ -1,10 +1,10 @@
 ---
-name: sift-content-creation
+name: content-creation-skill
 description: Create an interactive visual explanation, diagram, slide deck, PDF, or searchable Vite and React documentation site using Sift Design. Use for architecture, code and plan reviews, comparisons, tutorials, data stories, and project recaps when the user wants a visual artifact.
 license: MIT
 ---
 
-# Sift Content Creation
+# Content Creation Skill
 
 Based on [Visual Explainer](https://github.com/nicobailon/visual-explainer) by **Nico Bailon and contributors**, © 2025 Nico Bailon. Retain the [original license](licenses/visual-explainer.txt) and visible credit. [Sift Design](https://github.com/akstspace/sift-design) supplies the default light and dark UI.
 

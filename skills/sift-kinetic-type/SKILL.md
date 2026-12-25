@@ -8,7 +8,7 @@ license: MIT
 
 Read the phrase aloud. Choose the word that carries the stress. Give it the largest area, strongest contrast or longest hold. A long sentence belongs in a caption or body copy. Keep the title readable in a paused frame.
 
-Use [Sound check](titles.json) as a three-beat example. Set `TYPE` to this directory. Keep the sibling sift-frames installed. Its `references/format.md` defines layers, color roles and frame counts. For MP4 use the Sift Content Creation checkout after installing dependencies and Chromium.
+Use [Sound check](titles.json) as a three-beat example. Set `TYPE` to this directory. Keep the sibling sift-frames installed. Its `references/format.md` defines layers, color roles and frame counts. For MP4 use the Content Creation Skill checkout after installing dependencies and Chromium.
 
 1. Storyboard the entry, legible position and exit. For a three-second beat at 30 fps draw the keys at 0, 15, 60 and 90. Reserve the middle for reading. Use a cut to change meaning.
 2. Use cascade for a wave through distinct letters, echo for a stationary solid word with a trailing outline, or split for offset repeated rows. Each uses `name`, up to 12 characters. Set `turns` to 1 for a slow cycle. Use the local bells score only when appropriate.

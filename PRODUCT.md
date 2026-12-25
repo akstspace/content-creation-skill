@@ -1,4 +1,4 @@
-# Sift Content Creation
+# Content Creation Skill
 
 A reader opens an explanation to follow a mechanism, check evidence, compare options or make a decision. The first figure should answer a specific question. Keep navigation quiet and put controls beside the figure they change. Authors need editable, portable sources and clear validation errors. Every view should work with the keyboard. Reading requires no account.
 
