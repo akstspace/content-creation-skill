@@ -128,6 +128,17 @@ const smooth = (v: number, lo: number, hi: number) => { const t = clamp((v - lo)
 const mix = (p: number, q: number, t: number) => p + (q - p) * t
 const pow = (v: number, e: number) => Math.sign(v) * Math.abs(v) ** e
 const bell = (v: number) => Math.exp(-v * v)
+
+/** Head grid coordinates relative to the lip seam, then full speech displacement
+ * in metres. The centre ring recedes between the lips; +z is into the face. */
+export function mouthMorph(r: number, c: number) {
+  const x = c - (partOf('head').cols - 1) / 2, y = r - MOUTH_ROW
+  const lip = Math.max(0, 1 - (x / 6) ** 2), jaw = (1 - smooth(Math.abs(x), 2, 17)) * (1 - smooth(r, CHIN_ROW, CHIN_ROW + 8))
+  const drop = smooth(y, 0, 5), lower = mix(lip, jaw, drop)
+  const dy = y < 0 ? 0.0015 * lip * smooth(y, -4, -1) : y === 0 ? -0.005 * lip : -0.013 * lower
+  const dz = y < 0 ? 0 : y === 0 ? 0.005 * lip : mix(0.001, 0.005, drop) * lower
+  return [x, y, dy, dz]
+}
 /** A number between 0 and 1 that belongs to i. */
 const rnd = (i: number, k = 0) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s) }
 

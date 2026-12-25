@@ -34,7 +34,8 @@ Places are `d` metres along the street from the start and `s` metres to its righ
 | `S.lookAt(a, b)` | Face a person, a thing or `S.at(d, s)` |
 | `S.sit(a, thing, 0)` | On a seat of a bench, chair or stall (`kit show`); any other thing: `S.sit(a, sofa, { height: 0.45, out: 0, side: 0, turn: 0 })` |
 | `a.ride = true` | On a bicycle; move them 3 to 6 m/s |
-| `a.act.talk .nod .cup .pockets .phone` | 0..1. `a.show = false` hides, `a.up` lifts |
+| `a.act.talk .nod .cup .pockets .phone` | 0..1. `talk` drives gestures. `a.show = false` hides, `a.up` lifts |
+| `a.act.mouth` | Optional 0..1 jaw opening override. Delete the override for automatic movement on recorded `say` lines whose `by` matches this actor. A zero value holds the mouth closed. |
 
 ## Things
 
@@ -60,5 +61,11 @@ Places are `d` metres along the street from the start and `s` metres to its righ
 | `S.pavement('right', d)`, `S.street(d)` | Middle of the pavement; name, width and distance to the houses |
 
 `fov` is meant for a wide picture; tall ones get a wider lens and larger words by themselves. Keep people near the middle if a film should work both ways.
+
+## Recording and continuity
+
+`say: [{ by: 'speaker', text: 'Ready?', audio: 'voices/line.wav', show: 'Ready?' }]` uses a local recording inside the film folder. Set `by` to a declared actor name. Use `show` for translated subtitles. The recording supplies timing and mouth motion. Lines without `audio` keep the usual caption or approved speech workflow.
+
+By default the street geometry and exposure are held for each take. For long travelling shots that need new scenery, set `lockScene: false` on the shot and check for visible detail changes. Crowd clearance runs during pre-roll. Set `clearCrowd: false` on the film to leave the opening crowd alone. `traffic: 0` removes moving traffic; parked cars remain.
 
 Before filming, trunks and poles between camera and people are taken away, and so is what stood where you put something; `keep: true` on a shot leaves them. Passers-by keep out of the line of sight. Map data is saved in `map/` next to the film, so the street is the same in every render.

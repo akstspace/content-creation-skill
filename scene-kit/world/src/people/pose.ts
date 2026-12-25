@@ -85,6 +85,7 @@ export class Rig {
 /** What somebody is doing besides walking; all 0..1 unless said otherwise. */
 export interface Act {
   phone: number; pockets: number; talk: number
+  /** Speech aperture: 0 neutral, 1 fully open. Independent of talking gestures. */ mouth: number
   /** Something heavy in the left hand; a cup in the right one; the left hand on the strap of a bag */ carry: number; cup: number; strap: number
   /** Sitting: 1 on a seat of `seat` metres */ sit: number; seat: number
   /** Riding: hands on the bar, feet on pedals; crank angle in radians */ ride: number; crank: number
@@ -92,7 +93,7 @@ export interface Act {
   /** Personal habits: arm swing, how much the hips go from side to side, stoop */ swing: number; sway: number; stoop: number
   seed: number
 }
-export const newAct = (): Act => ({ phone: 0, pockets: 0, talk: 0, carry: 0, cup: 0, strap: 0, sit: 0, seat: 0.46, ride: 0, crank: 0, look: 0, nod: 0, swing: 1, sway: 1, stoop: 0, seed: 0 })
+export const newAct = (): Act => ({ phone: 0, pockets: 0, talk: 0, mouth: 0, carry: 0, cup: 0, strap: 0, sit: 0, seat: 0.46, ride: 0, crank: 0, look: 0, nod: 0, swing: 1, sway: 1, stoop: 0, seed: 0 })
 
 /** Where hands, seat and pedals are on the bicycle in src/people/bike.ts; origin on the ground between the wheels. */
 export const BIKE = { grip: [0.298, 1.077, -0.09], saddle: [0, 1.02, 0.4], crank: [0.148, 0.29, 0.13], arm: 0.17 } as const

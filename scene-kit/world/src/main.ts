@@ -49,7 +49,9 @@ renderer.shadowMap.enabled = true
 renderer.shadowMap.type = THREE.PCFShadowMap
 renderer.info.autoReset = false
 
-const asked = (new URLSearchParams(location.search).get('quality') ?? store.get('quality') ?? 'auto') as Quality | 'auto'
+const query = new URLSearchParams(location.search)
+const debug = query.has('debug'), film = debug && query.has('film')
+const asked = (query.get('quality') ?? store.get('quality') ?? 'auto') as Quality | 'auto'
 /** Where to begin on this machine; tune() goes down from there when it turns out to be too much. */
 const fit: Quality = (() => {
   const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'), gpu = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : ''
@@ -62,12 +64,13 @@ let tier = TIERS[quality]
 let scale = Math.min(devicePixelRatio, tier.maxScale)
 
 const scene = new THREE.Scene()
-const camera = new THREE.PerspectiveCamera(74, 1, 0.07, 1800)
+// Give the 24-bit depth buffer more precision on distant, closely spaced surfaces.
+const camera = new THREE.PerspectiveCamera(74, 1, film ? 0.16 : 0.07, 1800)
 const player = new THREE.Group(), runner = new Runner(), cyclist = new Cyclist()
 player.add(camera, runner.group, cyclist.group)
 scene.add(player)
 const sky = new Sky(scene, tier.shadow)
-const pipeline = new Pipeline(renderer), lamps = new LampLights()
+const pipeline = new Pipeline(renderer, film), lamps = new LampLights()
 let mirror: Mirror | null = null
 let grass: GrassField | null = null, grown = 0, sown = -1
 uLawn.value.set(0x697d47) // the parks in world/build.ts
@@ -159,6 +162,7 @@ async function enter(p: LatLon) {
     fauna.setPlace(iso, country.code)
     traffic.setPlace(country, drivesOnLeft(p), p)
   }
+  if (film) world.unlockScene()
   origin = p
   sky.set(p.lat, hour)
   const w = world
@@ -444,7 +448,7 @@ function tick(ms: number, draw = true) {
     // Drawing every shadow again costs up to a third of a frame. Every other one will do, except while the view swings round.
     const swing = Math.abs(Math.sin((facing - shadeFacing) / 2)) > 0.012 || Math.hypot(pose.x - shadeX, pose.z - shadeZ) > 0.6
     renderer.shadowMap.autoUpdate = false
-    if (swing || quality === 'ultra' || ++shadeAge >= 2) { renderer.shadowMap.needsUpdate = true; shadeAge = 0; shadeFacing = facing; shadeX = pose.x; shadeZ = pose.z }
+    if (film || swing || quality === 'ultra' || ++shadeAge >= 2) { renderer.shadowMap.needsUpdate = true; shadeAge = 0; shadeFacing = facing; shadeX = pose.x; shadeZ = pose.z }
     sky.bake(renderer)
     const wet = world?.waterNear(pose.x, pose.z, 170) ?? null
     if (wet) { water(wet, 1 - Math.exp(-dt * 0.8)); stir(renderer) }
@@ -452,10 +456,10 @@ function tick(ms: number, draw = true) {
       mirror ??= new Mirror(Math.round(renderer.domElement.width * tier.mirror), Math.round(renderer.domElement.height * tier.mirror), tier.samples)
       mirror.update(renderer, scene, camera, world!.under)
     }
-    pipeline.render(scene, camera, tier, scale < 1 ? 0.12 : 0)
+    pipeline.render(scene, camera, tier, scale < 1 ? 0.12 : 0, manual && landed)
   }
   hud(ms, pose, distance)
-  tune(ms, dt)
+  if (!film) tune(ms, dt)
 }
 
 /** Canals lie still, rivers run, harbours are choppy; the look changes gradually on the way from one to the other. */
@@ -587,8 +591,15 @@ function hud(ms: number, pose: Pose, distance: number) {
   tip(matchMedia('(pointer: coarse)').matches ? 'Drag on the left to move, on the right to look around' : 'W A S D to move, Shift to go faster, click to look with the mouse, V to see yourself')
   // Textures are needed everywhere, so they can load while you choose.
   void pictures()
-  const debug = new URLSearchParams(location.search).has('debug')
   if (debug && at) void start(at)
   requestAnimationFrame((t) => { last = t; requestAnimationFrame(frame) })
-  if (debug) Object.assign(window, { gt: { landmarks: LANDMARKS, get world() { return world }, runner, cyclist, look, controls, scene, get roamer() { return roamer }, setView, orbit: chase, get view() { return view }, get landed() { return landed }, sky, get tier() { return tier }, crowd, traffic, fauna, set quality(q: Quality) { auto = false; applyQuality(q) }, step(dt: number, draw = true) { manual = true; tick(last + dt * 1000, draw) }, renderer, camera, setHour, setMode, get speed() { return prevSpeed } } })
+  if (debug) Object.assign(window, { gt: {
+    lockScene() {
+      if (!film || !landed || !world) return false
+      world.lockScene()
+      return true
+    },
+    unlockScene() { if (film) world?.unlockScene() },
+    resetExposure() { pipeline.resetExposure() },
+    landmarks: LANDMARKS, get world() { return world }, runner, cyclist, look, controls, scene, get roamer() { return roamer }, setView, orbit: chase, get view() { return view }, get landed() { return landed }, sky, get tier() { return tier }, crowd, traffic, fauna, set quality(q: Quality) { auto = false; applyQuality(q) }, step(dt: number, draw = true) { manual = true; tick(last + dt * 1000, draw) }, renderer, camera, setHour, setMode, get speed() { return prevSpeed } } })
 }

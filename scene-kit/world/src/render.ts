@@ -160,7 +160,9 @@ export class Pipeline {
       gl_FragColor.rgb += (fract(52.9829189 * fract(dot(gl_FragCoord.xy + fract(uTime) * 61., vec2(.06711056, .00583715)))) - .5) / 200.;
     }`, { toneMapped: true })
 
-  constructor(private gl: THREE.WebGLRenderer) {
+  constructor(private gl: THREE.WebGLRenderer, private film = false) {
+    // Keep spatial dithering for smooth gradients without changing the pattern each frame.
+    if (film) this.last.uniforms.uTime = u(0)
     this.quad.frustumCulled = false
     // Bright colours fade towards white here as on film, instead of turning into neon.
     gl.toneMapping = THREE.AgXToneMapping
@@ -186,8 +188,10 @@ export class Pipeline {
     this.gl.render(this.quad, this.cam)
   }
 
+  resetExposure() { this.seenAt = -Infinity }
+
   private toSun = new THREE.Vector3()
-  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, tier: Tier, sharp = 0) {
+  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, tier: Tier, sharp = 0, captureReady = false) {
     const { gl } = this
     this.fit(tier)
     gl.setRenderTarget(this.main)
@@ -219,9 +223,10 @@ export class Pipeline {
         this.draw(this.up, this.glow[i - 1])
       }
     }
-    {
+    // During film startup meter each preview independently. Only a ready capture can lock it.
+    if (!this.film || !Number.isFinite(this.seenAt)) {
       const now = env.uTime.value, d = Math.abs(now - this.seenAt), [a, b] = this.seen, m = this.meter.uniforms
-      this.seenAt = now
+      if (!this.film || captureReady) this.seenAt = now
       m.tMap.value = this.main.texture; m.tWas.value = a.texture; m.uRate.value = d > 3 ? 1 : 1 - Math.exp(-d * 2.6)
       this.draw(this.meter, b)
       this.seen = [b, a]

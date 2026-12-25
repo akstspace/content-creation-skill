@@ -60,6 +60,8 @@ export class World {
   private chunks = new Map<string, Chunk>()
   private details = new Map<string, Detail>()
   private detailBusy = false
+  /** While filming, hold replies from requests already in flight. No new requests are sent. */
+  private deferred?: Res[]
   private counts = new Map<string, number>()
   private base: THREE.Mesh
   private floor: THREE.Mesh
@@ -136,6 +138,23 @@ export class World {
 
   reach(range: number, near: number) { this.range = this.copies.range = range; this.near = near }
 
+  lockScene() {
+    if (this.deferred) return
+    this.copies.snapshot(this.eye.x, this.eye.z)
+    for (const c of this.chunks.values()) if (c.rise) { c.rise.scale.y = 1; c.rise = undefined }
+    this.deferred = []
+    this.changes++
+    this.look()
+  }
+
+  unlockScene() {
+    const pending = this.deferred
+    if (!pending) return
+    this.deferred = undefined
+    this.changes++
+    for (const reply of pending) this.receive(reply)
+  }
+
   /** To whoever has least to do; the surveyed detail always goes to the same one, which keeps to one request at a time. */
   private send(r: Req) {
     const w = r.type === 'detail' ? this.workers[0] : this.workers.reduce((a, b) => (b.busy < a.busy ? b : a))
@@ -146,6 +165,11 @@ export class World {
   /** Load what is near, drop what is far. */
   update(x: number, z: number, now: number, fx: number, fz: number, yaw: number) {
     this.now = now; this.x = x; this.z = z
+    if (this.deferred) {
+      // Moving actors still need the current skyline, even with street geometry fixed.
+      this.sight.update(this.eye.x, this.eye.y, this.eye.z, this.views(), this.changes)
+      return
+    }
     this.look()
     this.copies.update(x, z, yaw, this.sight)
     const S = this.frame.chunkSize
@@ -240,7 +264,7 @@ export class World {
     const long = Math.min(9, Math.hypot(env.uSunDir.value.x, env.uSunDir.value.z) / Math.max(0.1, env.uSunDir.value.y)), seen = { parts: 0, hidden: 0 }
     const sort = (c: Chunk, m: THREE.Mesh, small: boolean) => {
       const [x0, z0, x1, z1, top] = (m.geometry.userData as FacadePart).box, d = Math.hypot(Math.max(c.x + x0 - x, 0, x - c.x - x1), Math.max(c.z + z0 - z, 0, z - c.z - z1))
-      const hidden = this.sight.hides(c.x + x0, c.z + z0, c.x + x1, c.z + z1, top), shadow = small ? d < CAST : d < (hidden ? Math.min(90, top * long + 8) : 1e9)
+      const hidden = !this.deferred && this.sight.hides(c.x + x0, c.z + z0, c.x + x1, c.z + z1, top), shadow = small ? d < CAST : d < (hidden ? Math.min(90, top * long + 8) : 1e9)
       m.userData.hidden = hidden; m.castShadow = shadow; m.visible = !hidden || shadow
       seen.parts++; if (hidden) seen.hidden++
     }
@@ -288,6 +312,7 @@ export class World {
   }
 
   private receive(m: Res) {
+    if (this.deferred) { this.deferred.push(m); return }
     if (m.type === 'chunk') {
       const c = this.chunks.get(m.id)
       if (!c) return
@@ -503,6 +528,7 @@ export class World {
     this.chunks.delete(c.id)
   }
   dispose() {
+    this.deferred = undefined
     for (const w of this.workers) w.worker.terminate()
     for (const c of [...this.chunks.values()]) this.drop(c)
     for (const d of this.details.values()) this.free(d.group)

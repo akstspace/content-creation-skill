@@ -2,6 +2,8 @@
 import { suggest } from './search.mjs'
 import { castFor, recast } from './cast.mjs'
 import { cover } from './paint.mjs'
+import { mouthAt } from './articulation.mjs'
+import { prepareStreet, clearOpening } from './continuity.mjs'
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), lerp = (a, b, k) => a + (b - a) * k
 export const ease = (k) => { k = clamp(k); return k * k * (3 - 2 * k) }
 const wrap = (a) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2))
@@ -17,11 +19,20 @@ export class Set {
     const r = gt.roamer; this.o = { x: r.x, z: r.z, h: r.heading }
     gt.setView('third'); gt.setMode('run'); gt.quality = 'high'; gt.setHour(film.hour ?? 9.5)
     const c = gt.crowd
-    c.density = film.studio ? 0 : film.crowd ?? 0.4; this.me = c.me; gt.fauna.density = film.studio ? 0 : film.animals ?? 1; gt.traffic.count = film.studio ? 0 : Math.round(12 * (film.traffic ?? 1))
+    prepareStreet(gt, film); this.me = c.me
     // Actors are people taken out of the hands of the street.
-    this.pool = c.walkers.people.splice(-24); this.pool.forEach((p) => (p.on = false))
+    this.pool = c.walkers.people.splice(-24)
+    for (const p of this.pool) {
+      p.on = false
+      Object.assign(p.act, { phone: 0, pockets: 0, talk: 0, mouth: 0, carry: 0, cup: 0, strap: 0, sit: 0, ride: 0, crank: 0, look: 0, nod: 0, swing: 1, sway: 1, stoop: 0 })
+    }
     const draw = c.draw.bind(c)
-    c.draw = (dt, time) => { const n = c.walkers.people.length; for (const a of this.actors.values()) if (a.p.on) c.walkers.people.push(a.p); draw(dt, time); c.walkers.people.length = n }
+    c.draw = (dt, time) => {
+      c.me.on = false // The stage puts its player under the camera on every tick.
+      const n = c.walkers.people.length
+      for (const a of this.actors.values()) if (a.p.on) c.walkers.people.push(a.p)
+      try { draw(dt, time) } finally { c.walkers.people.length = n }
+    }
     // Whoever rides gets a bicycle.
     const last = c.bikes.end.bind(c.bikes)
     c.bikes.end = () => { for (const a of this.actors.values()) if (a.p.on && a.ride) c.bikes.add(a.x, a.z, a.heading, 0, a.rolled, a.rolled * 1.1, 0, a.p.id * 7, a.p.y); last() }
@@ -142,7 +153,10 @@ export class Set {
       a.heading = first || a.seat ? want : wrap(a.heading + wrap(want - a.heading) * (1 - Math.exp(-dt * 8)))
       a.v = v; a.rolled += v * dt; a.px = a.x; a.pz = a.z
       c.me = p; c.mine = [a.shirt, a.skin]; c.chosen = a.cast
-      const at = { x: a.x, z: a.z, y: this.level(a.x, a.z) + (a.up ?? 0) + (a.seat?.thing.up ?? 0), heading: a.heading, speed: a.seat || v < 0.05 ? 0 : v, ride: !!a.ride, crank: a.rolled * 1.1, lean: 0, fade: 1 }
+      // Ease the body over kerbs while each foot still follows the street.
+      const g = this.level(a.x, a.z)
+      a.ground = first || !p.on || a.seat || this.floor !== undefined ? g : g + (a.ground - g) * Math.exp(-dt * 10)
+      const at = { x: a.x, z: a.z, y: a.ground + (a.up ?? 0) + (a.seat?.thing.up ?? 0), heading: a.heading, speed: a.seat || v < 0.05 ? 0 : v, ride: !!a.ride, crank: a.rolled * 1.1, lean: 0, fade: 1 }
       // The same clothes in every shot: luck comes from the name. Hats, bags and glasses only when asked for.
       for (let n = 0; ; n++) {
         c.dressed = a.dressed
@@ -153,7 +167,11 @@ export class Set {
       if (!a.dressed) {
         const S = p.steps; S.half *= a.tall; S.ahead *= a.tall; S.size *= a.tall
         // The stage leaves the pattern out for whoever it dresses in a given colour; it is the fourth number of the second extra.
-        if (a.print) { const wide = c.figures.bones.length / 4 / (c.me === p ? c.level.length : 1); c.figures.bones[(p.id * wide + wide - 9 + 1) * 4 + 3] = a.print }
+        if (a.print) {
+          const stride = c.figures.bones.length / 4 / c.level.length
+          const pattern = c.figures.patternOffset ?? stride - 8 // older stages
+          c.figures.bones[(p.id * stride + pattern) * 4 + 3] = a.print
+        }
       }
       p.scale = a.tall
       a.dressed = c.dressed
@@ -163,6 +181,7 @@ export class Set {
       if (this.live && this.floor === undefined && !a.seat && !a.warned && gt.world.solid(a.x, a.z)) { a.warned = true; console.error(`look: ${a.name} stands inside a house at d ${a.d?.toFixed(1)}, s ${a.s?.toFixed(1)}; see the street with: kit scout ${this.film.place}`) }
       p.act.sit = a.seat ? 1 : 0; if (a.seat) p.act.seat = a.seat.q[3] * a.seat.thing.scale
       Object.assign(p.act, a.act); p.dist = 2
+      p.act.mouth = a.act.mouth ?? mouthAt(this.cues ?? [], a.name, this.speechTime ?? -1, this.fps)
       p.glance = a.face !== null && v > 0.25 ? clamp(wrap(a.face - a.heading), -1, 1) : 0; p.act.look = p.glance
     }
     ;[c.me, c.mine, c.dressed, c.chosen] = keep
@@ -256,14 +275,8 @@ export class Set {
   }
   say(text) { if (this.film.captions === false) return; if (this.said !== text) { this.said = text; this.sub.textContent = text; this.sub.style.opacity = text ? 1 : 0 } }
 
-  /** Nobody of the street gets close to the camera, into the line of sight, or on top of an actor. */
-  clear(room = 3.2) {
-    if (this.film.studio) { for (const p of [...gt.crowd.walkers.people, ...gt.crowd.walkers.riders]) p.on = false; return }
-    const c = this.cam, dx = c.tx - c.x, dz = c.tz - c.z, l = Math.hypot(dx, dz) || 1, far = Math.min(l + 1.5, 16)
-    const actors = [...this.actors.values()].filter((a) => a.show)
-    const away = (x, z) => { const f = ((x - c.x) * dx + (z - c.z) * dz) / l, s = Math.abs((x - c.x) * dz - (z - c.z) * dx) / l; return !(Math.hypot(x - c.x, z - c.z) < room || (f > 0 && f < far && s < 0.9 + f * 0.25) || actors.some((a) => Math.hypot(x - a.x, z - a.z) < 2.6)) }
-    for (const p of [...gt.crowd.walkers.people, ...gt.crowd.walkers.riders]) if (p.on && !away(p.x, p.z)) p.on = false
-  }
+  /** Clear the opening sightline unless film.clearCrowd is false. */
+  clear(room = 3.2) { clearOpening(this, gt.crowd.walkers, room) }
 
   /** Before filming: walk through the shot and take away trunks, poles and signs that would stand between camera and actors. */
   strike(shot) {
@@ -305,14 +318,14 @@ export class Set {
     this.follow?.(dt)
     this.act_(dt)
     this.clear()
-    gt.step(dt, false)
     for (const q of this.props) {
       const { a, mesh } = q, sn = Math.sin(a.heading), cs = Math.cos(a.heading); mesh.visible = a.show
       mesh.position.set(a.x + cs * q.side + sn * q.out, a.p.y + q.up - (a.seat ? 0.42 : 0), a.z + sn * q.side - cs * q.out)
       mesh.rotation.set(q.tilt, -a.heading - (q.turn ?? 0), 0, 'YXZ')
     }
+    gt.step(dt, draw)
     if (draw && this.live && this.floor === undefined && !this.film.studio && !this.within && this.cam.y < 9 && gt.world.solid(this.cam.x, this.cam.z)) { this.within = true; console.error(`look: the camera is inside a house (${this.cam.y.toFixed(1)} m up). From in there walls are missing and one sees through to the neighbours; move it towards the street`) }
-    if (draw) { gt.step(1e-4, true); this.project() }
+    if (draw) this.project()
   }
 }
 

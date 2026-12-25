@@ -7,7 +7,8 @@ import { castFor } from './cast.mjs'
 import { Set as Stage, Thing, facing } from './director.mjs'
 import { find, library, load, models, suggest } from './load.mjs'
 import { NOISES, MOODS } from './sound.mjs'
-import { SERVICES, online, captionDuration } from './voice.mjs'
+import { SERVICES, online, captionDuration, ttsLines } from './voice.mjs'
+import { inspectRecording } from './recording.mjs'
 
 const never = () => { throw new Error('not here') }
 /** Swallows whatever is done to it, so that scripts can style and animate what is not there */
@@ -21,10 +22,10 @@ export async function check(path) {
   if (!film.studio && !/^-?\d+(\.\d+)?,\s*-?\d+(\.\d+)?$/.test(spot(film.place) ?? '')) errors.push('place has to be "latitude,longitude" or a landmark such as "taj-mahal"; find it with: kit place "street, city"')
   const [lat, lon] = (spot(film.place) ?? '52.3702,4.8952').split(',').map(Number), code = film.people ?? isoAt(lat, lon)
   if (film.music !== undefined && film.music !== false && !MOODS[film.music]) errors.push(`music "${film.music}" does not exist; there are ${Object.keys(MOODS).join(', ')}, or false`)
-  const service = film.voice?.service
+  const lines = ttsLines(film), service = lines.length && film.voice?.service
   if (service && !Object.hasOwn(SERVICES, service)) errors.push(`voice.service is ${Object.keys(SERVICES).join(' or ')}, not "${service}"`)
   else if (service) {
-    const lines = film.shots.flatMap((s) => s.say ?? []).map((l) => (typeof l === 'string' ? { text: l } : l)), sent = lines.reduce((n, l) => n + l.text.length, 0)
+    const sent = lines.reduce((n, l) => n + l.text.length, 0)
     if (lines.some((l) => !l.by) && !film.voice.name) errors.push(`voice.name is missing: the narrator's voice at ${service}, such as ${SERVICES[service].sample}; see: ${SERVICES[service].list}`)
     for (const who of new globalThis.Set(lines.map((l) => l.by).filter(Boolean))) if (!online(film, who)?.name) errors.push(`${who} has no voice at ${service}; put "${service}": "${SERVICES[service].sample}" into the "voice" of the character's file`)
     warnings.push(`${sent} letters would go over the internet (${SERVICES[service].about}). Ask the user before you use --online-voices`)
@@ -32,15 +33,22 @@ export async function check(path) {
   const ids = film.shots.map((s) => s.id); ids.forEach((id, i) => { if (!/^[\w-]+$/.test(id ?? '')) errors.push(`shot ${i + 1} needs an id of letters, digits and dashes`); if (ids.indexOf(id) !== i) errors.push(`two shots are called "${id}"`) })
   let cast = []; try { cast = castFor(film.people ? { code } : { code, lat, lon, month: (film.month ?? 6) - 1 }, film.characters) } catch (e) { errors.push(e.message) }
   const names = [...new globalThis.Set(cast.filter((m) => !m.character).map((m) => `${m.head}/${m.wear}`))], [W, H] = film.size ?? [1920, 1080]
+  if (!Number.isFinite(film.fps ?? 24) || (film.fps ?? 24) <= 0) errors.push('fps must be a positive number')
+  else if ((film.fps ?? 24) < 24) warnings.push(`${film.fps} fps may look choppy; use at least 24 fps`)
+  if (Math.min(W, H) < 720) warnings.push(`${W} × ${H} is small; use at least 720 pixels on the shorter side`)
   let total = 0
   // Landmarks within reach, about where they will stand
   const sights = Object.entries(landmarks()).map(([id, l]) => ({ id, group: true, x: (l.at[1] - lon) * 111320 * Math.cos((lat * Math.PI) / 180), z: (lat - l.at[0]) * 111320, heading: (l.turn * Math.PI) / 180, size: find(id)?.size ?? [50, 50, 50] })).filter((q) => Math.hypot(q.x, q.z) < 1600).map((q) => ({ ...q, middle: q.size[1] / 2, room: q.size[2] / 2 + Math.max(q.size[1] * 1.25, q.size[0] * 0.75) }))
   for (const s of film.shots) {
     const at = (t) => `${s.id} at ${t.toFixed(1)} s`; let end = s.lead ?? 0.35
     const cues = (s.say ?? []).map((l) => {
-      const q = typeof l === 'string' ? { text: l } : l, c = { at: end + (q.wait ?? 0), long: captionDuration(q.show ?? q.text, film.voice?.rate) }
+      const q = typeof l === 'string' ? { text: l } : l, c = { by: q.by, at: end + (q.wait ?? 0), long: captionDuration(q.show ?? q.text ?? '', film.voice?.rate) }
+      if (q.audio !== undefined) {
+        try { c.long = inspectRecording(home, q.audio).duration ?? c.long } catch (e) { errors.push(`${s.id}: ${e.message}`) }
+      }
       if (q.by && !film.characters.some((k) => k.name === q.by)) errors.push(`${s.id}: a line is said by "${q.by}", who is not in characters`)
-      if ((q.show ?? q.text).length > 95) once(warnings, `${s.id}: a caption of ${(q.show ?? q.text).length} letters is hard to read; split "${q.text.slice(0, 40)}…"`)
+      const display = q.show ?? q.text ?? ''
+      if (display.length > 95) once(warnings, `${s.id}: a caption of ${display.length} letters is hard to read; split "${display.slice(0, 40)}…"`)
       end = c.at + c.long + (q.pause ?? 0.28); return c
     })
     const long = Math.max(s.min ?? 0, end + (s.tail ?? 0.45)); total += long
