@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import meta from '../../textures/plants.json'
+import base from '../../textures/base.json'
 import { image, type SurfaceMeta } from '../../textures/load'
 import { baseUrl, layer as shared, type SurfaceName } from '../../textures/surfaces'
 import { COMPOSED, LEAF_IDS, Painter, drawLeaves } from './sprigs'
@@ -213,6 +214,36 @@ const PAINTED: Partial<Record<Wall, (d: Uint8ClampedArray, N: number, birch: () 
   },
 }
 
+/** A seamless second skin for close branches. RG holds signed slopes, B the lichen
+ * cover and A the occlusion in little fissures. One repeat is roughly 60 cm. */
+export function barkDetail() {
+  const n = 256, heights = new Float32Array(n * n), pixels = new Uint8Array(n * n * 4)
+  const patch = lattice(331, 7, 9), edge = lattice(332, 32, 29), fleck = lattice(333, 96, 94)
+  const grain = lattice(334, 72, 18), hairs = lattice(335, 125, 45), warp = lattice(336, 11, 8)
+  for (let i = 0; i < n * n; i++) {
+    const u = (i % n) / n, v = Math.floor(i / n) / n, noise = fleck(u, v) - .5
+    const x = u + .045 * (warp(u, v) - .5) + .004 * noise
+    const growth = step(.64, .75, .6 * patch(u, v) + .4 * edge(x, v) + .32 * noise)
+    const split = step(.55, .87, .7 * grain(x, v) + .3 * hairs(x, v))
+    heights[i] = .47 * growth - .76 * split + .16 * noise
+    pixels[4 * i + 2] = 255 * growth
+    pixels[4 * i + 3] = 255 * (.96 - .34 * split + .08 * noise)
+  }
+  const at = (x: number, y: number) => heights[((y + n) % n) * n + (x + n) % n]
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const q = 4 * (y * n + x)
+    pixels[q] = Math.round(127.5 + 76 * (at(x - 1, y) - at(x + 1, y)))
+    pixels[q + 1] = Math.round(127.5 + 76 * (at(x, y - 1) - at(x, y + 1)))
+  }
+  const map = new THREE.DataTexture(pixels, n, n)
+  map.wrapS = map.wrapT = THREE.RepeatWrapping
+  map.generateMipmaps = true
+  map.minFilter = THREE.LinearMipmapLinearFilter
+  map.magFilter = THREE.LinearFilter
+  map.needsUpdate = true
+  return map
+}
+
 /* ------------------------------------------------------------ loading */
 
 const urls = import.meta.glob('../../textures/plants/*.webp', { eager: true, query: '?inline', import: 'default' }) as Record<string, string>
@@ -224,7 +255,7 @@ const WALL: Record<Wall, { m: [number, number]; mean: [number, number, number] }
   'bark-cherry': { m: [0.6, 0.42], mean: [0.1, 0.06, 0.05] }, 'bark-pine': { m: [0.62, 0.8], mean: [0.2, 0.13, 0.08] }, 'bark-smooth': { m: [1.25, 1.25], mean: [0.25, 0.23, 0.2] },
 }
 /** Uniforms of the plant stack, shared by foliage, its shadow and the lawn. */
-export const leaf = { uLeaf: { value: null as THREE.Texture | null }, uWall: { value: WALLS.map((n) => new THREE.Vector2(1 / WALL[n].m[0], 1 / WALL[n].m[1])) } }
+export const leaf = { uBarkDetail: { value: null as THREE.DataTexture | null }, uLeaf: { value: null as THREE.Texture | null }, uWall: { value: WALLS.map((n) => new THREE.Vector2(1 / WALL[n].m[0], 1 / WALL[n].m[1])) } }
 /** Small versions of all layers for painting on the CPU: pictures of `size` >> level pixels */
 export const small: { size: number; levels: Uint8Array[] } = { size: 0, levels: [] }
 
@@ -312,6 +343,7 @@ export function loadLeaves(size = 1024): Promise<void> {
     t.needsUpdate = true
     t.onUpdate = () => { for (const m of mips) m.data = new Uint8Array(0) } // it lives on the GPU now
     leaf.uLeaf.value = t
+    leaf.uBarkDetail.value = barkDetail()
     scratch = []
   })())
 }
@@ -323,7 +355,7 @@ const own = (b: Bark | null): b is Wall => b !== null && (WALLS as readonly stri
 /** Values of the `mat` attribute: below 64 a cut-out layer, from 64 our own bark, from 128 a shared surface, 255 plain colour, from 256 a baked tree. */
 export const matOf = (b: Bark | null) => b === null ? 255 : own(b) ? 64 + WALLS.indexOf(b) : 128 + shared(b)
 /** Metres after which a bark repeats sideways. */
-export const barkWidth = (b: Bark | null) => (own(b) ? WALL[b].m[0] : 0.6)
+export const barkWidth = (b: Bark | null) => (own(b) ? WALL[b].m[0] : b === 'bark' ? base.bark.m[0] : 0.6)
 /** Average colour of a bark, linear, before it is tinted */
 export const barkMean = (b: Bark | null) => (own(b) ? WALL[b].mean : ([1, 1, 1] as [number, number, number]))
 /** Vertex colour that gives a bark or picture the wanted average colour; without a wish it keeps its own. */

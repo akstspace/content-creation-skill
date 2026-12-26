@@ -181,18 +181,24 @@ export function balconies(t: Site) {
 
 /** Sloping cloth with a scalloped front edge: from y0 at distance o0 down to y1 at distance o1. */
 export function canopy(t: Site, a: number, b: number, y0: number, y1: number, o0: number, o1: number, paint: Paint, drop = 0.2) {
-  const { pen, st } = t, n = Math.max(2, Math.min(4, Math.round((b - a) / 1.2))), rows = [0, 0.5, 1]
-  const y = (k: number, s: number) => y0 + (y1 - y0) * k - Math.sin(k * Math.PI) * 0.035 - Math.sin(((s - a) / (b - a)) * Math.PI) * 0.03 * k, o = (k: number) => o0 + (o1 - o0) * k
-  for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i < n; i++) {
-    const s0 = a + ((b - a) * i) / n, s1 = a + ((b - a) * (i + 1)) / n, p = rows[j], q = rows[j + 1]
-    pen.sheet(paint, [s0, y(q, s0), o(q), s1, y(q, s1), o(q), s1, y(p, s1), o(p), s0, y(p, s0), o(p)], s0 - a)
+  if (b - a < 0.16 || o1 <= o0) return
+  const { pen, st } = t, { out } = pen, width = b - a, close = t.grade > 1 && y1 < 5
+  // The roller and the front rail stay straight, with a shallow catenary in between.
+  // Extrude across the street face so the stripes line up on both sides and the hem.
+  const rows = close ? 4 : 2, run = o1 - o0, fall = y0 - y1, length = Math.hypot(run, fall)
+  for (const face of [1, -1]) for (let j = 0; j <= rows; j++) {
+    const k = j / rows, o = o1 - run * k, y = y1 + fall * k - 0.14 * k * (1 - k)
+    const slope = fall - 0.14 * (1 - 2 * k), unit = face / Math.hypot(run, slope), i = out.count
+    for (const s of [a, b]) {
+      out.vert(pen.X(s, o), y, pen.Z(s, o), pen.nx * slope * unit, run * unit, pen.nz * slope * unit, paint.c)
+      out.meta(s - a, length * k, width, length, Skin.Cloth, pen.seed, paint.l)
+    }
+    if (j && face > 0) out.i.push(i - 2, i - 1, i + 1, i - 2, i + 1, i)
+    if (j && face < 0) out.i.push(i - 2, i + 1, i - 1, i - 2, i, i + 1)
   }
-  // Valance with one scallop per stripe pair
-  const m = Math.max(4, Math.min(14, Math.round((b - a) / (t.grade > 1 ? 0.385 : 0.77))))
-  for (let i = 0; i < m; i++) {
-    const s0 = a + ((b - a) * i) / m, s1 = a + ((b - a) * (i + 1)) / m, c = (s0 + s1) / 2, f = o(1) + 0.012
-    pen.sheet(paint, [s0, y(1, s0) - drop * 0.7, f, c, y(1, c) - drop, f + 0.01, s1, y(1, s1) - drop * 0.7, f, s1, y(1, s1), f - 0.012, s0, y(1, s0), f - 0.012], s0 - a)
-  }
+  const scallops = Math.max(1, Math.min(14, Math.round(width / 0.385)))
+  pen.drape(paint, a, b, y1, o1, scallops * (close ? 4 : 2),
+    (u) => drop * (0.72 + 0.28 * Math.abs(Math.sin(u * Math.PI * scallops))))
   // Arms and front bar
   for (const s of [a + 0.06, b - 0.06]) pen.pipe(st.iron, [s, y1 - 0.05, o0], [s, y1 - 0.01, o1 - 0.02], 0.012, 4)
   pen.pipe(st.iron, [a, y1 - 0.01, o1 - 0.015], [b, y1 - 0.01, o1 - 0.015], 0.014, 4)

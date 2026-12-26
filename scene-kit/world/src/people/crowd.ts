@@ -3,6 +3,7 @@ import type { Roads } from '../world/roads'
 import { Bikes } from './bike'
 import { castOf, keepsLeft, may, type Member, type Where } from './cast'
 import { EXTRA, Figures, STRIDE } from './figures'
+import { blinkAt, EYES } from './eyes'
 import { breathe, prepareHands } from './hands'
 import { Rig, grasp, pose } from './pose'
 import { HATS, PROPS, Props, fit, type Fit, type Prop } from './props'
@@ -45,10 +46,16 @@ export class Crowd {
   private size: [number, number, number]
 
   /** detail: size of the pictures; 0.5 suits phones (quarter of the memory) */
-  constructor(private detail = 1) {
-    this.size = detail < 0.75 ? [14, 9, 10] : [22, 11, 13]
+  constructor(private detail = 1, studioCast?: number) {
+    this.size = studioCast ? [studioCast, Math.min(11, studioCast), Math.min(13, studioCast)] : detail < 0.75 ? [14, 9, 10] : [22, 11, 13]
     this.group.add(this.bikes.group, this.props.mesh)
-    this.walkers.pick = (p, doing) => this.dress(p, doing)
+    this.walkers.pick = (p, doing) => {
+      // The walker pool retains the Act object across lives.
+      p.act.mouth = p.act.lipRound = p.act.smile = p.act.brow = p.act.squint = 0
+      delete p.act.converge
+      p.act.blink = p.act.eyeX = p.act.eyeY = undefined
+      this.dress(p, doing)
+    }
   }
   /** 1 is a normal street; 0 empties it */
   get density() { return this.walkers.density }
@@ -121,8 +128,10 @@ export class Crowd {
     if (same) set('dyeB', a[row + EXTRA.dyeA * 4], a[row + EXTRA.dyeA * 4 + 1], a[row + EXTRA.dyeA * 4 + 2], a[row + EXTRA.dyeA * 4 + 3]); else set('dyeB', ...dye(d.low, body.dye[1], d.lowPrint ? any(d.lowPrint) : 0))
     set('skin', tone[0] / cloth[0], tone[1] / cloth[1], tone[2] / cloth[2], d.rough ?? 0.92)
     // Scarves and caps of the pictures take other colours, hair its own.
-    const covered = HEADS[who.head].pic === 'woman-hijab', lock = covered ? any(who.dress.wear === 'abaya' && who.dress.up![0] === 0x101012 ? VEILS.slice(0, 2) : VEILS) : HEADS[who.head].hat ? 0 : any(who.hair)
-    const hair = dye([lock], body.lock)
+    const covered = HEADS[who.head].pic === 'woman-hijab', lock = covered ? (who.weight === 0 ? 0 : any(who.dress.wear === 'abaya' && who.dress.up?.[0] === 0x101012 ? VEILS.slice(0, 2) : VEILS)) : HEADS[who.head].hat ? 0 : any(who.hair)
+    // The worker's original chart records the white helmet as its dominant
+    // colour. Its bare variant instead dyes the lower-face beard and brows.
+    const hair = dye([lock], covered ? [.74, .67, .61] : who.head === 'beard' ? [.071, .038, .034] : body.lock)
     this.things[p.id] = []
     const put = (kind: Prop, colours: readonly number[]) => this.things[p.id].push({ fit: fits.get(kind)!, colour: new THREE.Color(any(colours)), small: kind === 'glasses' || kind === 'shades' || kind === 'studs' || kind === 'cup' })
     let hat = false, held = false, specs = HEADS[who.head].pic === 'man-suit' || HEADS[who.head].pic === 'woman-elder' || HEADS[who.head].pic === 'man-tourist'
@@ -133,10 +142,14 @@ export class Crowd {
       if (isHat) hat = true; if (isHeld) held = true; if (isSpecs) specs = true
       put(kind, colours)
     }
-    set('hair', hair[0], hair[1], hair[2], hat ? 1 : 0)
+    set('hair', hair[0], hair[1], hair[2], covered ? -1 : hat ? 1 : 0)
     p.act.carry = held ? 1 : 0; p.act.strap = !held && d.stole?.[0] === 'straps' && doing === Do.Walk && rnd() < 0.16 ? 1 : 0; p.act.cup = 0
     if (doing !== Do.Ride && who.wear !== 'robe' && !d.small && rnd() < (doing === Do.Walk ? 0.09 : 0.16)) { p.act.cup = 1; put('cup', CUPS) }
     set('hand', ...tone, 0); set('eye', ...body.eye)
+    const eyes = EYES[HEADS[who.head].pic]
+    set('lids', ...eyes.slice(0, 4)); set('iris', ...eyes.slice(4))
+    // Opaque shades are part of this head atlas. Leave the lens surface intact.
+    if (HEADS[who.head].pic === 'man-tourist') a[row + EXTRA.eye * 4] = -body.eye[0]
     const s = d.stole; if (s?.[1]) { c.set(any(s[1])); set('stole', c.r, c.g, c.b, s[2] ? any(s[2]) : 0) } else if (s) { const k = row + EXTRA.dyeA * 4; set('stole', a[k] * body.dye[0][0], a[k + 1] * body.dye[0][1], a[k + 2] * body.dye[0][2], a[k + 3]) }
     if (who.mask) set('stole', ...(rnd() < 0.7 ? [0.82, 0.83, 0.84, 0] : [0.03, 0.03, 0.035, 0]))
   }
@@ -216,11 +229,22 @@ export class Crowd {
     }
     f.bones[e + EXTRA.who * 4 + 1] = p.fade
     f.bones[e + EXTRA.hand * 4 + 3] = this.codes[p.id * 2]
-    f.bones[e + EXTRA.mouth * 4] = Math.min(1, Math.max(0, p.act.mouth || 0))
+    const act = p.act, faceAt = e + EXTRA.mouth * 4
+    f.bones[faceAt] = faceValue(act.mouth, 0)
+    f.bones[faceAt + 1] = faceValue(act.smile, -1)
+    f.bones[faceAt + 2] = faceValue(act.brow, -1)
+    f.bones[faceAt + 3] = faceValue(act.squint, 0)
     // A blink every few seconds, sometimes two; the eyes are quicker than the head and never quite still.
-    const every = 2.6 + (p.id * 0.377) % 2.4, t = (time + p.id * 1.9) % every, shut = Math.max(0, 1 - Math.abs(t - 0.09) / 0.075, (p.id + Math.floor(time / every)) % 5 ? 0 : 1 - Math.abs(t - 0.36) / 0.075), k = e + EXTRA.face * 4
+    const every = 2.6 + (p.id * 0.377) % 2.4, clock = time + p.id * 1.9
+    const cycle = Math.floor(clock / every), t = clock - cycle * every
+    const shut = Math.max(blinkAt(t - .09), (p.id + cycle) % 5 ? 0 : blinkAt(t - .38)), k = e + EXTRA.face * 4
     const flick = Math.sin(Math.floor(time * 1.3 + p.id) * 12.9) * 0.3
-    f.bones[k] = this.codes[p.id * 2 + 1]; f.bones[k + 1] = Math.min(1, Math.max(shut, p.act.phone * 0.45)); f.bones[k + 2] = Math.max(-1, Math.min(1, (p.glance - p.act.look) * 1.6 + flick * 0.5)); f.bones[k + 3] = -0.6 * p.act.phone + 0.15 * flick
+    f.bones[k] = this.codes[p.id * 2 + 1]
+    f.bones[k + 1] = faceValue(act.blink ?? Math.max(shut, act.phone * 0.45), 0)
+    f.bones[k + 2] = faceValue(act.eyeX ?? ((p.glance - act.look) * 1.6 + flick * 0.5), -1)
+    f.bones[k + 3] = faceValue(act.eyeY ?? (-0.6 * act.phone + 0.15 * flick), -1)
+    f.bones[e + EXTRA.fixation * 4] = faceValue(act.converge ?? .27 * act.phone, 0)
+    f.bones[e + EXTRA.fixation * 4 + 1] = faceValue(act.lipRound, -1)
     const m = l === 0 ? f.near : l === 1 ? f.mid : f.far, i = m.count++, a = m.instanceMatrix.array, j = i * 16
     // Turn to the heading, lean into bends about the wheels, scale.
     const s = p.scale, sn = Math.sin(p.heading), cs = Math.cos(p.heading), ls = Math.sin(-p.lean), lc = Math.cos(p.lean)
@@ -236,4 +260,5 @@ export class Crowd {
   dispose() { this.figures?.dispose(); this.bikes.dispose(); this.props.dispose() }
 }
 const VEILS = [0x111114, 0x1c1d22, 0, 0xcdbfa8, 0x7a5a50, 0x39465a, 0x8f8a94, 0x6b2f3a, 0x4f5f52, 0xb58f86], CUPS = [0x6b4a30, 0x8a6238, 0x2f3b33, 0x9a3a2c]
+const faceValue = (value: number | undefined, min: number) => Math.min(1, Math.max(min, value || 0))
 const c = new THREE.Color()

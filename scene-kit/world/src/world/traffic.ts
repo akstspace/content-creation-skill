@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { VehicleId } from '../meshes/ids'
 import { headingPhase, signalAt } from '../meshes/street'
 import { built, chassis, coat, setPlates, shapeFor, variants, vehicle } from '../meshes/vehicles'
+import { driveVertex, rollingDepth, rollingGeometry, scriptedCar, seatPlan, steering } from '../meshes/vehicles/motion'
 import { wrapPi } from '../geo'
 import { land } from './land'
 import type { Country } from './looks/types'
@@ -16,11 +17,12 @@ const REACH = 190
 
 interface P { x: number; z: number; s: number; seg: Seg }
 interface Car {
-  on: boolean; id: VehicleId; shape: number; seed: number; paint: THREE.Color; long: number; wide: number; wheel: number
+  occupants?: THREE.Vector4
+  on: boolean; id: VehicleId; shape: number; seed: number; paint: THREE.Color; long: number; wide: number; wheelbase: number
   path: P[]; s: number; off: number; stuck: number; patient: number
   /** How far along its way something stands that was not there when the way was chosen */ block: number
   /** Where it will be: x, z every 2 m along its own line */ ahead: Float32Array
-  x: number; z: number; /** height of the road under it */ y: number; heading: number; speed: number; roll: number; brake: number
+  x: number; z: number; /** height of the road under it */ y: number; heading: number; speed: number; travel: number; brake: number; steer: number
 }
 /** Somebody a driver should not run into. */
 export interface Body { x: number; z: number }
@@ -32,17 +34,20 @@ export type Bulky = (x: number, z: number, r: number) => Iterable<Obstacle>
 const DRIVES: Partial<Record<string, [VehicleId, number][]>> = { gb: [['bus-gb', 1.2]], us: [['bus-us', 0.7], ['school-bus-us', 0.3], ['delivery-us', 0.6]] }
 const BUS: [VehicleId, number][] = [['bus-city', 0.8]]
 
-/* The parked cars' material, with turning wheels and lamps that are switched on; `drive` is how far the wheels have turned, the brake, and a number of its own. */
+/** Additional powered road vehicles that use the traffic rig but have no car/coach spec. */
+const extraChassis: Partial<Record<VehicleId, { length: number; width: number; axles: number[]; r: number }>> = {
+  'truck-box': { length: 6.5, width: 2.35, axles: [-1.99, 1.62], r: 0.385 },
+  'tuktuk-in': { length: 2.76, width: 1.46, axles: [-1, 0.62], r: 0.205 },
+  'tuktuk-th': { length: 3.02, width: 1.56, axles: [-1.18, 0.85], r: 0.245 },
+}
+const trafficSpec = (id: VehicleId, shape = 0) => chassis(id, shape) ?? extraChassis[id]
+
+/** Shared by traffic and the film director. */
 const moving = coat.clone()
 moving.defines = { ...coat.defines, MOVING: '' }
 moving.onBeforeCompile = (s, gl) => {
   coat.onBeforeCompile(s, gl)
-  const spin = 'mat2 spin = mat2(cos(drive.x), sin(drive.x), -sin(drive.x), cos(drive.x));'
-  s.vertexShader = s.vertexShader
-    .replace('#include <common>', '#include <common>\nattribute vec2 hub; attribute vec3 drive; varying float vBrake;')
-    .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${spin} if (hub.y > 0.) objectNormal.yz = spin * objectNormal.yz;`)
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\nif (hub.y > 0.) transformed.yz = spin * (transformed.yz - hub.yx) + hub.yx; vBrake = drive.y; vPose.w = drive.z;')
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vBrake;')
+  s.vertexShader = driveVertex(s.vertexShader)
 }
 moving.customProgramCacheKey = () => 'coat-moving'
 
@@ -58,21 +63,6 @@ const beam = new THREE.ShaderMaterial({
     }`,
 })
 
-/** The wheels of a car mesh, so that the shader can turn them: height and place of the axle for every vertex of a wheel. */
-function wheels(g: THREE.BufferGeometry, id: VehicleId, shape: number) {
-  const { axles, r, from, width } = chassis(id, shape)!, p = g.attributes.position, hub = new Float32Array(p.count * 2)
-  for (let i = 0; i < p.count; i++) {
-    const x = Math.abs(p.getX(i)), y = p.getY(i), z = p.getZ(i)
-    if (x < from || x > width / 2 + 0.02) continue
-    for (const a of axles) if (Math.hypot(y - r, z - a) < r + 0.003) { hub[i * 2] = a; hub[i * 2 + 1] = r }
-  }
-  // Everything but the wheels and the instances is shared with the parked cars.
-  const out = new THREE.BufferGeometry()
-  for (const [n, a] of Object.entries(g.attributes)) out.setAttribute(n, a)
-  out.setIndex(g.index); out.boundingSphere = g.boundingSphere; out.boundingBox = g.boundingBox
-  out.setAttribute('hub', new THREE.BufferAttribute(hub, 2))
-  return out
-}
 interface Kind { lods: (THREE.InstancedMesh | undefined)[]; upTo: number[] }
 
 /** Is something of this radius and height at x, z behind houses? */
@@ -103,10 +93,16 @@ export class Traffic {
     this.group.add(this.beams)
   }
 
+  /** A scripted car has its own motion without joining the automatic traffic simulation. */
+  rig(g: THREE.BufferGeometry, seed: number, driver?: boolean, passengers?: number) {
+    const rig = scriptedCar(g, seed, driver, passengers)
+    if (rig) return { ...rig, material: moving, depth: rollingDepth }
+  }
+
   setPlace(country: Country, left: boolean, at?: { lat: number; lon: number }) {
     // Before anything is built: number plates, and the side the steering wheel is on.
     setPlates(country.code, at, left)
-    if (country.code !== this.country?.code) { for (const k of this.kinds.values()) for (const m of k.lods) if (m) { this.group.remove(m); m.geometry.deleteAttribute('hub'); m.dispose() } this.kinds.clear() }
+    if (country.code !== this.country?.code || left !== this.left) { for (const k of this.kinds.values()) for (const m of k.lods) if (m) { this.group.remove(m); m.geometry.deleteAttribute('hub'); m.dispose() } this.kinds.clear() }
     this.country = country; this.left = left; this.cars = []
   }
 
@@ -120,8 +116,8 @@ export class Traffic {
     while (level < 2 && !k.lods[level] && !built(id, shape, names[level]) && time < this.made + 1 && time > this.made) level++
     if (!k.lods[level]) {
       if (!built(id, shape, names[level])) this.made = time
-      const m = new THREE.InstancedMesh(wheels(v[names[level]] ?? v.far, id, shape), moving, this.most)
-      m.geometry.setAttribute('drive', new THREE.InstancedBufferAttribute(new Float32Array(this.most * 3), 3).setUsage(THREE.DynamicDrawUsage))
+      const m = new THREE.InstancedMesh(rollingGeometry(v[names[level]] ?? v.far, this.most).geometry, moving, this.most)
+      m.customDepthMaterial = rollingDepth
       m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.most * 3), 3)
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
       m.frustumCulled = false; m.renderOrder = 20; m.castShadow = m.receiveShadow = true; m.count = 0
@@ -208,16 +204,17 @@ export class Traffic {
     const { s, toB } = pick
     const px = toB ? s.ax : s.bx, pz = toB ? s.az : s.bz
     if (this.cars.some((c) => c.on && Math.hypot(c.x - px, c.z - pz) < 14)) return
-    const street = this.country.street, own = street.vehicles.filter(([id]) => chassis(id)), more = s.cls <= Cls.Tertiary && s.w > 5.5 ? DRIVES[this.country.code] ?? BUS : []
+    const street = this.country.street, own = street.vehicles.filter(([id]) => trafficSpec(id) && !(s.cls <= Cls.Trunk && id.startsWith('tuktuk-'))), more = s.cls <= Cls.Tertiary && s.w > 5.5 ? DRIVES[this.country.code] ?? BUS : []
     const id = choose(own.length ? [...own, ...more] : [['hatch', 1] as [VehicleId, number]], Math.random()), n0 = variants(id)
     // Of the designs of a kind, rather one that is there already.
     let shape = shapeFor(id, Math.random())
     for (let i = 0; i < n0 && Math.random() < 0.85 && !built(id, shape, 'near'); i++) shape = shapeFor(id, Math.random())
-    const spec = chassis(id, shape)!
+    const spec = trafficSpec(id, shape)!
     if (s.w < 5 && spec.length > 6) return
     let car = this.cars.find((c) => !c.on)
     if (!car) this.cars.push((car = { paint: new THREE.Color() } as Car))
-    Object.assign(car, { on: true, id, shape, seed: Math.random(), long: spec.length, wide: spec.width, wheel: spec.r, ahead: new Float32Array(AHEAD * 2), path: [{ x: px, z: pz, s: 0, seg: s }], s: 0, off: 0, block: Infinity, stuck: 0, patient: 0, x: px, z: pz, heading: headingOf(toB ? s.bx - s.ax : s.ax - s.bx, toB ? s.bz - s.az : s.az - s.bz), speed: (PACE[s.cls] ?? 8) * 0.8, roll: Math.random() * 6, brake: 0 })
+    Object.assign(car, { on: true, id, shape, seed: Math.random(), long: spec.length, wide: spec.width, wheelbase: spec.axles ? spec.axles[1] - spec.axles[0] : spec.length * 0.6, ahead: new Float32Array(AHEAD * 2), path: [{ x: px, z: pz, s: 0, seg: s }], s: 0, off: 0, block: Infinity, stuck: 0, patient: 0, x: px, z: pz, heading: headingOf(toB ? s.bx - s.ax : s.ax - s.bx, toB ? s.bz - s.az : s.az - s.bz), speed: (PACE[s.cls] ?? 8) * 0.8, travel: Math.random() * 6 * spec.r, brake: 0, steer: 0 })
+    car.occupants = undefined
     car.paint.set(choose(street.paints, Math.random()))
     car.path.push(this.end(car, { seg: s, toB }))
     car.off = this.lane(s)
@@ -355,6 +352,8 @@ export class Traffic {
   }
 
   update(dt: number, time: number, x: number, z: number, roads: Roads, near: (prefix: string, x: number, z: number, r: number, fn: (id: string, x: number, z: number, yaw: number) => void) => void, others: Iterable<Body>, hidden: Hidden, anywhere = false, solid?: Solid, bulky?: Bulky) {
+    // The film clock can rewind when switching from asset loading to rehearsal.
+    if (time < this.born - .25) this.born = time - dt
     if (!this.country || dt <= 0) return
     if (roads.version !== this.roadVersion) { this.roadVersion = roads.version; this.checked.clear() }
     let extensions = 2
@@ -391,8 +390,10 @@ export class Traffic {
       const go = c.speed * dt
       let ds = go
       if (go > 1e-4) for (let k = 0; k < 4; k++) { const q = this.lanePoint(c, c.s + ds), far = Math.hypot(q.x - c.x, q.z - c.z); ds *= Math.max(0.5, Math.min(2, go / Math.max(1e-4, far))) }
-      c.s += ds; c.roll -= go / c.wheel
+      const heading = c.heading
+      c.s += ds; c.travel += go
       this.place(c)
+      c.steer = steering(c.steer, c.wheelbase, go, wrapPi(c.heading - heading), dt)
       // Up and down kerbs over about a metre of road
       c.y += (land.at(c.x, c.z) - c.y) * (1 - Math.exp(-c.speed * dt * 2.5))
       while (c.path.length > 3 && c.path[2].s < c.s - this.round(c) - 2) c.path.shift()
@@ -409,10 +410,15 @@ export class Traffic {
       const m = this.mesh(c.id, c.shape, Math.hypot(c.x - x, c.z - z), time), i = m.count++
       o.position.set(c.x, c.y, c.z); o.rotation.set(0, -c.heading, 0); o.updateMatrix()
       m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.paint)
-      ;(m.geometry.attributes.drive as THREE.InstancedBufferAttribute).setXYZ(i, c.roll % 6.2832, c.brake, c.seed)
+      ;(m.geometry.attributes.drive as THREE.InstancedBufferAttribute).setXYZW(i, c.travel, c.brake, c.seed, c.steer)
+      // The opaque far model has no cabin. Wait for a seated LOD before choosing a party.
+      if (m.geometry.userData.seats.length) {
+        c.occupants ??= seatPlan(m.geometry.userData.seats, c.seed)
+        m.geometry.attributes.occupied.setXYZW(i, c.occupants.x, c.occupants.y, c.occupants.z, c.occupants.w)
+      }
       if (env.uNight.value > 0.1) { const d = c.long / 2 - 2.2; o.position.x += Math.sin(c.heading) * d; o.position.z -= Math.cos(c.heading) * d; o.updateMatrix(); this.beams.setMatrixAt(lit++, o.matrix) }
     }
-    for (const k of this.kinds.values()) for (const m of k.lods) if (m) { m.visible = m.count > 0; if (m.count) m.instanceMatrix.needsUpdate = m.instanceColor!.needsUpdate = m.geometry.attributes.drive.needsUpdate = true }
+    for (const k of this.kinds.values()) for (const m of k.lods) if (m) { m.visible = m.count > 0; if (m.count) m.instanceMatrix.needsUpdate = m.instanceColor!.needsUpdate = m.geometry.attributes.drive.needsUpdate = m.geometry.attributes.occupied.needsUpdate = true }
     this.beams.count = lit; this.beams.instanceMatrix.needsUpdate = true
   }
 }

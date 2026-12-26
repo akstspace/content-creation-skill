@@ -47,7 +47,7 @@ export class Leafage {
     const f = <T extends Float32Array | Int8Array | Uint16Array>(a: T, k: number) => { const b = new (a.constructor as new (n: number) => T)(this.cap * k); b.set(a as never); return b }
     this.pos = f(this.pos, 3); this.nor = f(this.nor, 4); this.tint = f(this.tint, 4); this.uv = f(this.uv, 2); this.mat = f(this.mat, 1); this.sway = f(this.sway, 4)
   }
-  vert(p: THREE.Vector3, n: THREE.Vector3, c: THREE.Color, ao: number, u: number, v: number, mat: number, phase = 0, branch = 0, flutter = 0) {
+  vert(p: THREE.Vector3, n: THREE.Vector3, c: THREE.Color, ao: number, u: number, v: number, mat: number, phase = 0, branch = 0, flutter = 0, rigid = false) {
     if (this.n === this.cap) this.grow()
     const i = this.n++, a = i * 3, b = i * 4, S = 65535, one = (x: number) => (x <= 0 ? 0 : x >= 1 ? S : x * S)
     this.pos[a] = p.x; this.pos[a + 1] = p.y; this.pos[a + 2] = p.z
@@ -55,7 +55,7 @@ export class Leafage {
     // Colours go up to 4 (they multiply a picture), movement up to a metre.
     this.tint[b] = one(c.r / 4); this.tint[b + 1] = one(c.g / 4); this.tint[b + 2] = one(c.b / 4); this.tint[b + 3] = one(ao)
     this.uv[i * 2] = u; this.uv[i * 2 + 1] = v; this.mat[i] = mat
-    this.sway[b] = one(phase); this.sway[b + 1] = one(this.lean(p.y)); this.sway[b + 2] = one(branch); this.sway[b + 3] = one(flutter)
+    this.sway[b] = one(phase); this.sway[b + 1] = rigid ? 0 : one(this.lean(p.y)); this.sway[b + 2] = one(branch); this.sway[b + 3] = one(flutter)
     return i
   }
   tri(...i: number[]) { for (const k of i) this.i.push(k) }
@@ -70,23 +70,40 @@ export class Leafage {
       q0.copy(f.p[a]).lerp(f.p[b], t)
       if (bow) q0.addScaledVector(ce, bow * o.size * (r === 1 ? 0.5 : -0.35)) // the middle comes up, both ends go down
       nn.copy(q0).sub(mid).multiplyScalar(k).add(o.n).normalize()
-      this.vert(q0, nn, o.color, THREE.MathUtils.lerp(f.ao[a], f.ao[b], t), THREE.MathUtils.lerp(f.uv[a * 2], f.uv[b * 2], t), THREE.MathUtils.lerp(f.uv[a * 2 + 1], f.uv[b * 2 + 1], t), L, o.phase, o.branch, o.flutter * (0.25 + 0.75 * t))
+      this.vert(q0, nn, o.color, THREE.MathUtils.lerp(f.ao[a], f.ao[b], t), THREE.MathUtils.lerp(f.uv[a * 2], f.uv[b * 2], t), THREE.MathUtils.lerp(f.uv[a * 2 + 1], f.uv[b * 2 + 1], t), L, o.phase, o.branch, o.flutter * t)
     }
     for (let r = 0; r < rows; r++) { const a = first + r * 2; this.tri(a, a + 1, a + 3, a, a + 3, a + 2) }
+    return first
   }
-  /** One single leaf, folded along its middle and curling down towards the tip: four triangles */
-  leaf(c: Cell, at: THREE.Vector3, up: THREE.Vector3, side: THREE.Vector3, len: number, n: THREE.Vector3, color: THREE.Color, ao: number, fold: number, curl: number, phase: number, branch: number, flutter: number) {
-    const w = (len * c.w) / c.h, first = this.n
+
+  /** The actual point on a bent spray, using the same triangle split as card().
+   * x is left to right, y from the stem to the tip. */
+  onSpray(first: number, x: number, y: number) {
+    const row = Math.min(1, Math.floor(2 * y)), v = 2 * y - row, a = first + 2 * row
+    const q = V().fromArray(this.pos, a * 3).multiplyScalar(1 - Math.max(x, v))
+    q.addScaledVector(q0.fromArray(this.pos, 3 * (a + (x > v ? 1 : 2))), Math.abs(x - v))
+    return q.addScaledVector(q0.fromArray(this.pos, 3 * (a + 3)), Math.min(x, v))
+  }
+
+  /** Individual leaves. Close to the ground a second segment bows the midrib,
+   * with a darker stalk and a little more flutter at the exposed edges. */
+  leaf(c: Cell, at: THREE.Vector3, up: THREE.Vector3, side: THREE.Vector3, len: number, n: THREE.Vector3, color: THREE.Color, ao: number, fold: number, curl: number, phase: number, branch: number, flutter: number, stemFlutter = 0) {
+    const w = (len * c.w) / c.h, first = this.n, rows = at.y < 4.5 ? 2 : 1
     ce.crossVectors(side, up).normalize()
-    for (let r = 0; r < 2; r++) for (let e = -1; e < 2; e++) {
-      q0.copy(at).addScaledVector(up, r * len * (1 - curl * curl * 0.4)).addScaledVector(side, (e / 2) * w).addScaledVector(ce, (e ? fold * w * 0.5 : 0) - r * curl * len)
-      q1.copy(n).addScaledVector(side, e * -0.5).normalize()
-      this.vert(q0, q1, color, ao, c.x0 + ((c.x1 - c.x0) * (e + 1)) / 2, r ? c.y0 : c.y1, c.layer, phase, branch, flutter * (0.4 + r))
+    for (let r = 0; r <= rows; r++) for (let e = -1; e <= 1; e++) {
+      const t = r / rows, bend = curl * t * t, open = 1 - Math.abs(t - .5) * .8
+      q0.copy(at).addScaledVector(up, t * len * (1 - curl * curl * .4)).addScaledVector(side, e * .5 * w).addScaledVector(ce, (e ? fold * w * .5 * open : 0) - bend * len)
+      q1.copy(n).addScaledVector(side, -e * .5 * open).addScaledVector(up, bend * .6).normalize()
+      const amplitude = stemFlutter + t * flutter * (1 + e * .32)
+      this.vert(q0, q1, color, ao * (.77 + .23 * t), c.x0 + ((c.x1 - c.x0) * (e + 1)) / 2, THREE.MathUtils.lerp(c.y1, c.y0, t), c.layer, phase, branch, amplitude)
     }
-    for (const a of [first, first + 1]) this.tri(a, a + 1, a + 4, a, a + 4, a + 3)
+    for (let r = 0; r < rows; r++) for (let i = 0; i < 2; i++) {
+      const a = first + 3 * r + i
+      this.tri(a, a + 1, a + 4, a, a + 4, a + 3)
+    }
   }
   /** A tube along points, with the bark running lengthwise. `shape` changes the radius round the trunk and along it, `tone` the colour. */
-  tube(pts: THREE.Vector3[], r: number[], sides: number, bark: Bark | null, color: THREE.Color, o: { ao?: (p: THREE.Vector3) => number; shape?: (a: number, y: number, k: number, i: number) => number; tone?: (c: THREE.Color, p: THREE.Vector3, a: number) => void; phase?: number; branch?: number[]; cap?: boolean; v0?: number; round?: number; /** Rings lie level up to this height, so that a leaning trunk still stands flat on the ground */ level?: number } = {}) {
+  tube(pts: THREE.Vector3[], r: number[], sides: number, bark: Bark | null, color: THREE.Color, o: { rigid?: boolean; ao?: (p: THREE.Vector3) => number; shape?: (a: number, y: number, k: number, i: number) => number; tone?: (c: THREE.Color, p: THREE.Vector3, a: number) => void; phase?: number; branch?: number[]; cap?: boolean; v0?: number; round?: number; /** Rings lie level up to this height, so that a leaning trunk still stands flat on the ground */ level?: number } = {}) {
     const N = pts.length, S = sides + 1, tan = V(), nx = V(), nz = V(), grid = new Float32Array(N * S * 3), mat = matOf(bark), c = V(), tone = new THREE.Color()
     const bw = barkWidth(bark), round = o.round ?? Math.max(1, Math.round((Math.PI * 2 * r[Math.min(N - 1, 3)]) / bw)) * bw
     let v = o.v0 ?? 0
@@ -110,7 +127,7 @@ export class Leafage {
       c.set(grid[g], grid[g + 1], grid[g + 2])
       tone.copy(color)
       if (o.tone) o.tone(tone, c, ((k % sides) / sides) * Math.PI * 2)
-      this.vert(c, nn, tone, o.ao ? o.ao(c) : 1, (k / sides) * round, vs[i], mat, o.phase ?? 0, o.branch?.[i] ?? 0, 0)
+      this.vert(c, nn, tone, o.ao ? o.ao(c) : 1, (k / sides) * round, vs[i], mat, o.phase ?? 0, o.branch?.[i] ?? 0, 0, o.rigid)
     }
     for (let i = 0; i < N - 1; i++) for (let k = 0; k < sides; k++) { const a = first + i * S + k, b = a + S; this.tri(a, a + 1, b, a + 1, b + 1, b) }
     if (o.cap) for (let k = 1; k < sides - 1; k++) { const a = first + (N - 1) * S; this.tri(a, a + k, a + k + 1) }
@@ -125,7 +142,7 @@ export class Leafage {
         // Going round the outside, so that every face looks outwards
         if (ax === 0) p.set(s, j, -s * i); else if (ax === 1) p.set(i, s, -j); else p.set(s * i, j, s)
         p.set(x + (p.x * w) / 2, y + ((p.y + 1) * h) / 2, z + (p.z * d) / 2)
-        this.vert(p, n, color, ao * (ax !== 1 && j < 0 ? 0.6 : 1), ax === 0 ? p.z : p.x, ax === 1 ? p.z : p.y, mat)
+        this.vert(p, n, color, ao * (ax !== 1 && j < 0 ? 0.6 : 1), ax === 0 ? p.z : p.x, ax === 1 ? p.z : p.y, mat, 0, 0, 0, true)
       }
       this.tri(first, first + 1, first + 2, first, first + 2, first + 3)
     }

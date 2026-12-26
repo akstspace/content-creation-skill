@@ -6,9 +6,11 @@ import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { mediaTool } from './programs.mjs'
 
-const usage = `node kit/motion-review.mjs <video.mp4> [--cuts 2.5,6,9.25] [--freeze 0.5] [--strips DIR] [--json]
-  Checks jumps, holds and local flicker (six or more alternating frames).
+const usage = `node kit/motion-review.mjs <video.mp4> [--cuts 2.5,6,9.25] [--exact-cuts] [--crop W:H:X:Y] [--freeze 0.5] [--strips DIR] [--json]
+  Checks stream timing, jumps, holds and local flicker (six or more alternating frames).
   --cuts    Planned shot starts in seconds (reset flicker and ignore jumps within one frame).
+  --exact-cuts  Ignore only the edit itself. Check for light or pose jumps on the very next frame.
+  --crop    Inspect an area in source pixels: width:height:left:top, e.g. 320:240:480:150.
   --freeze  Minimum near-static span in seconds (default 0.5).
   --strips  Write up to eight JPGs, each showing up to five consecutive frames
             left to right at the start or flicker peak. Matching names are replaced.
@@ -86,11 +88,12 @@ function flicker(rows, luma, planned, fps) {
   return events
 }
 
-export function analyze(rows, { fps, cuts = [], freeze = 0.5, luma }) {
+export function analyze(rows, { fps, cuts = [], freeze = 0.5, luma, exactCuts = false }) {
   if (!(Number.isFinite(fps) && fps > 0 && Number.isFinite(freeze) && freeze > 0) ||
       cuts.some(t => !Number.isFinite(t) || t < 0)) throw new Error('Invalid frame rate, cut time or freeze duration')
   const events = []
-  const planned = rows.map(({ time }) => cuts.some(t => Math.abs(time - t) <= 1 / fps + 0.00001))
+  const tolerance = (exactCuts ? .5 : 1) / fps + .00001
+  const planned = rows.map(({ time }) => cuts.some(t => Math.abs(time - t) <= tolerance))
   const radius = Math.max(3, Math.round(fps / 3))
   let start = 0
   for (let i = 1; i <= rows.length; i++) {
@@ -102,7 +105,10 @@ export function analyze(rows, { fps, cuts = [], freeze = 0.5, luma }) {
     if (end - rows[start].time + 0.0001 >= freeze && i - start >= 3)
       events.push({ type: 'freeze', frame: start, time: rows[start].time, end, frames: i - start })
     start = i
-    if (!row || planned[i] || row.delta < 4) continue
+    // At a known opening, a short flash is often confined to the subject.
+    // Compare just the new take; never use the cut as part of the baseline.
+    const opening = exactCuts && (i === 1 || planned[i-1])
+    if (!row || planned[i] || row.delta < (opening ? 2 : 4)) continue
 
     // Compare with nearby transitions, excluding the candidate and planned edits.
     // A median keeps isolated glitches from raising their own local baseline.
@@ -115,11 +121,30 @@ export function analyze(rows, { fps, cuts = [], freeze = 0.5, luma }) {
     }
     nearby.sort((a, b) => a - b)
     const median = nearby[Math.floor(nearby.length / 2)] ?? 0
-    if (row.delta >= 4 * median)
+    if (row.delta >= 4 * median && (!opening || row.delta >= 4 || nearby.length >= 3))
       events.push({ type: 'jump', frame: i, time: row.time, delta: row.delta, baseline: median })
   }
   if (luma) events.push(...flicker(rows, luma, planned, fps))
   return events.sort((a, b) => a.frame - b.frame)
+}
+
+export function cropArea(value, width, height) {
+  if (value === undefined) return ''
+  if (!/^\d+:\d+:\d+:\d+$/.test(value)) throw new Error('Use --crop width:height:left:top in pixels')
+  const [w,h,x,y] = value.split(':').map(Number)
+  if (!(w > 0 && h > 0 && w+x <= width && h+y <= height)) throw new Error(`Crop must fit inside ${width}x${height}`)
+  return `crop=${w}:${h}:${x}:${y}:exact=1,`
+}
+
+/** Compare presentation intervals, including nonzero start times. A matching
+ * container duration alone can hide a clipped last word or a late start. */
+export function streamTiming(video, audio, fps) {
+  if (!audio) return { status: 'no audio stream' }
+  const [v, a, vd, ad] = [video.start_time, audio.start_time, video.duration, audio.duration].map(Number)
+  if (![v, a, vd, ad].every(Number.isFinite) || !(vd > 0 && ad > 0)) return { status: 'unknown duration or start' }
+  const lead = a - v, tail = a + ad - v - vd
+  const status = Math.max(Math.abs(lead),Math.abs(tail)) * fps >= 1 - 1e-5 ? 'review' : 'within one frame'
+  return { status, audioStartOffset: +lead.toFixed(6), audioEndOffset: +tail.toFixed(6) }
 }
 
 function run(tool, args) {
@@ -133,6 +158,7 @@ function run(tool, args) {
 function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
     cuts: { type: 'string' }, freeze: { type: 'string', default: '0.5' }, strips: { type: 'string' },
+    'exact-cuts': { type: 'boolean' }, crop: { type: 'string' },
     json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' }
   } })
   if (values.help) return console.log(usage)
@@ -140,20 +166,24 @@ function main() {
   const video = resolve(positionals[0])
   const cuts = values.cuts?.split(',').map(s => s.trim() ? Number(s) : NaN) ?? []
   const freeze = Number(values.freeze)
-  const info = JSON.parse(run('ffprobe', ['-select_streams', 'v:0', '-show_entries', 'stream=avg_frame_rate', '-of', 'json', video]))
-  const [num, den] = (info.streams?.[0]?.avg_frame_rate ?? '').split('/').map(Number), fps = num / den
+  const info = JSON.parse(run('ffprobe', ['-show_entries', 'stream=codec_type,avg_frame_rate,width,height,start_time,duration', '-of', 'json', video]))
+  const picture = info.streams?.find(s => s.codec_type === 'video')
+  const [num, den] = (picture?.avg_frame_rate ?? '').split('/').map(Number), fps = num / den
   analyze([], { fps, cuts, freeze }) // reject bad settings before decoding
+  const timing = streamTiming(picture, info.streams.find(s => s.codec_type === 'audio'), fps)
+  const crop = cropArea(values.crop, picture.width, picture.height)
+  const exactCuts = !!values['exact-cuts']
   const input = ['-nostdin', '-xerror', '-threads', '1', '-filter_threads', '1']
   // Single decode: timestamps/YDIF on stdout and 1 KiB/frame of luma on fd 3.
   // Passthrough keeps raw frame indices aligned with filter timestamps for VFR.
   const scan = spawnSync(mediaTool('ffmpeg'), ['-v', 'error', ...input, '-i', video, '-map', '0:v:0', '-vf',
-    'scale=128:128:flags=area,format=yuv420p,signalstats,metadata=print:key=lavfi.signalstats.YDIF:file=-,' +
+    crop + 'scale=128:128:flags=area,format=yuv420p,signalstats,metadata=print:key=lavfi.signalstats.YDIF:file=-,' +
     `extractplanes=y,scale=${side}:${side}:flags=area`, '-vsync', '0', '-threads', '1', '-f', 'rawvideo', 'pipe:3'],
   { stdio: ['ignore', 'pipe', 'pipe', 'pipe'], maxBuffer: 32 << 20 })
   if (scan.error?.code === 'ENOBUFS') throw new Error('Scan exceeded 32 MiB. Review shorter clips.')
   if (scan.error || scan.status !== 0) throw new Error('ffmpeg motion scan failed. Check input and filter support.')
   const rows = measurements(scan.stdout.toString())
-  const events = analyze(rows, { fps, cuts, freeze, luma: scan.output[3] })
+  const events = analyze(rows, { fps, cuts, freeze, exactCuts, luma: scan.output[3] })
   if (values.strips && events.length) {
     mkdirSync(values.strips, { recursive: true })
     const count = Math.min(rows.length, 5)
@@ -162,13 +192,14 @@ function main() {
       const seek = first ? (rows[first - 1].time + rows[first].time) / 2 : 0
       event.strip = `${event.type}-f${event.frame}.jpg`
       run('ffmpeg', [...input, '-y', '-ss', seek.toFixed(6), '-i', video, '-map', '0:v:0', '-vf',
-        `scale=240:240:force_original_aspect_ratio=decrease,tile=${count}x1:padding=2`,
+        `${crop}scale=240:240:force_original_aspect_ratio=decrease,tile=${count}x1:padding=2`,
         '-frames:v', '1', '-q:v', '3', '-update', '1', resolve(join(values.strips, event.strip))])
     }
   }
-  const report = { frames: rows.length, fps, cuts, freeze, events, limits }
+  const report = { frames: rows.length, fps, timing, cuts, freeze, ...(exactCuts && { exactCuts }), ...(crop && { crop: values.crop }), events, limits }
   if (values.json) return console.log(JSON.stringify(report, null, 2))
   console.log(`${rows.length} frames at ${fps.toFixed(3)} fps; ${events.length} suspects (zero-based frames).`)
+  console.log(`Audio timing: ${timing.status}` + (timing.audioStartOffset === undefined ? '' : ` (start and end relative to picture: ${timing.audioStartOffset}s, ${timing.audioEndOffset}s)`))
   for (const e of events) {
     let detail = e.type === 'jump' ? `luma change ${e.delta.toFixed(2)}, local median ${e.baseline.toFixed(2)}`
       : `through ${e.end.toFixed(3)}s (${e.frames} frames)`

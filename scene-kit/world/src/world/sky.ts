@@ -65,6 +65,32 @@ const DOME = /* glsl */ `
     #include <colorspace_fragment>
   }`
 
+// Radiance of a closed stage, prefiltered once per lighting change. The broad
+// key shares its axis with the shadow caster; the white return and strip lights
+// stay fixed to the set when the camera or subject moves.
+const STAGE = /* glsl */ `
+  uniform vec3 uSunDir, uSunCol;
+  varying vec3 vD;
+  float panel(vec3 ray, vec3 axis, vec2 extent) {
+    vec3 n = normalize(axis), x = normalize(cross(vec3(0.,1.,0.), n));
+    vec2 p = vec2(dot(ray, x), dot(ray, cross(n, x))) / max(.001, dot(ray,n));
+    vec2 edge = 1. - smoothstep(.86 * extent, extent, abs(p));
+    return edge.x * edge.y * step(.01, dot(ray,n));
+  }
+  void main() {
+    vec3 ray = normalize(vD);
+    vec3 c = mix(vec3(.105,.092,.078), vec3(.145,.155,.17), smoothstep(-.4,.8,ray.y));
+    c *= 1. - .68 * exp(-12. * abs(ray.y + .055)); // dark skirting below the flags
+    c += uSunCol * 3.45 * panel(ray, uSunDir, vec2(.52,.38));
+    c += vec3(.79,.95,1.08) * panel(ray, vec3(.27,.39,1.), vec2(.66,.115));
+    c += vec3(.56,.68,.77) * panel(ray, vec3(.48,.1,.86), vec2(.125,.43));
+    c += vec3(.76,.84,1.) * panel(ray, vec3(-.84,.26,.56), vec2(.45,.6));
+    c += vec3(3.6,4.,4.6) * panel(ray, vec3(-.54,.48,-.78), vec2(.14,.68));
+    c += vec3(2.6,2.52,2.34) * panel(ray, vec3(.86,.3,-.48), vec2(.085,.65));
+    c += vec3(1.05) * panel(ray, vec3(.05,1.,-.12), vec2(.7,.19));
+    gl_FragColor = vec4(c,1.);
+  }`
+
 export class Sky {
   readonly sun = new SunLight(0xffffff, 3)
   readonly fog = new THREE.Fog(0xffffff, 120, 640)
@@ -72,7 +98,10 @@ export class Sky {
   night = 0
   private dir = new THREE.Vector3()
   private forEnv = { value: 0 }
-  private studio = new THREE.Scene()
+  private capture = new THREE.Scene()
+  private source: THREE.Mesh
+  private soft: THREE.ShaderMaterial
+  private indoor = false
   private pmrem?: THREE.PMREMGenerator
   private lit?: THREE.WebGLRenderTarget
   private stale = true
@@ -88,21 +117,29 @@ export class Sky {
     )
     this.dome.frustumCulled = false
     this.dome.renderOrder = -10
-    const twin = new THREE.Mesh(this.dome.geometry, this.dome.material)
-    twin.frustumCulled = false
-    this.studio.add(twin)
+    const outdoor = this.dome.material as THREE.ShaderMaterial
+    this.soft = new THREE.ShaderMaterial({
+      uniforms: { uSunDir: env.uSunDir, uSunCol: env.uSunCol },
+      vertexShader: outdoor.vertexShader, fragmentShader: STAGE, side: THREE.BackSide, depthWrite: false, depthTest: false,
+    })
+    this.source = new THREE.Mesh(this.dome.geometry, outdoor)
+    this.source.frustumCulled = false
+    this.capture.add(this.source)
     this.sun.castShadow = true
     this.sun.shadow.mapSize.setScalar(shadowSize)
     this.sun.shadow.camera.near = 1
     this.sun.shadow.camera.far = 300
-    this.sun.shadow.bias = -0.0004
-    this.sun.shadow.normalBias = 0.07
-    this.sun.shadow.radius = 1.6
+    // Keep contact offsets small even at wide filter settings. Studio overrides both independently.
+    this.sun.shadow.bias = -0.0002
+    this.sun.shadow.normalBias = 0.035
+    this.setShadowSoftness(1)
     scene.add(this.dome, this.sun)
     scene.fog = this.fog
   }
 
-  set(lat: number, hour: number) {
+  set(lat: number, hour: number, indoor = this.indoor) {
+    this.indoor = indoor
+    this.source.material = indoor ? this.soft : this.dome.material
     sunDirection(lat, hour, this.dir)
     const alt = Math.asin(this.dir.y) / DEG
     let i = 0
@@ -114,13 +151,25 @@ export class Sky {
     env.uHorizon.value.copy(mix(a.horizon, b.horizon))
     env.uSunCol.value.copy(mix(a.sun, b.sun))
     env.uNight.value = this.night = num(a.night, b.night)
-    this.fog.color.copy(env.uHorizon.value)
-    this.sun.color.copy(env.uSunCol.value)
     this.sun.intensity = num(a.sunI, b.sunI)
     this.scene.environmentIntensity = num(a.amb, b.amb)
     // After sunset a dim moon takes over from the opposite side so shapes keep some relief.
     if (alt < -3) this.dir.set(-this.dir.x, 0.75, -this.dir.z).normalize()
     else this.dir.y = Math.max(this.dir.y, 0.06)
+    if (indoor) {
+      // Move some of the direct beam into the large source above. In a room
+      // the air is lit by the walls, not the bright outdoor horizon.
+      const power = 1 - .9 * this.night
+      this.dir.y = Math.max(.24, this.dir.y * .72)
+      this.dir.z = Math.max(.32, this.dir.z)
+      this.sun.intensity *= .39
+      this.scene.environmentIntensity = .92 * power
+      env.uSunCol.value.lerp(new THREE.Color(0xfff8ef), .33 * power)
+      env.uHorizon.value.setRGB(.135, .14, .15).multiplyScalar(power)
+      env.uZenith.value.setRGB(.27, .29, .33).multiplyScalar(power)
+    }
+    this.fog.color.copy(env.uHorizon.value)
+    this.sun.color.copy(env.uSunCol.value)
     env.uSunDir.value.copy(this.dir).normalize()
     this.sun.position.copy(env.uSunDir.value)
     this.stale = true
@@ -129,14 +178,21 @@ export class Sky {
   /** Turn the current sky into ambient light and reflections. Cheap to call every frame; it only works when the sky changed. */
   bake(gl: THREE.WebGLRenderer) {
     if (!this.stale) return
-    this.stale = false
     this.pmrem ??= new THREE.PMREMGenerator(gl)
     this.forEnv.value = 1
     const old = this.lit
-    this.lit = this.pmrem.fromScene(this.studio, 0, 0.1, 10)
-    this.forEnv.value = 0
+    try { this.lit = this.pmrem.fromScene(this.capture, 0, 0.1, 10) }
+    finally { this.forEnv.value = 0 }
     this.scene.environment = this.lit.texture
+    this.stale = false
     old?.dispose()
+  }
+
+  /** 0: hardware comparison only, 1: daylight, 3: broadest stable nine-tap filter. */
+  setShadowSoftness(multiplier: number) {
+    const m = Number.isFinite(multiplier) ? THREE.MathUtils.clamp(multiplier, 0, 3) : 1
+    // Compress the upper range to avoid visible gaps between bilinear samples.
+    this.sun.shadow.radius = m <= 1 ? 1.5 * m : 1.5 + 0.35 * (m - 1)
   }
 
   setShadow(size: number, far: number) {

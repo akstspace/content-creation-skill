@@ -39,6 +39,7 @@ const LIVE: Record<string, Group[]> = {
   ae: [PIGEONS, { ...CATS, w: 3 }, SPARROWS, GULLS],
 }
 const REST = [PIGEONS, SPARROWS]
+const gardenSparrows = g('sparrow', 'grass', [2, 5], 1.5, 0, 1)
 
 /** How a kind moves. Speeds in m/s; `shy` is how close one may come. */
 interface Ways { walk: number; run: number; shy: number; flies: boolean; /** Chances of standing, sitting, lying and going somewhere */ mood: [number, number, number, number]; hop?: boolean; pecks?: boolean }
@@ -54,13 +55,21 @@ const enum Do { Stand, Walk, Sit, Lie, Up, Fly, Down }
 interface Beast {
   on: boolean; id: AnimalId; coat: number; do: Do; x: number; /** height above the ground */ y: number; z: number; /** height of the ground there, smoothed */ g: number; heading: number; to: number; speed: number; want: number
   /** Until something else comes to mind, seconds */ wait: number; /** Place it is going to */ tx: number; tz: number
-  /** How long until it takes fright, once it has seen the others go */ scare: number; age: number; leaving: boolean
+  /** Delayed flock alarms retain the actual source of danger. */ scare: number; alarmX: number; alarmZ: number; age: number; leaving: boolean
   /** Pecking: time left, and what the neck is doing */ peck: number; look: number; lookFor: number; seed: number; act: Act; flock: number; high: number; far: boolean; beat: number
   /** Circles in the sky around here */ sky: boolean
 }
 const SLOTS = 30, REACH = 62
 export interface AnimalCar { on: boolean; x: number; z: number; heading: number; long: number; wide: number; speed: number }
-export interface AnimalPerson { on: boolean; x: number; z: number }
+export interface AnimalPerson { on: boolean; x: number; z: number; fade?: number }
+const visible = (p: AnimalPerson) => p.on && (p.fade ?? 1) > 0.4
+/** Swept car footprint in metres, including the bumpers, over the next `seconds`. */
+function inTraffic(c: AnimalCar, x: number, z: number, margin: number, seconds: number) {
+  if (!c.on) return false
+  const sn = Math.sin(c.heading), cs = Math.cos(c.heading), dx = x - c.x, dz = z - c.z
+  const along = dx * sn - dz * cs, half = c.long / 2 + margin, travel = c.speed * seconds
+  return Math.abs(dx * cs + dz * sn) <= c.wide / 2 + margin && along >= Math.min(0, travel) - half && along <= Math.max(0, travel) + half
+}
 type Bulky = { x: number; z: number; cos: number; sin: number; half: [number, number] }
 const COUNTRY_DENSITY: Record<string, number> = { nl: 0.9, gb: 0.9, de: 0.8, fr: 0.9, it: 1, es: 1, gr: 1, tr: 1.15, in: 1.1, jp: 0.75, cn: 0.8, th: 1, us: 0.7, mx: 0.9, br: 1, ke: 0.9, ae: 0.75 }
 const STREET_LIMIT: Partial<Record<Cls, number>> = { [Cls.Motorway]: 0, [Cls.Trunk]: 1, [Cls.Primary]: 3, [Cls.Secondary]: 5, [Cls.Tertiary]: 8, [Cls.Minor]: 11, [Cls.Service]: 6, [Cls.Track]: 5, [Cls.Busway]: 0, [Cls.Pedestrian]: 12, [Cls.Cycleway]: 5, [Cls.Footway]: 7, [Cls.Path]: 4, [Cls.Steps]: 0 }
@@ -69,7 +78,7 @@ const STREET_LIMIT: Partial<Record<Cls, number>> = { [Cls.Motorway]: 0, [Cls.Tru
 export class Fauna {
   readonly group = new THREE.Group()
   private herd = new Herd(SLOTS)
-  private all: Beast[] = Array.from({ length: SLOTS }, () => ({ on: false, id: 'pigeon', coat: 0, do: Do.Stand, x: 0, y: 0, z: 0, g: 0, heading: 0, to: 0, speed: 0, want: 0, wait: 0, tx: 0, tz: 0, scare: -1, age: 0, leaving: false, peck: 0, look: 0, lookFor: 0, seed: rnd() * 99, act: newAct(), flock: 0, high: 0, far: false, beat: 0, sky: false }))
+  private all: Beast[] = Array.from({ length: SLOTS }, () => ({ on: false, id: 'pigeon', coat: 0, do: Do.Stand, x: 0, y: 0, z: 0, g: 0, heading: 0, to: 0, speed: 0, want: 0, wait: 0, tx: 0, tz: 0, scare: -1, alarmX: 0, alarmZ: 0, age: 0, leaving: false, peck: 0, look: 0, lookFor: 0, seed: rnd() * 99, act: newAct(), flock: 0, high: 0, far: false, beat: 0, sky: false }))
   private live = REST
   private place = ''
   private next = 0; private flocks = 0; private settled = 0
@@ -100,11 +109,15 @@ export class Fauna {
     this.herd.begin()
     this.all.forEach((b, i) => {
       if (!b.on) return
+      const lastX = b.x, lastZ = b.z
       this.live1(b, dt, time, x, z)
       if (!b.on) return
       const rig = animal(b.id, b.coat).rig, d = Math.hypot(b.x - x, b.z - z, b.y), swap = clamp(rig.long * 20, 6, 24)
       b.far = d > swap * (b.far ? 0.93 : 1.07)
-      this.act(b, dt, time)
+      // Only count an accepted move. Placement jumps and blocked advances do
+      // not move the feet; instances of different scale take different steps.
+      const distance = Math.hypot(b.x - lastX, b.z - lastZ)
+      this.act(b, dt, time, distance <= Math.abs(b.speed) * dt * 1.65 + .03 ? distance : 0)
       pose(this.herd.bones, i, rig, b.act)
       this.herd.add(b.id, b.coat, i, b.far)
     })
@@ -115,33 +128,31 @@ export class Fauna {
 
   private free(x: number, z: number, r: number) { const o = (a: number, b: number) => { const c = this.cell(a, b); return c === Cell.Open || c === Cell.Grass }; return o(x, z) && o(x + r, z) && o(x - r, z) && o(x, z + r) && o(x, z - r) }
   private wet(x: number, z: number, r: number) { for (let i = 0; i < 8; i++) if (this.cell(x + Math.cos(i * 0.785) * r, z + Math.sin(i * 0.785) * r) === Cell.Water) return true; return false }
+  private occupied(x: number, z: number, r: number) {
+    return this.people.some(p => visible(p) && Math.hypot(x - p.x, z - p.z) < r + 1.2) || this.cars.some(c => inTraffic(c, x, z, r + 0.5, 1.5))
+  }
   /** Is this a good place for that haunt? */
   private suits(x: number, z: number, haunt: Haunt, r: number, roads: Roads) {
-    if (haunt === 'sky') return this.cell(x, z) !== -1
-    if (!this.free(x, z, haunt === 'quay' ? 0.12 : r) || this.blocked(x, z, r)) return false
-    if (haunt === 'quay') return this.wet(x, z, 0.75)
+    if (haunt === 'sky') return this.cell(x, z) !== -1 && this.cell(x, z) !== Cell.Solid
+    if (!this.free(x, z, r) || this.blocked(x, z, r) || this.occupied(x, z, r)) return false
+    const m = roads.match(x, z, 12, 'run')
+    if (m && (m.seg.cls < Cls.Pedestrian || m.seg.cls === Cls.Cycleway || m.seg.cls === Cls.Steps) && m.d <= m.seg.w / 2 + Math.max(0.7, r)) return false
+    if (haunt === 'quay') return this.wet(x, z, r + 1.25)
     const grass = this.cell(x, z) === Cell.Grass
     if (haunt === 'grass') return grass
-    if (haunt === 'paved' && !grass) {
-      const m = roads.match(x, z, 12, 'run')
-      // Off the carriageway, and not in the middle of nowhere
-      return !!m && (m.seg.cls >= Cls.Pedestrian || m.d > m.seg.w / 2 + 0.7)
-    }
-    if (haunt === 'street') {
-      const m = roads.match(x, z, 12, 'run')
-      return !!m && (m.seg.cls >= Cls.Pedestrian || m.d > m.seg.w / 2 + r)
-    }
-    return false
+    return !!m && (haunt === 'street' || !grass)
   }
   private invite(x: number, z: number, roads: Roads) {
     const free = this.all.filter((b) => !b.on), about = SLOTS - free.length
     const road = roads.match(x, z, 18, 'run'), limit = road ? STREET_LIMIT[road.seg.cls] ?? 4 : 3
     const most = Math.min(SLOTS, Math.round(limit * this.amount * (COUNTRY_DENSITY[this.place] ?? 0.85)))
     if (about >= most) return
-    const pick = this.live, at = rnd() * pick.reduce((s, p) => s + p.w, 0)
+    const pick = this.cell(x, z) === Cell.Grass && this.live.includes(SPARROWS) ? [...this.live, gardenSparrows] : this.live
+    const at = rnd() * pick.reduce((s, p) => s + p.w, 0)
     let k = 0, sum = pick[0].w
     while (sum < at && k < pick.length - 1) sum += pick[++k].w
     const p = pick[k], first = this.settled < 40
+    if (p.n[0] > 1 && most - about < 2) return
     if (p.haunt === 'street' && (road?.seg.cls ?? Cls.Primary) <= Cls.Secondary && (p.id === 'cow' || p.id === 'goat' || p.id === 'chicken')) return
     // Not too many of the same
     if (this.all.filter((b) => b.on && b.id === p.id && b.sky === (p.haunt === 'sky')).length > p.n[1] * (p.id === 'pigeon' ? 2 : 1.4)) return
@@ -156,12 +167,12 @@ export class Fauna {
       let k = 0
       for (let i = 0; i < n * 3 && k < n; i++) {
         const spread = (k ? 0.5 + Math.sqrt(k) * long * 1.7 : 0) * (0.7 + rnd() * 0.6), b2 = rnd() * TAU, bx = cx + Math.cos(b2) * spread, bz = cz + Math.sin(b2) * spread
-        if (k && !this.suits(bx, bz, p.haunt, Math.max(0.15, long * 0.5), roads)) continue
+        if (k && (Math.hypot(bx - x, bz - z) < 4 + long * 3 || !this.suits(bx, bz, p.haunt, Math.max(0.35, long * 0.6), roads))) continue
         if (p.id === 'cow' || p.id === 'goat' || p.id === 'chicken') {
           const near = roads.match(bx, bz, 18, 'run')
           if (!near || near.seg.cls !== Cls.Track) continue
         }
-        if (this.all.some((o) => o.on && !o.sky && Math.hypot(o.x - bx, o.z - bz) < (animal(o.id, o.coat).rig.long + long) * 0.5)) continue
+        if (this.all.some((o) => o.on && o.sky === (p.haunt === 'sky') && Math.hypot(o.x - bx, o.z - bz) < Math.max(0.32, (animal(o.id, o.coat).rig.long + long) * 0.55))) continue
         const b = free[k++], c = i ? p.coats[Math.floor(rnd() * p.coats.length)] : coat, known = this.herd.has(p.id, c) ? c : coat, sky = p.haunt === 'sky'
         Object.assign(b, { on: true, id: p.id, coat: known, do: sky ? Do.Fly : Do.Stand, x: bx, y: sky ? 14 + rnd() * 12 : 0, z: bz, g: land.at(bx, bz), heading: rnd() * TAU, speed: sky ? 7 : 0, want: 0, wait: rnd() * 5, tx: cx, tz: cz, scare: -1, age: 0, leaving: false, peck: 0, look: 0, lookFor: 0, seed: rnd() * 99, flock, high: 0, sky, beat: rnd() })
         b.to = b.heading
@@ -169,7 +180,9 @@ export class Fauna {
         if (!sky) this.muse(b)
         if (b.do === Do.Walk) b.do = Do.Stand
       }
-      return
+      // Avoid isolated members of social groups when only one site fits.
+      if (k === 1 && p.n[0] > 1) free[0].on = false
+      else if (k) return
     }
   }
 
@@ -227,9 +240,16 @@ export class Fauna {
   /** A landing place some way off, with no house in between */
   private escape(b: Beast, x: number, z: number) {
     const away = Math.atan2(b.x - x, -(b.z - z))
+    const leader = this.all.find(o => o !== b && o.on && o.flock === b.flock && o.do >= Do.Up && !o.leaving)
     for (let t = 0; t < 14; t++) {
-      const a = away + (rnd() - 0.5) * (1.2 + t * 0.3), d = 10 + rnd() * 18, ex = b.x + Math.sin(a) * d, ez = b.z - Math.cos(a) * d
-      if (!this.free(ex, ez, 0.5) || Math.hypot(ex - x, ez - z) < 8) continue
+      const join = t < 5 && leader, angle = away + (rnd() - 0.5) * (1.2 + t * 0.3), range = 10 + rnd() * 18
+      const ex = join ? join.tx + (rnd() - 0.5) * 3 : b.x + Math.sin(angle) * range
+      const ez = join ? join.tz + (rnd() - 0.5) * 3 : b.z - Math.cos(angle) * range
+      const d = Math.hypot(ex - b.x, ez - b.z), a = Math.atan2(ex - b.x, b.z - ez)
+      if (!this.free(ex, ez, 0.5) || Math.hypot(ex - x, ez - z) < 8 || this.blocked(ex, ez, 0.4) || this.occupied(ex, ez, 0.4)) continue
+      const road = this.roads?.match(ex, ez, 12, 'run')
+      if (road && road.seg.cls < Cls.Pedestrian && road.d <= road.seg.w / 2 + 0.7) continue
+      if (this.all.some(o => o !== b && o.on && !o.sky && !o.leaving && (o.do >= Do.Up ? Math.hypot(o.tx - ex, o.tz - ez) : Math.hypot(o.x - ex, o.z - ez)) < 0.7)) continue
       let wall = 0, worst = 0
       for (let s = 1; s < d; s += 0.5) { const c = this.cell(b.x + Math.sin(a) * s, b.z - Math.cos(a) * s); wall = c === Cell.Solid || c === -1 ? wall + 1 : 0; worst = Math.max(worst, wall) }
       if (worst < 5) { b.tx = ex; b.tz = ez; return true }
@@ -239,41 +259,38 @@ export class Fauna {
     return false
   }
 
-  private avoidCars(b: Beast, w: Ways, x: number, z: number) {
+  private alarm(b: Beast, x: number, z: number) {
+    b.scare = 0; b.alarmX = x; b.alarmZ = z
+    for (const o of this.all) if (o !== b && o.on && o.flock === b.flock && o.do < Do.Up && o.scare < 0 && Math.hypot(o.x - b.x, o.z - b.z) < 7 && rnd() < 0.75) {
+      o.scare = 0.08 + rnd() * 0.7; o.alarmX = x; o.alarmZ = z
+    }
+  }
+  private avoidCars(b: Beast, w: Ways) {
     if (b.do >= Do.Up || b.leaving) return
     const r = Math.max(0.18, animal(b.id, b.coat).rig.long * 0.3)
-    let threat = false
     for (const c of this.cars) {
-      if (!c.on || c.speed < 0.5) continue
-      const sn = Math.sin(c.heading), cs = Math.cos(c.heading), dx = b.x - c.x, dz = b.z - c.z
-      const along = dx * sn - dz * cs, across = dx * cs + dz * sn
-      const forward = c.speed * 2 + c.long * 0.55
-      if (along < -c.long * 0.55 || along > forward || Math.abs(across) > c.wide * 0.5 + r + 1.1) continue
-      const t = Math.max(0, Math.min(2, along / c.speed)), cx = c.x + sn * c.speed * t, cz = c.z - cs * c.speed * t
-      const fx = b.x - cx, fz = b.z - cz
-      if (Math.abs(fx * cs + fz * sn) > c.long * 0.5 + r + 0.8 || Math.abs(fx * sn - fz * cs) > c.wide * 0.5 + r) continue
-      threat = true
+      if (Math.abs(c.speed) < 0.5 || !inTraffic(c, b.x, b.z, r + 0.5, 2)) continue
+      if (w.flies) { this.alarm(b, c.x, c.z); return true }
       const m = this.roads?.match(b.x, b.z, 20, 'run')
-      if (!m) continue
       const side = Math.sin(b.seed) > 0 ? 1 : -1
-      const h = Math.atan2(m.seg.bx - m.seg.ax, -(m.seg.bz - m.seg.az)), rightX = Math.cos(h), rightZ = Math.sin(h), which = m.d > 0.01 ? Math.sign((b.x - m.x) * rightX + (b.z - m.z) * rightZ) || side : side, nx = rightX * which, nz = rightZ * which, roads = this.roads
+      const h = m ? Math.atan2(m.seg.bx - m.seg.ax, -(m.seg.bz - m.seg.az)) : c.heading
+      const rightX = Math.cos(h), rightZ = Math.sin(h), which = Math.sign((b.x - (m ?? c).x) * rightX + (b.z - (m ?? c).z) * rightZ) || side, nx = rightX * which, nz = rightZ * which, roads = this.roads
       if (!roads) continue
       for (let d = 0.8; d <= 6; d += 0.8) {
         const px = b.x + nx * d, pz = b.z + nz * d, near = roads.match(px, pz, 10, 'run')
-        if (!this.free(px, pz, r) || !this.clearAnimalPath(b.x, b.z, px, pz, r) || (near && near.d < near.seg.w / 2 + 0.45)) continue
-        b.to = Math.atan2(px - b.x, -(pz - b.z)); b.want = w.run; b.do = Do.Walk; b.wait = 3; return
+        if (this.occupied(px, pz, r) || !this.clearAnimalPath(b.x, b.z, px, pz, r) || (near && near.seg.cls < Cls.Pedestrian && near.d < near.seg.w / 2 + 0.45)) continue
+        b.to = Math.atan2(px - b.x, -(pz - b.z)); b.want = w.run; b.do = Do.Walk; b.wait = d / w.run; return true
       }
-      if (w.flies) { this.escape(b, x, z); b.do = Do.Up; b.to = Math.atan2(b.tx - b.x, -(b.tz - b.z)); b.high = 2.5; b.speed = 1.1; b.wait = 0; return }
-      b.want = 0; b.do = Do.Stand; b.wait = 0.35
+      b.want = 0; b.do = Do.Stand; b.wait = 0.35; return true
     }
-    if (threat && b.do === Do.Walk) b.want = Math.max(b.want, w.run * 0.8)
   }
   private avoidPeople(b: Beast, w: Ways) {
     if (b.do >= Do.Up) return
     const long = animal(b.id, b.coat).rig.long
     for (const p of this.people) {
-      if (!p.on || ('fade' in p && (p as AnimalPerson & { fade: number }).fade <= 0.4)) continue
+      if (!visible(p)) continue
       const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz), gap = Math.max(0.65, long * 0.55)
+      if (w.flies && d < Math.max(gap, w.shy * 0.7)) { this.alarm(b, p.x, p.z); return }
       if (d >= gap || d < 1e-4) continue
       const nx = dx / d, nz = dz / d, tx = b.x + nx * (gap - d + 0.2), tz = b.z + nz * (gap - d + 0.2)
       if (this.free(tx, tz, 0.06) && this.clearAnimalPath(b.x, b.z, tx, tz, 0.06)) { b.to = Math.atan2(tx - b.x, -(tz - b.z)); b.want = w.run; b.do = Do.Walk; b.wait = 1 }
@@ -290,17 +307,17 @@ export class Fauna {
     const grounded = b.do < Do.Up
     const nearRoad = this.roads?.match(b.x, b.z, 15, 'run')
     if (grounded && (b.do === Do.Sit || b.do === Do.Lie) && nearRoad && nearRoad.seg.cls <= Cls.Minor && nearRoad.d < nearRoad.seg.w / 2 + 1.5) { b.do = Do.Stand; b.wait = 1 }
-    if (grounded) { this.avoidCars(b, w, x, z); this.avoidPeople(b, w) }
-    if (grounded && b.age > 0.5) {
+    const traffic = grounded && this.avoidCars(b, w)
+    if (grounded && !traffic && b.age > 0.5) this.avoidPeople(b, w)
+    if (grounded && (traffic ? w.flies : b.age > 0.5)) {
       // Whoever comes fast is noticed from further away.
       const shy = w.shy * (0.75 + 0.5 * ((b.seed * 7.3) % 1)) + Math.min(this.pace, 8) * (w.flies ? 0.42 : 0.25)
-      if (d < shy && this.pace > 0.15 && b.scare < 0) { b.scare = 0; for (const o of this.all) if (o !== b && o.on && o.flock === b.flock && o.do < Do.Up && o.scare < 0 && rnd() < 0.75) o.scare = 0.08 + rnd() * 0.7 }
+      if (d < shy && this.pace > 0.15 && b.scare < 0) this.alarm(b, x, z)
       if (b.scare >= 0 && (b.scare -= dt) <= 0) {
         b.scare = -1
         if (w.flies) {
-          this.escape(b, x, z)
+          this.escape(b, b.alarmX, b.alarmZ)
           b.do = Do.Up; b.to = Math.atan2(b.tx - b.x, -(b.tz - b.z)); b.high = 2.2 + rnd() * 2.5; b.speed = 1.2; b.peck = 0; b.wait = 0
-          for (const o of this.all) if (o.on && o.flock === b.flock && o.do >= Do.Up && o !== b && !b.leaving) { b.tx = o.tx + (rnd() - 0.5) * 2.4; b.tz = o.tz + (rnd() - 0.5) * 2.4; if (!this.free(b.tx, b.tz, 0.2)) { b.tx = o.tx; b.tz = o.tz } break }
         } else if (w.shy > 0) {
           const a = Math.atan2(dx, -dz)
           for (const o of [0, 0.7, -0.7, 1.4, -1.4]) if (this.clearWay(b.x, b.z, a + o, 1.2 + rig.long, 0.15)) { b.do = Do.Walk; b.to = a + o; b.want = d < shy * 0.6 ? w.run : w.walk * 1.4; b.wait = 1 + rnd() * 1.2; b.tx = b.x + Math.sin(b.to) * 3; b.tz = b.z - Math.cos(b.to) * 3; break }
@@ -363,13 +380,13 @@ export class Fauna {
   }
 
   /** Body language that goes with it */
-  private act(b: Beast, dt: number, time: number) {
+  private act(b: Beast, dt: number, time: number, distance: number) {
     const a = b.act, w = WAYS[b.id]!, rig = animal(b.id, b.coat).rig, tall = rig.high, t = time + b.seed, small = rig.kind === 'bird'
     b.g = go(b.g, land.at(b.x, b.z), b.do === Do.Fly ? 1.5 : 9, dt)
     a.x = b.x; a.z = b.z; a.heading = b.heading; a.y = b.y + b.g
     const moving = clamp(b.speed / (w.walk * 0.5), 0, 1), air = b.do >= Do.Up
     a.step = tall * (small ? 0.95 : 1.12) * (1 + 0.45 * clamp((b.speed - w.walk) / w.walk, 0, 1.2))
-    a.stride += (b.speed * dt) / a.step; b.beat = w.hop ? (b.beat + dt * 3.1) % 1 : b.beat
+    a.stride += distance / Math.max(.001, a.size * a.step); b.beat = w.hop ? (b.beat + dt * 3.1) % 1 : b.beat
     a.walk = go(a.walk, air ? 0 : w.hop ? 0 : moving, 10, dt)
     if (w.hop && !air) { a.y += Math.max(0, Math.sin(b.beat * TAU)) * tall * 0.38 * moving; a.pitch = Math.sin(b.beat * TAU + 0.6) * 0.16 * moving } else if (!air) a.pitch = go(a.pitch, 0, 8, dt)
     a.open = go(a.open, air ? 1 : 0, air ? 16 : 11, dt); if (a.open < 0.01) a.open = 0

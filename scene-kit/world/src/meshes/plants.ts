@@ -40,7 +40,7 @@ class Bush {
     const { r } = this, c = o.crop ? crop(id, o.crop) : cell(id), k = 0.88 + 0.24 * r(), color = new THREE.Color(k, k, k), side = V().crossVectors(up, face)
     if (o.color !== undefined) { wish.set(o.color); color.setRGB((wish.r / c.mean.r) * k, (wish.g / c.mean.g) * k, (wish.b / c.mean.b) * k) }
     if (side.lengthSq() < 1e-4) side.set(1, 0, 0)
-    this.g.card({ cell: c, at, up: up.normalize(), side: side.normalize(), size, n: n.normalize(), color, ao: o.ao ?? 1, fold: (r() - 0.5) * 0.14, mirror: r() < 0.5, phase: r(), branch: 0.004, flutter: o.flutter ?? 0.008, sink: o.sink ?? 0, foot: o.foot, round: 0.7 }, this.near ? o.bow ?? 0 : 0)
+    this.g.card({ cell: c, at, up: up.normalize(), side: side.normalize(), size, n: n.normalize(), color, ao: o.ao ?? 1, fold: (r() - 0.5) * 0.14, mirror: r() < 0.5, phase: r(), branch: 0.004, flutter: o.flutter ?? 0.008, sink: o.sink ?? 0, foot: o.foot, round: 0.7 }, this.near ? o.bow ?? 0.065 : 0)
   }
   /** One leaf of its own, standing off the surface, close by only */
   leaf(id: string, at: V3, out: V3, color: number, ao: number, size = 1) {
@@ -82,10 +82,21 @@ class Bush {
     }
   }
   pot(x: number, z: number, R: number, H: number, color: number) {
-    const rows: [number, number][] = [[0.68, 0], [0.72, 0.02], [0.93, 0.82], [1.06, 0.83], [1.08, 0.98], [1, 1], [0.92, 0.97], [0.9, 0.86], [0.05, 0.88]]
-    const use = this.near ? rows : [rows[0], rows[2], rows[4], rows[8]]
-    this.g.tube(use.slice(0, this.near ? 7 : 3).map(([, y]) => V(x, y * H, z)), use.slice(0, this.near ? 7 : 3).map(([k]) => k * R), this.near ? 20 : 8, 'plaster-worn', tintOf('plaster-worn', color), { ao: (p) => lerp(0.6, 1, Math.min(1, p.y / (H * 0.4))), round: 1.2 })
-    this.g.tube([V(x, H * 0.8, z), V(x, H * 0.9, z)], [R * 0.9, R * 0.92], this.near ? 16 : 6, 'earth', tintOf('earth', 0x3a2e24), { cap: true, ao: () => 0.6 })
+    // A wheel-thrown profile. The glazed rim returns down inside the pot
+    // below soil level so looking in from above never reveals the street.
+    const rows = this.near
+      ? [[.66, 0], [.7, .012], [.71, .04], [.71, .065], [.74, .08], [.93, .77], [.94, .79], [1.025, .8], [1.06, .83], [1.07, .95], [1.05, .985], [1.02, 1], [.96, 1], [.92, .97], [.89, .84]]
+      : [[.7, 0], [.94, .8], [1.06, .82], [1.07, .98], [.92, 1], [.89, .84]]
+    const sides = this.near ? 32 : 10
+    this.g.tube(rows.map(([, y]) => V(x, y * H, z)), rows.map(([k]) => k * R), sides, 'plaster-worn', tintOf('plaster-worn', color), {
+      rigid: true, level: H + .01, round: 1.2,
+      ao: (p) => lerp(.46, 1, Math.min(1, p.y / (H * .35))),
+      tone: (c, p, a) => {
+        const y = p.y / H, worn = Math.sin(a * 5 + y * 2) * .04 + Math.sin(13 * a - y) * .03
+        c.multiplyScalar((y > .97 ? 1.18 : y > .74 && y < .81 ? .73 : 1) + worn)
+      },
+    })
+    this.g.tube([V(x, H * .85, z), V(x, H * .9, z), V(x, H * .92, z)], [R * .89, R * .913, R * .5], sides, 'earth', tintOf('earth', 0x493528), { rigid: true, cap: true, ao: () => .61 })
   }
   stem(pts: V3[], r0: number, r1: number, color: number) {
     this.g.tube(pts, pts.map((_, i) => lerp(r0, r1, i / (pts.length - 1))), this.near ? 7 : 4, 'bark', tintOf('bark', color))

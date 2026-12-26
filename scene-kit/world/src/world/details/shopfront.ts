@@ -1,8 +1,9 @@
 import { canopy } from './balcony'
-import { dice, odds, on, spare, type Front, type Site } from './front'
+import { close, dice, odds, on, spare, type Front, type Site } from './front'
 import { PICTURED, dryAt, tradeOf, wordsOf } from './trades'
 import { console_ } from './mouldings'
-import { F, cloth, dim, glass, metal, trim, type Paint } from './pen'
+import { F, cloth, dim, glass, metal, trim, type Paint, type Pen } from './pen'
+import shopCuts from './shop-cuts.json'
 
 const BOARDS = [0x1f3a2f, 0x232323, 0x5a1f1c, 0x1c2c47, 0x6b4a22, 0xe6dfcd, 0x3d4b52, 0x7a2a22]
 const BOARD_COUNTRY: Record<string, number[]> = {
@@ -17,6 +18,33 @@ const CANVAS = [0x7c1f1b, 0x23452f, 0x1f3350, 0xb58b3a, 0x5d2432, 0x3a3a38]
 /** Pictures of rolled-down shutters, where they are loaded */
 const SHUTTERS = ['shutter-steel', 'shutter-mural', 'shutter-faded', 'shutter-holes']
 const EAST = new Set(['cn', 'jp', 'in', 'th', 'tr'])
+
+/** Opaque strips measured from the shop pictures, in thousandths. The joinery
+ * wraps the picture round the returns, leaving the original panes unobstructed.
+ * Run measure-shops.mjs after replacing any of the pictures. */
+export function joinery(pen: Pen, picture: string, layer: number, a: number, y: number, w: number, h: number) {
+  const cuts = (shopCuts as Record<string, number[]>)[picture]
+  if (!cuts || w < 1.2 || h < 1.5) return
+  const head = Math.min(.33, cuts[0] / 1000), top = 1 - head, spring = y + h * top
+  function strip(u: number, v: number, lo: number, hi: number, d: number) {
+    const left = a + w * u, right = a + w * v, lip = Math.min(.006, (v - u) * .3)
+    const face = (x0: number, x1: number, s0: number, o0: number, s1: number, o1: number) =>
+      pen.part(layer, w, h, x0, x1, lo, hi, s0, o0, s1, o1, y + h * lo, y + h * hi, pen.seed, true)
+    face(u, v, left, d, right, d)
+    face(u + lip, u, left, 0, left, d)
+    face(v, v - lip, right, d, right, 0)
+  }
+  if (head > 0) {
+    const d = .052, b = a + w
+    strip(0, 1, top, 1, d)
+    pen.patch(layer, w, h, [a, spring, 0, 0, top + .01, b, spring, 0, 1, top + .01,
+      b, spring, d, 1, top, a, spring, d, 0, top], pen.seed, true)
+  }
+  for (let i = 1; i < cuts.length; i += 2) {
+    const u = cuts[i] / 1000, v = cuts[i + 1] / 1000
+    strip(u, v, 0, top, Math.min(.046, (v - u) * w * .62))
+  }
+}
 
 /** Paint for the letters, light on dark boards and dark on light ones */
 const inkOn = (board: number, k: number) => {
@@ -71,6 +99,13 @@ export function shopfronts(t: Site) {
       /* some are shut: a steel shutter in front of everything */
       const shut = p.rand(487 + named) < (['in', 'it', 'es', 'gr', 'mx', 'br', 'cn', 'th', 'jp', 'tr', 'ke'].includes(p.code) ? 0.08 : 0.03) && !t.p.look.shops.some(([n]) => n.startsWith('shutter-') && p.opening(n) === f.b.shop) ? SHUTTERS.filter((n) => n !== 'shutter-mural' || (!muralUsed && p.rand(489) < 0.12)).map((n) => p.opening(n)).filter((l) => l >= 0) : []
       if (shut.length) { const l = shut[Math.floor(p.rand(488) * shut.length)], w = s.w / 2 - 0.02; muralUsed ||= l === p.opening('shutter-mural'); pen.opening(l, s.s - w, s.s + w, p.min + 0.01, y0 - 0.02, 0.03, p.seed); pen.box(st.gutter, s.s - w, s.s + w, y0 - 0.2, y0 - 0.01, 0, 0.09, F.Shown) }
+      if (!shut.length && f.grade > 1) close(t, () => {
+        const left = s.s - s.w / 2, right = s.s + s.w / 2
+        joinery(pen, picture, f.b.shop, left, p.min + .02, s.w, s.h)
+        // Stone threshold with a chamfered nose and metal weather strip.
+        pen.mould(dim(st.stone, .62), left, right, p.min + .052, [0, 0, .112, -.006, .125, -.02, .125, -.052, 0, -.052])
+        pen.box(st.lead, left, right, p.min + .05, p.min + .058, .008, .042, F.Top | F.Front)
+      })
       /* sunblind */
       if (!shut.length && r() < (x.awning ?? 0) && spare(t)) {
         const hue = CANVAS[Math.floor(r() * CANVAS.length)], reach = Math.min(1.3, 0.75 + r() * 0.6, Math.max(0.6, f.garden - 0.2)), out = p.code === 'nl' || p.code === 'gb' || p.code === 'fr' ? 0.62 : 0.7

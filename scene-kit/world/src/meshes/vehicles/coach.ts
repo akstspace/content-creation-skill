@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { driver, passenger } from './driver'
 import { GLASS } from './car'
 import { blob, fillet, lerp, range, sd, smax, steps, type Fn } from './curves'
 import { onto, plate } from './fittings'
@@ -119,6 +120,9 @@ export const track = (s: CoachSpec, F = box(s)) => hit(F, [0.4, s.wheel.r + 0.35
 
 /** Floors, seats two and two, poles, the place of the driver. */
 function inside(k: Form, s: CoachSpec, near: boolean, kerb: number, zf: number, gap: number) {
+  // The school bus has a projecting bonnet. Keep its driver beside the small side window
+  // and leave space behind the partition before the first row of passenger seats.
+  const cab = zf + (s.front !== undefined ? 0.72 : 1.42)
   const W = s.width / 2, cloth = s.seat ?? 0x2b4a7a, SEAT: Look = { color: cloth, rough: 0.9, fx: 'cloth', ao: 0.6 }, POLE: Look = { color: s.poles ?? 0xd9a514, rough: 0.4, ao: 0.8 }
   for (const { y, from, to, pitch = 0.8 } of s.floors) {
     const FLOOR: Look = { color: 0x55575a, rough: 0.85, ao: 0.45 }, high = Math.min(y + 1.98, s.height - 0.2)
@@ -132,16 +136,22 @@ function inside(k: Form, s: CoachSpec, near: boolean, kerb: number, zf: number, 
     const n = Math.floor((to - from) / pitch)
     for (const i of range(n)) for (const e of [1, -1]) {
       const z = from + pitch * (i + 0.6)
+      if (e !== kerb && y === s.floors[0].y && z < cab + 0.82) continue
       // Room for people to stand opposite the doors
       if (s.panes.some((g) => g.door && z > g.at[0] - 0.35 && z < g.at[1] + 0.35 && g.at[2] < y + 0.6 && (e === kerb || (n > 6 && z > zf + 3)))) continue
+      // The middle LOD merges a pair of cushions, but retains both seating positions.
+      for (const x of [W - 0.36, W - 0.81]) passenger(k, x * e, y + 0.495, z - 0.035, high, 'bus')
       for (const x of near ? [W - 0.36, W - 0.81] : [W - 0.58]) { const w = near ? 0.42 : 0.86; k.box(w, 0.09, 0.42, 0, SEAT, x * e, y + 0.45, z - 0.02).box(w, 0.68, 0.07, near ? 0.03 : 0, SEAT, x * e, y + 0.8, z + 0.21, 0.13) }
       if (near) { k.rod([(W - 1.03) * e, y + 0.95, z + 0.24], [(W - 1.03) * e, y + 1.12, z + 0.25], 0.014, POLE, 6); if (i % 3 === 1) k.rod([(W - 1.05) * e, y, z + 0.25], [(W - 1.05) * e, high, z + 0.25], 0.017, POLE, 8) }
     }
     if (near) for (const e of [1, -1]) k.rod([0.42 * e, high - 0.14, from], [0.42 * e, high - 0.14, to], 0.016, POLE, 6).box(0.12, 0.03, to - from, 0, { color: 0xe8ebee, rough: 0.5, glow: 0.55, ao: 0.6 }, 0.62 * e, high, (from + to) / 2)
   }
   const y = s.floors[0].y, x = -kerb * W * 0.5, DASH: Look = { color: 0x232427, rough: 0.8, ao: 0.7 }
-  k.box(s.width - 0.5, 0.42, 0.42, near ? 0.06 : 0, DASH, 0, y + 0.62, zf + 0.5).add(new THREE.TorusGeometry(0.22, 0.017, near ? 7 : 3, near ? 26 : 9), { ...TRIM, ao: 0.8 }, move(x, y + 0.98, zf + 0.92, 1.1))
-  k.box(0.5, 0.14, 0.48, 0.04, SEAT, x, y + 0.62, zf + 1.42).box(0.48, 0.75, 0.12, 0.04, SEAT, x, y + 1.02, zf + 1.68, 0.12).box(0.9, 1.5, 0.03, 0, { ...DASH, color: 0x3a3c40 }, x, y + 0.95, zf + 1.95)
+  const wheel = move(x, y + 0.98, cab - (s.front !== undefined ? 0.38 : 0.5), 1.1)
+  driver(k, x, y + 0.69, cab, s.height, wheel, 0.22)
+  k.box(s.width - 0.5, 0.42, s.front !== undefined ? 0.23 : 0.42, near ? 0.06 : 0, DASH, 0, y + 0.62, zf + (s.front !== undefined ? 0.18 : 0.5))
+  k.joint(wheel, () => k.add(new THREE.TorusGeometry(0.22, 0.017, near ? 7 : 3, near ? 26 : 9), { ...TRIM, ao: 0.8 }, wheel))
+  k.box(0.5, 0.14, 0.48, 0.04, SEAT, x, y + 0.62, cab).box(0.48, 0.75, 0.12, 0.04, SEAT, x, y + 1.02, cab + 0.26, 0.12).box(0.9, 1.5, 0.03, 0, { ...DASH, color: 0x3a3c40 }, x, y + 0.95, cab + 0.53)
 }
 
 /** Mirror on an arm from the front corner */

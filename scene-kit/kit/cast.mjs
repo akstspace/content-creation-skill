@@ -8,7 +8,7 @@ const HATS = WEARS.slice(0, 8), STOLES = { scarf: [0.15, 0.034, 0.36], shawl: [0
 export const FACES = Object.keys(HEADS), OUTFITS = Object.keys(CLOTHES)
 /** Everything a character file may say, and what each fact means */
 export const FACTS = {
-  name: 'one word, lower case; the name of the file', about: 'who they are, one sentence; for people and for writing lines', face: `one of: ${FACES.join(', ')} (beard has a close cap in the colour of hair)`, clothes: `one of: ${OUTFITS.join(', ')}`,
+  name: 'one word, lower case; the name of the file', about: 'who they are, one sentence; for people and for writing lines', face: `one of: ${FACES.join(', ')} (beard has a bare scalp and a dyeable beard)`, clothes: `one of: ${OUTFITS.join(', ')}`,
   kin: '0 is the pictured face, 1 to 99 are relatives with other proportions', build: '0.84 slim to 1.15 broad', height: 'metres, 1.45 to 2.05', skin: '#rrggbb', hair: '#rrggbb', top: '#rrggbb, upper garment', bottom: '#rrggbb, lower garment',
   pattern: `on the upper garment: ${PATTERNS.join(', ')}`, patternSize: '0 to 0.9', wears: `things and their colours, { glasses: "#17181a" }: ${WEARS.join(', ')}`, drape: `{ kind, color }: ${Object.keys(STOLES).join(', ')}`, mask: 'true for a face mask', outfits: '{ rain: { clothes, top, ... } }: other clothes for the same person, used as mara@rain', outfit: 'which of them is worn; filled in by the kit', voice: '{ edge, elevenlabs, rate }, see: kit voices',
 }

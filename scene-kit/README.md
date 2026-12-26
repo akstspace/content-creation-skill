@@ -2,6 +2,10 @@
 
 A 3D world, people, things and cameras for making films from a script, for people and for AI agents.
 
+**[Build an original indoor or outdoor set](skills/story-3d-video/references/environments.md)** · [Starting templates](kit/templates) · [Camera and acting API](skills/story-3d-video/references/api.md)
+
+**[Direct a performance](skills/story-3d-video/references/presets.md)** · [Review a take](skills/story-3d-video/references/shot-review.md) · [Review all 21 faces](tools/portrait-review.mjs) · [Animal motion inventory](world/src/meshes/animals/README.md)
+
 ```sh
 npm ci --ignore-scripts
 npx playwright install chromium --only-shell

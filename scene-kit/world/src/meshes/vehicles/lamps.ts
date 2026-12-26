@@ -58,7 +58,7 @@ const path = (T: Tri[], pts: XY[], key: 'a' | 'b', off: number) => pts.map(([a, 
 
 export function headlamp(k: Form, T: Tri[], d: (a: number, y: number) => number, line: XY[], style: LampStyle, guide: Guide, near: boolean) {
   if (!T.length) return
-  if (!near) { k.sheet(T, { color: style === 'led' ? 0x3a3f44 : 0x9aa2a8, rough: 0.1, metal: 0.6, ao: 0.9 }); if (style === 'led' && guide !== 'none') k.sweep(path(T, inset(line, 0.012, (_, m) => (guide === 'high' ? m[1] < -0.4 : m[1] > 0.4)).filter((_, i) => i % 4 === 0), 'a', 0.003), square(0.006), DAYLIGHT, { cap: false }); return }
+  if (!near) { k.sheet(T, { fx: 'projector', color: style === 'led' ? 0x3a3f44 : 0x9aa2a8, rough: 0.1, metal: 0.6, ao: 0.9 }); if (style === 'led' && guide !== 'none') k.sweep(path(T, inset(line, 0.012, (_, m) => (guide === 'high' ? m[1] < -0.4 : m[1] > 0.4)).filter((_, i) => i % 4 === 0), 'a', 0.003), square(0.006), DAYLIGHT, { cap: false }); return }
   const flat = T.flat(), a1 = Math.max(...flat.map((p) => p.a)), a0 = Math.min(...flat.map((p) => p.a)), wide = a1 - a0
   const [inside, rim] = split(T, (p) => d(p.a, p.y) + 0.005)
   k.sheet(rim, { ...GLOSS, ao: 0.7 })
@@ -82,13 +82,13 @@ export function headlamp(k: Form, T: Tri[], d: (a: number, y: number) => number,
       const at = put(a, y, 0.045)
       k.lathe([[r, -0.03], [r, 0.014], [r * 0.93, 0.018], [r * 0.86, 0.012], [r * 0.8, 0.002]], { color: 0x2b2e31, rough: 0.3, metal: 0.7 }, at, 20)
       k.lathe([[r * 0.83, 0.004], [r * 0.79, 0.009], [r * 0.74, 0.004]], CHROME, at, 20)
-      k.lathe([[r * 0.76, 0.003], [r * 0.62, 0.014], [r * 0.36, 0.022], [0.001, 0.025]], { color: 0x6f8290, rough: 0.05, metal: 0.65 }, at, 18)
+      k.lathe([[r * 0.76, 0.003], [r * 0.62, 0.014], [r * 0.36, 0.022], [0.001, 0.025]], { fx: i ? undefined : 'projector', color: 0x6f8290, rough: 0.05, metal: 0.65 }, at, 18)
     } else {
       // Bowl with a bulb and its cap
       const at = put(a, y, 0.02)
       k.lathe([[r, 0], [r * 0.92, -0.012], [r * 0.72, -0.028], [r * 0.42, -0.042], [0.012, -0.05]], i ? { ...CHROME, rough: 0.16 } : { ...CHROME, rough: 0.12 }, at, 20)
       k.lathe([[r * 1.04, -0.004], [r * 1.02, 0.004], [r * 0.97, 0.002]], { color: 0x3a3d40, rough: 0.3, metal: 0.6 }, at, 20)
-      k.lathe([[0.011, -0.045], [0.011, -0.012], [0.007, -0.006], [0.001, -0.005]], i ? AMBER : { color: 0x55585c, rough: 0.2, metal: 0.8 }, at, 10)
+      k.lathe([[0.011, -0.045], [0.011, -0.012], [0.007, -0.006], [0.001, -0.005]], i ? AMBER : { fx: 'projector', color: 0x55585c, rough: 0.2, metal: 0.8 }, at, 10)
     }
   }
   if (guide === 'none') return

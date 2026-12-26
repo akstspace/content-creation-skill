@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { recording } from './recording.mjs'
+import { clipRange, recording } from './recording.mjs'
 import { speechEnabled, ttsLines } from './voice.mjs'
 
 function fixture(t) {
@@ -23,6 +23,15 @@ test('returns a canonical path to verified local audio', t => {
   assert.equal(recording(home, './clips/line one.wav'), realpathSync(join(home, 'clips', 'line one.wav')))
   writeFileSync(join(home, 'bad.wav'), 'not audio')
   for (const path of ['clips', 'missing.wav', 'bad.wav']) assert.throws(() => recording(home, path), /audio/)
+})
+
+test('clip padding is measured from each edge in sample units', () => {
+  assert.deepEqual(clipRange(300, 1000), [0, 300])
+  assert.deepEqual(clipRange(300, 1000, [.0217, .0132]), [22, 287])
+  assert.deepEqual(clipRange(3, 10, [0, .2]), [0, 1])
+  for (const trim of [[], null, .2, [0], [1, 0, 0], [0, -.01], [NaN, 0], [0, '1'], [.15, .15], [.3, .1]]) {
+    assert.throws(() => clipRange(300, 1000, trim), /trim/)
+  }
 })
 
 test('rejects absolute paths, schemes, traversal and symlink escapes', t => {

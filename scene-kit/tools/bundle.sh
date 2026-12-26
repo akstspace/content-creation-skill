@@ -8,6 +8,9 @@ cat > "$T/c.mjs" <<C
 export default [{ input: '$T/who.ts', output: { file: '$T/who.mjs', format: 'esm', minify: true } }, { input: '$T/body.ts', external: ['three'], output: { file: '$T/body.mjs', format: 'esm', minify: true, paths: { three: '/three/build/three.module.js' } } }]
 C
 (cd "$HERE/world" && node_modules/.bin/rolldown -c "$T/c.mjs" >/dev/null)
+# The cast is imported by Node as well as by the browser. Fail before replacing
+# either bundle if a new dependency has pulled in browser-only resources.
+node -e 'import(process.argv[1]).catch(e => { console.error(e.message); process.exitCode = 1 })' "$T/who.mjs"
 { echo "// Who may be met where, which country a point is in, and how bodies are put together. Made by tools/bundle.sh; do not edit."; cat "$T/who.mjs"; } > "$HERE/kit/library/who.mjs"
 { echo "// Skeletons and what people wear on them. Made by tools/bundle.sh; do not edit."; sed 's/import\.meta\.glob([^)]*)/({})/g' "$T/body.mjs"; } > "$HERE/kit/library/body.mjs"
 cp "$SRC/world/landmarks.json" "$HERE/kit/library/landmarks.json"

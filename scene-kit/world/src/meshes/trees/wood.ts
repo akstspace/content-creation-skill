@@ -3,7 +3,7 @@ import base from '../../textures/base.json'
 import type { SurfaceMeta } from '../../textures/load'
 import { V, clamp, cloud, lerp, smooth, type Limb, type Spec, type V3 } from './grow'
 import type { Leafage } from './leafage'
-import { WALL_AT, leaf, matOf, relief, rng, small, tintOf, type Bark } from './pictures'
+import { WALL_AT, barkWidth, leaf, matOf, relief, rng, small, tintOf, type Bark } from './pictures'
 
 /** Height of the bark in its picture, about -0.5..0.5: the cracks one sees are the cracks one feels. */
 function cracks(b: Bark | null): (u: number, v: number) => number {
@@ -102,13 +102,13 @@ function trunk(g: Leafage, l: Limb, limbs: Limb[], s: Spec, level: number, seed:
   const foot = 0.46, at: number[] = [], ys: number[] = [], P: V3[] = [], R: number[] = [], sway: number[] = []
   let len = 0
   l.pts.forEach((p, i) => { if (i) len += p.distanceTo(l.pts[i - 1]); at.push(len) })
-  if (level === 0) for (let y = foot - 0.03; y < top; y += y < 2.3 ? 0.085 : y < 4.2 ? 0.14 : 0.32) ys.push(y)
+  if (level === 0) for (let y = flare > 0.2 ? foot - 0.03 : -0.06; y < top; y += y < 2.3 ? 0.085 : y < 4.2 ? 0.14 : 0.32) ys.push(y)
   else if (level === 1) for (let y = -0.1; y < top; y += y < 0.25 ? 0.085 : y < 0.8 ? 0.4 : 1.1) ys.push(y)
   else ys.push(-0.05, 0.35, low * 0.8)
   for (const y of ys) { const c = along(l.pts, y); P.push(c.p.setY(y)); R.push(lerp(l.r[c.i], l.r[c.i + 1], c.t)); sway.push(0) }
   P.push(l.pts.at(-1)!); R.push(l.r.at(-1)!); sway.push(l.sway.at(-1)!)
   if (level === 2) { const c = along(l.pts, lerp(low, top, 0.55)); P.splice(3, 0, c.p); R.splice(3, 0, lerp(l.r[c.i], l.r[c.i + 1], c.t)); sway.push(0) }
-  const rough = cracks(s.bark), deep = (s.crack ?? 8) / 1000, round = Math.max(1, Math.round((6.283 * R[Math.min(6, R.length - 1)]) / 0.6)) * 0.6, twist = (r() - 0.5) * 0.35 * (1 + 3 * (s.gnarl ?? 0.35))
+  const rough = cracks(s.bark), deep = (s.crack ?? 8) / 1000, period = barkWidth(s.bark), round = Math.max(1, Math.round((6.283 * R[Math.min(6, R.length - 1)]) / period)) * period, twist = (r() - 0.5) * 0.35 * (1 + 3 * (s.gnarl ?? 0.35))
   const shape = (a: number, y: number, _: number, i: number) => {
     const w = R[i], h = Math.max(0, y)
     let f = 1 + flare * 0.42 * Math.exp(-h / (0.1 + W * 0.35))
@@ -140,7 +140,7 @@ function trunk(g: Leafage, l: Limb, limbs: Limb[], s: Spec, level: number, seed:
     g.tube(Q, R, clamp(Math.round(W * 330), 56, 110), s.bark, color, { ao: (p) => lerp(0.5, 1, smooth(p.y, -0.02, 0.4)), shape, tone, round, level: foot })
     R.splice(0, R.length, ...before)
   }
-  g.tube(P, R, level === 0 ? clamp(Math.round(W * 150), 20, 44) : level === 1 ? 13 : 5, s.bark, color, { ao, shape, tone: level < 2 ? tone : undefined, branch: sway, round, v0: level ? 0 : foot + 0.06, level: foot })
+  g.tube(P, R, level === 0 ? clamp(Math.round(W * 150), 20, 44) : level === 1 ? 13 : 5, s.bark, color, { ao, shape, tone: level < 2 ? tone : undefined, branch: sway, round, v0: level ? 0 : ys[0] + 0.09, level: foot })
   if (level > 0) return
   const out = (a: number, y: number) => { const c = along(l.pts, y), i = ys.findIndex((q) => q >= y); return { p: c.p, R: lerp(l.r[c.i], l.r[c.i + 1], c.t) * shape(a, y, 0, Math.max(0, i)), dir: c.dir } }
 
@@ -153,7 +153,7 @@ function trunk(g: Leafage, l: Limb, limbs: Limb[], s: Spec, level: number, seed:
       for (let i = 0; i <= K; i++) {
         const b = ((i % K) / K) * 6.283, e = k * q.R * (1 + 0.07 * Math.sin(b * 3 + wild) + 0.05 * Math.sin(b * 5 - wild)), p = o.clone().addScaledVector(side, Math.cos(b) * e * 0.86).addScaledVector(up, Math.sin(b) * e * 1.16).addScaledVector(n, h * q.R * 0.8)
         const nr = V().addScaledVector(side, Math.cos(b)).addScaledVector(up, Math.sin(b)).multiplyScalar(k > 1 ? 0.9 : k > 0.8 ? 0.1 : k > 0.65 ? -0.8 : 0).add(n).normalize()
-        const id = g.vert(p, nr, inner ? grey : tmp.copy(color).multiplyScalar(k > 0.75 && k < 1.1 ? 1.12 : 0.85), inner ? (k > 0.5 ? 0.35 : 0.7) : 0.85, inner ? Math.cos(b) * k * q.R : (b / 6.283) * 0.6, inner ? Math.sin(b) * k * q.R : k * 0.2, matOf(inner ? 'wood' : s.bark))
+        const id = g.vert(p, nr, inner ? grey : tmp.copy(color).multiplyScalar(k > 0.75 && k < 1.1 ? 1.12 : 0.85), inner ? (k > 0.5 ? 0.35 : 0.7) : 0.85, inner ? Math.cos(b) * k * q.R : (b / 6.283) * period, inner ? Math.sin(b) * k * q.R : k * 0.2, matOf(inner ? 'wood' : s.bark))
         if (i === 0) first[first.length - 1] = id
       }
     }

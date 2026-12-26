@@ -20,7 +20,7 @@ const farSign = (color: number, z = 0.02, w = 0.34) => (k: Form, s: CarSpec) => 
 type Sign = { w?: number; h?: number; z?: number; box?: number; text?: string; ink?: string; none?: boolean }
 /** A car with a sign on its roof, in the colours of its town. */
 const taxi = (s: CarSpec, more: Partial<CarSpec>, { w = 0.36, h = 0.1, z = 0.03, box = 0xf3efdf, text, ink }: Sign = {}): CarSpec => ({
-  ...s, plates: 'trade', aerial: false, sunroof: undefined, ...more, fin: false,
+  ...s, plates: 'trade', taxi: true, aerial: false, sunroof: undefined, ...more, fin: false,
   extra(k, on, t, near) { s.extra?.(k, on, t, near); roofSign(k, on.top(0, z).y, z, w, h, lit(box), text, ink); more.extra?.(k, on, t, near) },
   farExtra(k) { s.farExtra?.(k); farSign(box, z, w)(k, s) },
 })

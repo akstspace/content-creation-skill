@@ -1,0 +1,14 @@
+Portrait shading references
+===========================
+
+These are original generated assets used in addition to the 18 source head charts. The three derived heads share their base chart. The original charts provide identity, colouring and the hair mask.
+
+- `depth.json`: a neutral depth prior in millimetres. Three fictional adult reference portraits were landmarked with MediaPipe Face Landmarker, centered between the irises, levelled, normalized to 61 mm eye spacing, mirrored and averaged. A smoothed radial basis interpolation was sampled every 2 mm. Rows run from 60 mm above the eye line to 118 mm below, columns from the centre to 68 mm laterally. This is a relative shape estimate; it is blended with the original profile near the eyes, brow, mouth and cheeks.
+- `contours.json`: 18 individual depth corrections for 18 source charts. One additional 1254 × 1254 fictional adult reference per chart was aligned to the same neutral landmarks and sampled at 4 mm intervals, retaining left/right asymmetry. Corrections are limited to ±2.6 mm and stored in tenths of a millimetre. They are estimates from single views and remain subordinate to the original measurements.
+- `detail/*.webp`: one 640 × 896 greyscale detail map per chart, registered by fitting the generated reference landmarks to the original atlas landmarks. Each covers x=160–480, y=32–480 of a 640 px head chart at twice its source density. The bake uses two spatial frequency bands with a neutral value of 128 and masks the eyes. `man-worker` includes brow fibres used on the exposed scalp of `beard`. Only the active cast's maps are decoded; the renderer bakes them into the head layers and releases the temporary textures.
+- `../../people/eyes.ts`: neutral eyelid measurements and iris settings for the 18 charts. The three hair variants inherit their source eyes.
+- `lids/*.webp`: four strips per chart (192 × 64 px each). Each strip follows the upper or lower lid of one eye from its inner corner to the temple. The two eyes occupy adjacent columns. Rows start at the lid margin and run 10 mm away from the eye. A high-pass filter removes broad shading from the reference. The shader stores the strips in the head colour array's spare alpha channel and follows each animated margin during blinks.
+- `iris.webp`: 512 px colour disc with radial fibres, pupil and limbal ring. The shader handles gaze and reflection.
+- `skin.webp`: 1024 px greyscale relief, a seamless 5 cm cheek sample. The shader varies strength by region and uses mipmaps to attenuate distant detail.
+
+All data is local at render time. To check a change run `node tools/portrait-review.mjs` in `scene-kit` after building the stage and running `tools/bundle.sh`. For a blink and turn in motion, follow the [shot review guide](../../../../skills/story-3d-video/references/shot-review.md). Keep the full set of IDs and check compatibility with different outfits.

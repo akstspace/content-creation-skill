@@ -29,3 +29,15 @@ export function inspectRecording(home, relativePath) {
   return { file, duration: Number.isFinite(duration) && duration > 0 ? duration : undefined }
 }
 export const recording = (home, path) => inspectRecording(home, path).file
+
+/** Remove measured padding in seconds at either end of a local line. Both
+ * the dry run and the mix round the same boundaries in decoded samples. */
+export function clipRange(length, rate, trim) {
+  if (trim === undefined) return [0, length]
+  if (!Array.isArray(trim) || trim.length !== 2 || !trim.every(v => Number.isFinite(v) && v >= 0)) {
+    throw new Error('trim needs [start, end] padding in nonnegative seconds')
+  }
+  const first = Math.round(trim[0] * rate), end = length - Math.round(trim[1] * rate)
+  if (!(end > first)) throw new Error('trim leaves no audio in the line')
+  return [first, end]
+}

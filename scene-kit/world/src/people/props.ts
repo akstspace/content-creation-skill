@@ -96,7 +96,11 @@ const MAKE: Record<Prop, () => Build> = {
   agal: () => new Build().loft(29, 7, ring((a) => 0.66 + 0.09 * Math.cos(a), 1.09, 0.05), { c: 0x0c0c0d, tint: 0 }).loft(29, 7, ring((a) => 0.54 + 0.1 * Math.cos(a), 1.12, 0.05), { c: 0x0c0c0d, tint: 0 }),
   glasses: () => frame(false), shades: () => frame(true),
   phones: () => {
-    const b = new Build().loft(21, 7, (v, u) => { const a = (v * 2 - 1) * 1.5, q = u * TAU, k = 1.13 + Math.cos(q) * 0.035; return [Math.sin(a) * k * 1.02, -0.25 + Math.cos(a) * (1.52 + Math.cos(q) * 0.035), 0.02 + Math.sin(q) * 0.11] }, { rough: 0.5 })
+    const b = new Build().loft(41, 11, (v, u) => {
+      const a = (v * 2 - 1) * 1.5, q = u * TAU, pad = 1 - smooth(Math.abs(a), .52, .87)
+      const k = .034 + pad * .035
+      return [Math.sin(a) * (1.145 + k * Math.cos(q)), -.25 + Math.cos(a) * (1.52 + k * Math.cos(q)), .02 + Math.sin(q) * (.108 + pad * .038)]
+    }, { rough: 0.54 })
     for (const s of [-1, 1]) b.loft(6, 17, (v, u) => { const q = u * TAU, r = [0.34, 0.4, 0.42, 0.4, 0.3, 0][Math.round(v * 5)], x = [0.98, 1.0, 1.1, 1.22, 1.28, 1.29][Math.round(v * 5)]; return [s * x, -0.42 + Math.cos(q) * r * 1.05, 0.05 + Math.sin(q) * r * 0.75] }, { rough: 0.45 })
     return b
   },
@@ -124,9 +128,17 @@ function frame(dark: boolean) {
   const b = new Build(), look: Look = { rough: 0.35 }, W = dark ? 0.027 : 0.0245, H = dark ? 0.0215 : 0.0185, e = 0.72
   for (const s of [-1, 1]) {
     const edge = (q: number, k = 1): P3 => { const x = pow(Math.sin(q), e) * W * k, y = pow(Math.cos(q), e) * H * k * (1 - 0.12 * Math.sin(q) * s * -1); return [s * 0.0325 + x, y - 0.002, 0.13 * (s * 0.0325 + x) ** 2 * 18] }
-    b.loft(25, 6, (v, u) => { const o = edge(v * TAU), q = u * TAU, r = 1 + (Math.cos(q) * 0.0013) / W; return [s * 0.0325 + (o[0] - s * 0.0325) * r, o[1] * r, o[2] + Math.sin(q) * 0.0012] }, look)
+    b.loft(fine === 1 ? 49 : 25, 8, (v, u) => { const o = edge(v * TAU), q = u * TAU, r = 1 + (Math.cos(q) * 0.0011) / W; return [s * 0.0325 + (o[0] - s * 0.0325) * r, o[1] * r, o[2] + Math.sin(q) * 0.0012] }, look)
     if (dark) b.loft(5, 17, (v, u) => { const o = edge(u * TAU, v); return [o[0], o[1], o[2] - 0.0006] }, { c: 0x0a0b0d, tint: 0, rough: 0.06 })
-    b.tube([[s * 0.057, 0.008, 0.0075], [s * 0.066, 0.008, 0.012], [s * 0.071, 0.007, 0.03], [s * 0.0735, 0.005, 0.095], [s * 0.0735, -0.012, 0.115]], 0.0013, look, 4)
+    // Fasten at the rim, clear the widest point of the temple, then hook
+    // behind the ear. The fit matrix takes its length from the ear landmark.
+    const hinge = edge(s * 1.21)
+    b.tube([hinge, [s*.064,.007,.011], [s*.069,.007,.018], [s*.075,.006,.04], [s*.078,.005,.075], [s*.078,.004,.105], [s*.077,.003,.121], [s*.076,-.004,.13], [s*.075,-.021,.142]], .00155, look, 8)
+    if (fine === 1) {
+      b.box(.004, .0045, .006, .6, { tint: 0, c: 0x806f54, rough: .28 }, [s*.066,.007,.014])
+      b.tube([[s*.009, .001, .001], [s*.009,-.003,.005], [s*.008,-.006,.007]], .001, { tint: 0, c: 0xb9a788, rough: .26 })
+      b.box(.0016, .006, .004, .9, { tint: 0, c: 0x684d40, rough: .52 }, [s*.008,-.006,.007])
+    }
   }
   return b.tube([[-0.0095, 0.003, 0.001], [-0.004, 0.006, -0.0015], [0.004, 0.006, -0.0015], [0.0095, 0.003, 0.001]], 0.0012, look, 5)
 }
@@ -144,12 +156,23 @@ export interface Fit { kind: number; bone: number; m: Float64Array; hang: boolea
 export function fit(kind: Prop, b: Body): Fit {
   const id = PROPS.indexOf(kind), of = (n: Bone) => BONES.indexOf(n), [ex, top, brow, eye] = b.face, H = b.head, T = b.torso, J = b.joints
   const place = (bone: Bone, sx: number, sy: number, sz: number, x: number, y: number, z: number, hang = false): Fit => ({ kind: id, bone: of(bone), m: Float64Array.of(sx, 0, 0, x, 0, sy, 0, y, 0, 0, sz, z), hang })
-  if (HATS.includes(kind) || kind === 'agal' || kind === 'phones') {
+  if (kind === 'phones') {
+    // Fit the cups at ear height and compress the padding at the crown.
+    const cy = b.ear?.[0] ?? eye - .022, sy = (top - cy + .003) / (1.27 + .42)
+    const sx = clamp((b.ear?.[4] ?? at(H, eye, 1) + .008) - .005, .068, .093)
+    return place('head', sx, sy, .105, 0, cy + .42 * sy, (b.ear?.[1] ?? 0) - .005)
+  }
+  if (HATS.includes(kind) || kind === 'agal') {
     const y = brow + 0.022, z0 = at(H, y, 2), z1 = at(H, y, 5)
     return place('head', at(H, y, 1) + 0.002, top - y, (z1 - z0) / 2 + 0.003, 0, y, (z0 + z1) / 2)
   }
   switch (kind) {
-    case 'glasses': case 'shades': return place('head', ex / 0.0325, ex / 0.0325, 1, 0, eye + 0.001, at(H, eye - 0.004, 3) - 0.0045)
+    case 'glasses': case 'shades': {
+      const z = at(H, eye - .004, 3) - .007
+      const sx = clamp(Math.max(ex / .0325, ((b.ear?.[4] ?? .085) - .007) / .078), .94, 1.11)
+      const length = clamp((b.ear?.[1] ?? z + .119) - z, .093, .153)
+      return place('head', sx, ex / .0325, length / .119, 0, eye + .001, z)
+    }
     case 'studs': { const e = b.ear ?? [eye - 0.01, 0, 0.03, 0.02, 0.09], y = e[0] - e[2] * 0.84; return place('head', at(H, y, 1) + 0.009, 1, 1, 0, y, e[1] - 0.008) }
     case 'pack': { const y = J.pit[1] - 0.035; return place('chest', 0.95, 0.95, 0.95, 0, y, Math.max(at(T, y, 4), at(T, y + 0.15, 4)) + 0.082) }
     case 'sling': { const y = J.hipR[1] - 0.02; return place('pelvis', 1, 1, 1, at(T, y, 2) + 0.035, y, 0.03) }

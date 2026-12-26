@@ -69,9 +69,9 @@ export function describe(l: number, m: SurfaceMeta, rough = 0.9) {
 }
 
 /** Decode and upload the fixed surfaces. Call once, before the first world is shown. Relief may be coarser than colour. */
-export async function loadSurfaces(gl: THREE.WebGLRenderer, size = 1024, relief = size) {
+export async function loadSurfaces(gl: THREE.WebGLRenderer, size = 1024, relief = size, local = true) {
   if (stack) return
-  stack = new Stack(size, LAYERS, { bumps: relief })
+  stack = new Stack(size, local ? LAYERS : SURFACES.length, { bumps: relief })
   const imgs = await Promise.all(SURFACES.map((n) => image(baseUrl(n))))
   stack.fill(gl, SURFACES.map((n, l) => { describe(l, M[n] as SurfaceMeta, FEEL[n]?.[1]); return { layer: l, img: imgs[l], bump: FEEL[n]?.[0] ?? 1 } }))
   surf.uSurf.value = stack.color.texture

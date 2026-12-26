@@ -5,6 +5,8 @@ description: Make short 3D videos with optional narration (explainers, comic sto
 
 # 3D story videos
 
+For a new interior, an invented exterior, a built set or detailed environment textures, follow [Building environments](references/environments.md). Start with the small set in the guide and test the camera path before detailing the surfaces.
+
 If both a staged product film and a silent exploded diagram of three layers (`sift-three-video`) fit, ask which view the user wants and wait unless they already chose or delegated. Asset, character and texture work can support the same film.
 
 A film is one script file. The kit builds the street from map data (or a studio), puts people and things in it, films every shot frame by frame and mixes voices, music and noises. `kit` is `scripts/kit` in the folder of this skill; run it from the folder where the film should be. `kit doctor` says what is missing (Node 22+, Playwright headless Chromium, ffmpeg and ffprobe).
@@ -57,6 +59,8 @@ Review motion at the delivery aspect ratio. Check framing, occlusion and text pl
 
 For moving subjects, use 24 fps or higher for delivery. Render a short representative shot at the requested size before committing to a long export. Inspect consecutive frames of speech, motion and detailed surfaces. Run `kit motion output.mp4 --cuts 2.5,6 --strips review` with actual cut times in seconds. Investigate flags in context; a clean report does not guarantee smooth motion. If the machine is constrained, shorten the test or reduce concurrency before changing delivery quality.
 
+For close-ups, prop handling and cuts on movement, follow the [shot review guide](references/shot-review.md). Check the first two frames of each take, the most extreme poses and the release of each gesture. Recheck other shots that share a changed rig, shader or preset.
+
 ## Voices
 
 Follow the [shared audio guidance](../../../skills/content-creation-skill/references/video-audio.md) for all films, including drafts and episodes.
@@ -73,7 +77,7 @@ Follow the [shared audio guidance](../../../skills/content-creation-skill/refere
 3. Set `voice: { service: 'edge', name: 'en-GB-SoniaNeural' }` for a narrator, or use `service: 'elevenlabs'` with the approved voice ID. Give each speaking character a matching field, e.g. `"voice": { "edge": "en-US-AriaNeural" }`. Run `kit check film.mjs`.
 4. Only after approval add `--online-voices` to `kit draft` or `kit render`. Without that flag even a configured film uses captions only. Contact sheets always skip speech.
 
-Before recording, follow the [dialogue checks](references/dialogue-checks.md) for casting, quota and timing. Keep the cast and all production choices with the film. Reuse verified recordings in `voices/` when the text, voice, model and settings match. To attach a local recording to a line, set `audio` to its path relative to the film directory. This plays in both draft and render without an online call. Omit `audio` for a silent version. Use `by` for the actor whose mouth should move; leave it out for off-screen narration. Mouth opening follows speech energy and does not model individual speech sounds.
+Before recording, follow the [dialogue checks](references/dialogue-checks.md) for casting, quota and timing. Keep the cast and all production choices with the film. Reuse verified recordings in `voices/` when the text, voice, model and settings match. To attach a local recording to a line, set `audio` to its path relative to the film directory. This plays in both draft and render without an online call. Omit `audio` for a silent version. Use `by` for the actor whose mouth should move; leave it out for off-screen narration. Speech energy drives the jaw, and frequency balance gives approximate lip rounding. Neither identifies phonemes.
 Never use a voice cloned from a real person without that person's agreement.
 
 ## Rules

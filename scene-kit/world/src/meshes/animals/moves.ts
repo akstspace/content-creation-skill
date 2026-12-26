@@ -32,9 +32,9 @@ function turn(rig: Rig, bone: number, parent: THREE.Matrix4, rx = 0, ry = 0, rz 
 }
 
 /** Part of a leg: turned by `a` in side view so that it starts at a place given as height and place along the body. */
-function part(out: THREE.Matrix4, parent: THREE.Matrix4, from: [number, number], to: [number, number], a: number, dx = 0) {
+function part(out: THREE.Matrix4, parent: THREE.Matrix4, from: [number, number], to: [number, number], a: number, stretch = 1) {
   const c = Math.cos(a), s = Math.sin(a)
-  L.set(1, 0, 0, dx, 0, c, -s, to[0] - (c * from[0] - s * from[1]), 0, s, c, to[1] - (s * from[0] + c * from[1]), 0, 0, 0, 1)
+  L.set(1, 0, 0, 0, 0, c * stretch, -s * stretch, to[0] - stretch * (c * from[0] - s * from[1]), 0, s * stretch, c * stretch, to[1] - stretch * (s * from[0] + c * from[1]), 0, 0, 0, 1)
   out.multiplyMatrices(parent, L)
 }
 const ang = (a: [number, number], b: [number, number]) => Math.atan2(b[1] - a[1], b[0] - a[0])
@@ -47,24 +47,31 @@ function reach(leg: Leg, bone: number, parent: THREE.Matrix4, hipY: number, hipZ
   const ct = Math.cos(tilt), st = Math.sin(tilt), hy = c[0] - d[0], hz = c[1] - d[1]
   C[0] = soleY + ct * hy - st * hz; C[1] = soleZ + st * hy + ct * hz
   let dy = C[0] - A[0], dz = C[1] - A[1], g = Math.hypot(dy, dz)
-  const most = (lu + ll) * 0.9995, least = Math.abs(lu - ll) * 1.02 + 1e-5
+  // Let the shoulder slide inside the trunk before stretching the two links.
+  // This keeps the planted sole fixed even near full extension.
+  const length = lu + ll, slide = Math.min(length * 0.09, Math.max(0, g - length * 0.995))
+  if (slide) { A[0] += dy * slide / g; A[1] += dz * slide / g; g -= slide; dy = C[0] - A[0]; dz = C[1] - A[1] }
+  const stretch = Math.min(1.14, Math.max(1, g / (length * 0.9995)))
+  const most = length * stretch * 0.9995, least = Math.abs(lu - ll) * 1.02 + 1e-5
   if (g > most) { C[0] = A[0] + (dy / g) * most; C[1] = A[1] + (dz / g) * most; dy = C[0] - A[0]; dz = C[1] - A[1]; g = most }
   if (g < least) { const k = least / (g || 1e-6); C[0] = A[0] + dy * k; C[1] = A[1] + dz * k; dy = C[0] - A[0]; dz = C[1] - A[1]; g = least }
   // The joint stays on the side where it is when the animal stands.
   const side = Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) || 1
-  const k = Math.min(1, Math.max(-1, (lu * lu + g * g - ll * ll) / (2 * lu * g))), t = Math.atan2(dz, dy) - side * Math.acos(k)
-  J[0] = A[0] + Math.cos(t) * lu; J[1] = A[1] + Math.sin(t) * lu
-  part(M[bone], parent, a, A, t - ang(a, b)); part(M[bone + 1], parent, b, J, ang(J, C) - ang(b, c)); part(M[bone + 2], parent, c, C, tilt)
+  const span = g / stretch, k = Math.min(1, Math.max(-1, (lu * lu + span * span - ll * ll) / (2 * lu * span))), t = Math.atan2(dz, dy) - side * Math.acos(k)
+  J[0] = A[0] + Math.cos(t) * lu * stretch; J[1] = A[1] + Math.sin(t) * lu * stretch
+  part(M[bone], parent, a, A, t - ang(a, b), stretch); part(M[bone + 1], parent, b, J, ang(J, C) - ang(b, c), stretch); part(M[bone + 2], parent, c, C, tilt)
 }
 
 /** Foot over a stride: on the ground it goes back with the ground, then swings forward. Returns place, height and tilt. */
 const F = [0, 0, 0]
 function stride(t: number, duty: number, step: number, lift: number, roll: number) {
   t -= Math.floor(t)
-  if (t < duty) { const u = t / duty; F[0] = (u - 0.5) * step * duty; F[1] = 0; F[2] = -roll * (0.35 - u) * (u > 0.7 ? 1 + (u - 0.7) * 4 : 1) * 0.6 } else {
-    const u = (t - duty) / (1 - duty), k = u * u * (3 - 2 * u)
-    F[0] = (0.5 - k) * step * duty; F[1] = Math.sin(Math.PI * Math.min(1, u * 1.05)) * lift; F[2] = roll * Math.sin(Math.PI * u) * 1.1
-  }
+  // Smooth the forward motion in ground space. In body space the foot still
+  // travels backwards at walking speed at both ends of the swing.
+  const u = Math.max(0, (t - duty) / (1 - duty)), arc = 16 * u * u * (1 - u) * (1 - u)
+  F[0] = step * (t - duty * 0.5 - u * u * (3 - 2 * u))
+  F[1] = arc * lift
+  F[2] = arc * roll * (u - 0.7)
   return F
 }
 
@@ -94,7 +101,8 @@ function trunk(parent: THREE.Matrix4, at: [number, number, number], y: number, z
 
 function birdPose(rig: Rig, a: Act, wob: number) {
   const at = rig.at[B.body] ?? ORIGIN, w = a.walk, high = rig.legs[0]?.at[1][0] ?? 0
-  const body = trunk(root, at, -a.sink + Math.abs(Math.sin(wob)) * w * rig.high * 0.018, 0, a.pitch, a.bank + Math.sin(wob) * w * 0.05, Math.sin(wob) * w * 0.04)
+  const open = rig.span > 0.01 ? a.open : 0
+  const body = trunk(root, at, -a.sink - Math.cos(wob) ** 2 * w * rig.high * 0.025 - open * a.flap * rig.high * 0.035, 0, a.pitch, a.bank + Math.sin(wob) * w * 0.05, Math.sin(wob) * w * 0.04)
   M[B.body].copy(body)
   const chest = turn(rig, B.chest, body)
   // Three joints share the bending; the head keeps its own angle to the horizon.
@@ -103,20 +111,20 @@ function birdPose(rig: Rig, a: Act, wob: number) {
   turn(rig, B.head, n3, -a.head, -a.side * 0.45, a.roll)
   const t = turn(rig, B.tail, body, a.tail, a.wag, 0); M[B.tail2].copy(t); M[B.tail3].copy(t)
   for (const s of [0, 1]) {
-    const k = s ? -1 : 1, o = Math.max(0.001, a.open), shut = Math.max(0.001, 1 - a.open * 1.35)
-    turn(rig, B.foldR + s, body, 0, 0, k * a.open * 0.3, shut, !!s)
-    const arm = turn(rig, B.armR + s, body, 0, 0, k * a.flap, o, !!s)
-    turn(rig, B.handR + s, arm, 0, 0, k * a.hand, 1, !!s)
+    const k = s ? -1 : 1, o = Math.max(0.001, open), shut = Math.max(0.001, 1 - open * open)
+    turn(rig, B.foldR + s, body, 0, 0, k * open * 0.3, shut, !!s)
+    // Sweep primaries aft on recovery; the wrist lags behind the arm.
+    const sweep = (1 - open) * 0.85 + Math.max(0, -a.hand) * 0.45
+    const arm = turn(rig, B.armR + s, body, 0, -k * sweep, k * a.flap, o, !!s)
+    turn(rig, B.handR + s, arm, 0, -k * sweep * 0.6, k * a.hand, 1, !!s)
     const leg = rig.legs[0], b = B.legs + s * 3
     if (!leg) { M[b].copy(body); M[b + 1].copy(body); M[b + 2].copy(body); continue }
-    if (a.tuck > 0.5) {
-      // In flight they trail under the tail, folded.
-      const h = leg.at[0]
-      part(M[b], body, h, [h[0] + high * 0.42, h[1] + high * 0.2], 1.2); part(M[b + 1], body, leg.at[1], [h[0] - high * 0.1, h[1] + high * 0.55], 1.35); part(M[b + 2], body, leg.at[2], [h[0] - high * 0.2, h[1] + high * 1.4], 1.3)
-      continue
-    }
-    const f = stride(a.stride + s * 0.5, 0.62, a.step, high * 0.42, 0.9), d = leg.at[3]
-    reach(leg, b, root, -a.sink, 0, d[0] + f[1] * w, d[1] + f[0] * w, f[1] > 0 ? f[2] * w * 0.8 : 0)
+    const f = stride(a.stride + s * 0.5, 0.62, a.step, high * 0.42, 0.9), d = leg.at[3], h = leg.at[0]
+    const tuck = open * a.tuck, grounded = 1 - tuck
+    p.set(k * leg.x, h[0], h[1]).applyMatrix4(body).applyMatrix4(L2.copy(root).invert())
+    // Keep the knee and ankle connected throughout takeoff and landing.
+    reach(leg, b, root, p.y - h[0], p.z - h[1], (d[0] + f[1] * w) * grounded + (p.y - high * 0.48) * tuck,
+      (d[1] + f[0] * w) * grounded + (p.z + high * 1.28) * tuck, f[2] * w * grounded - 2.85 * tuck)
   }
 }
 
@@ -125,13 +133,17 @@ const BEAT = [0.25, 0.75, 0, 0.5]
 function beastPose(rig: Rig, a: Act, wob: number) {
   const H = rig.legs[2].at[0], w = a.walk, h = rig.high, sit = a.sit, down = a.tuck
   // Sitting: the hindquarters sink and the breast stays up. Lying: everything goes down onto the folded legs.
-  const drop = a.sink + down * h * 0.56, lean = a.pitch + sit * 0.62
+  const drop = a.sink + down * h * (rig.curlTail ? 0.425 : 0.56), lean = a.pitch + sit * (rig.curlTail ? 0.51 : 0.62)
   const body = trunk(root, [0, H[0], H[1]], -drop - sit * H[0] * 0.62 + Math.sin(wob * 2 + 0.6) * w * h * 0.012, 0, lean, a.bank + Math.sin(wob) * w * 0.025 + down * 0.12, Math.sin(wob) * w * 0.035)
   M[B.body].copy(body)
   const chest = turn(rig, B.chest, body, sit * 0.1, -Math.sin(wob) * w * 0.07 - a.side * 0.12, -Math.sin(wob) * w * 0.02)
   const neck = turn(rig, B.neck, chest, -a.neck - lean * 0.45 + Math.sin(wob * 2) * w * 0.03, -a.side * 0.5, 0); M[B.nape].copy(neck); M[B.throat].copy(neck)
   turn(rig, B.head, neck, -a.head - lean * 0.45 - Math.sin(wob * 2) * w * 0.03, -a.side * 0.5, a.roll)
-  const t = turn(rig, B.tail, body, a.tail - lean, a.wag * 0.5, 0), t2 = turn(rig, B.tail2, t, a.tail * 0.5, a.wag * 0.7, 0); turn(rig, B.tail3, t2, 0, a.wag * 0.9, 0)
+  // The tail points along +Z: negative pitch lifts it. Sweep it around the flank at rest.
+  const rest = rig.curlTail ? Math.min(1, sit + down) : 0, lift = rig.curlTail ? -a.tail * 1.48 : a.tail
+  const t = turn(rig, B.tail, body, lift - lean - rest * 0.22, a.wag * 0.5 + rest * 0.68)
+  const t2 = turn(rig, B.tail2, t, lift * 0.5 - rest * 0.16, a.wag * 0.7 + rest * 1.1)
+  turn(rig, B.tail3, t2, rig.curlTail ? a.tail * 0.52 : 0, a.wag * 0.9 + rest * 0.9)
   for (const b of [B.foldR, B.foldL, B.armR, B.armL, B.handR, B.handL]) M[b].copy(body)
   const inv = L2.copy(root).invert()
   for (let i = 0; i < 4; i++) {
@@ -144,6 +156,12 @@ function beastPose(rig: Rig, a: Act, wob: number) {
     if (sit) { if (hind) { D[1] += -sit * h * 0.42; tilt += -sit * 1.15 } else D[1] += sit * h * 0.2 }
     if (down) { D[1] += down * (hind ? -h * 0.36 : h < 1 ? -h * 0.36 : -h * 0.02 - (i ? 0 : h * 0.12)); tilt += down * (hind ? -1.25 : h < 1 ? 0.25 : 1.45); // cats and dogs stretch their forelegs, cattle fold them
       D[0] += down * h * (hind ? 0.02 : 0.05) }
+    if (rig.curlTail && hind && rest) {
+      // Bring the hock back and tuck the knee against the belly.
+      D[1] = d[1] + f[0] * w - rest * h * 0.31
+      tilt = f[2] * w + rest * 0.64
+      D[0] = d[0] + f[1] * w + rest * 0.014
+    }
     reach(leg, B.legs + i * 3, root, hy, hz, D[0], D[1], tilt)
     // Folded legs sink into the flank, or their upper ends would stick out of the skin that no longer bends with them.
     if (down) { IN.makeTranslation(-leg.x * down * (hind && h < 1 ? 0.25 : 0.62), 0, 0); for (const b of [0, 1]) M[B.legs + i * 3 + b].multiply(IN) }
