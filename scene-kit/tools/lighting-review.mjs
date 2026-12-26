@@ -6,12 +6,10 @@ import { mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { character } from '../kit/load.mjs'
 import { mediaTool } from '../kit/programs.mjs'
-import { mayStart } from '../kit/resources.mjs'
 import { launch, open, serve, KIT, LIB } from '../kit/stage.mjs'
 
 const out = resolve(process.argv[2] ?? join(KIT, 'out/lighting'))
 const actor = character('kofi', KIT)
-mayStart(KIT)
 mkdirSync(out, { recursive: true })
 const server = await serve()
 let browser

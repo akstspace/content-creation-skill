@@ -2,12 +2,12 @@
 //   node tools/audit.mjs [--only id,id] [--out cache/audit/now] [--seconds 40] [--no-pictures]      STAGE=<folder> audits another build
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { mayStart } from '../kit/resources.mjs'
 import { KIT, launch, open, serve } from '../kit/stage.mjs'
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1] }, only = arg('only')?.split(','), out = resolve(arg('out', join(KIT, 'cache/audit/now'))), seconds = Number(arg('seconds', 40)), pictures = !process.argv.includes('--no-pictures')
 const all = readFileSync(join(KIT, 'tools/audit-places.txt'), 'utf8').trim().split('\n').map((l) => l.split('|')).map(([id, place, name]) => ({ id, place, name })), todo = all.filter((p) => !only || only.some((o) => p.id === o || p.id.startsWith(`${o}-`)))
-mkdirSync(out, { recursive: true }); const { jobs } = mayStart(out), s = await serve(), results = [], t0 = Date.now()
-await Promise.all(Array.from({ length: Math.min(jobs, todo.length) }, async () => { for (let q; (q = todo.shift()); ) { const b = await launch(), errors = []
+mkdirSync(out, { recursive: true }); const s = await serve(), results = [], t0 = Date.now()
+for (const q of todo) {
+  const b = await launch(), errors = []
   try {
     const map = join(KIT, 'cache/maps', q.place); mkdirSync(map, { recursive: true })
     const p = await open(b, s.url, { place: q.place, size: [800, 450], map, name: q.id }); p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => m.type() === 'error' && !/503|Failed to load/.test(m.text()) && errors.push(m.text().slice(0, 200)))
@@ -46,7 +46,8 @@ await Promise.all(Array.from({ length: Math.min(jobs, todo.length) }, async () =
     }, [q.place, seconds])
     if (pictures) for (const [n, js] of ['S.shoot({ d: 2, s: S.pavement("right", 2), y: 1.65 }, { d: 24, s: S.pavement("right", 24) * 0.6, y: 1.9 }, 58)', 'S.shoot({ d: 6, s: S.pavement("left", 6) * 0.9, y: 1.7 }, { d: 12, s: 9, y: 3.2 }, 60)', 'S.shoot({ d: -14, s: -3, y: 15 }, { d: 30, s: 2, y: 1 }, 55)'].entries()) { await p.evaluate((js) => { (0, eval)(js); for (let i = 0; i < 20; i++) S.step(i === 19) }, js); await p.screenshot({ path: join(out, `${q.id}-${n}.jpg`), type: 'jpeg', quality: 86 }) }
     results.push({ ...q, ...r, errors: [...new Set(errors)].slice(0, 4) }); console.log(q.id.padEnd(14), r.looks.padEnd(16), Object.entries(r.found).map(([k, v]) => `${k} ${v.cases}`).join(', ') || 'clean', errors.length ? `ERRORS ${errors[0].slice(0, 80)}` : '')
-  } catch (e) { results.push({ ...q, failed: e.message.slice(0, 200) }); console.log(q.id, 'FAILED', e.message.slice(0, 120)) } finally { await b.close() } } }))
+  } catch (e) { results.push({ ...q, failed: e.message.slice(0, 200) }); console.log(q.id, 'FAILED', e.message.slice(0, 120)) } finally { await b.close() }
+}
 s.close(); const f = join(out, 'report.json'), order = new Map(all.map((q, i) => [q.id, i])); results.sort((a, b) => order.get(a.id) - order.get(b.id)); writeFileSync(f, JSON.stringify(results, null, 1))
 const sum = {}; for (const r of results) for (const [k, v] of Object.entries(r.found ?? {})) { const q = (sum[k] ??= { cases: 0, places: 0 }); q.cases += v.cases; q.places++ }
 console.log(`\n${results.length} places in ${((Date.now() - t0) / 1000).toFixed(0)} s, ${results.filter((r) => r.found && !Object.keys(r.found).length && !r.errors.length).length} clean\n${Object.entries(sum).sort((a, b) => b[1].cases - a[1].cases).map(([k, v]) => `${String(v.cases).padStart(4)} ${k} (${v.places} places)`).join('\n')}\n${f}`)

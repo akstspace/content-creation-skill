@@ -7,7 +7,6 @@ import { fileURLToPath } from 'node:url'
 import { FACTS, castFor, faults } from './cast.mjs'
 import { hasAnimalRig } from './animal-rig.mjs'
 import { character, characters, find, library, models, search, suggest } from './load.mjs'
-import { mayStart, resources } from './resources.mjs'
 import { HERE, KIT, LIB, STAGE, landmarks } from './stage.mjs'
 
 const HELP = `kit <command>            paths are taken from the folder you are in
@@ -47,9 +46,8 @@ Films
   sheet <film.mjs>           three stills of every shot; look at it before going on
   frames <film.mjs>          inspect one shot as full-size PNGs   --only shot --at 0,7-12,42
   draft <film.mjs>           small and fast, with sound      render <film.mjs>   the real one
-                             --only shot,shot   --vertical   --square   --jobs 3
+                             --only shot,shot   --vertical   --square   --jobs N (default 1)
                              --online-voices (only after the user has said yes: the words of the film leave this computer)
-  resources                  memory, disk and load right now, and how much may run at once. Ask before anything heavy
   doctor                     is everything installed`
 
 const [cmd = 'help', ...rest] = process.argv.slice(2), opts = {}, words = [], FLAGS = ['json', 'materials', 'moves', 'look', 'vertical', 'square', 'keep', 'flat', 'force', 'again', 'online-voices']
@@ -144,12 +142,6 @@ const DO = {
     const f = resolve('films', name, 'film.mjs'); if (existsSync(f)) stop(`${f} exists already`); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, readFileSync(from, 'utf8').replaceAll('FILM_NAME', name)); say({ file: f }, `${f}\nNext: kit check ${join('films', name, 'film.mjs')}, then kit sheet`)
   },
   async check() { const { check } = await import('./check.mjs'), r = await check(film()); say(r, [...r.errors.map((e) => `WRONG  ${e}`), ...r.warnings.map((e) => `look   ${e}`), r.errors.length ? `${r.errors.length} to put right` : `Fine to render, about ${r.seconds} s of film`].join('\n')); if (r.errors.length) process.exitCode = 1 },
-  resources() {
-    const r = resources(), system = r.systemFreeGB > r.memoryFreeGB ? ` (${r.systemFreeGB} GiB system-wide)` : ''
-    say(r, [`${r.memoryFreeGB} GiB memory available${system}, ${r.diskFreeGB} GiB disk free, load ${r.load} with ${r.processors} processors`,
-      `browsers of the kit: ${r.browsersRunning} at work, at most ${r.browsersAtMost} at once, ${r.stop.length ? 0 : r.jobs} now`,
-      ...r.stop.map((s) => `STOP   ${s}`), ...r.slow.map((s) => `note   ${s}`), r.stop.length ? 'Do not render now. Tell the user.' : 'Fine to render'].join('\n'))
-  },
   async motion() {
     const child = spawn(process.execPath, [join(HERE, 'motion-review.mjs'), ...rest], { stdio: 'inherit' })
     process.exitCode = await new Promise((ok, no) => { child.once('error', no); child.once('close', code => ok(code ?? 1)) })
@@ -170,7 +162,7 @@ const DO = {
 }
 async function run(...more) {
   const f = film(), { check } = await import('./check.mjs'), r = await check(f); for (const e of r.errors) console.error(`WRONG  ${e}`); if (r.errors.length && !opts.force) { console.error('Nothing was rendered. Put these right first.'); process.exitCode = 1; return } for (const e of r.warnings) console.error(`look   ${e}`)
-  const p = spawn(process.execPath, [join(HERE, 'render.mjs'), f, ...more, ...['only', 'jobs'].flatMap((k) => (opts[k] ? [`--${k}`, String(opts[k])] : [])), ...['vertical', 'square', 'keep', 'force', 'online-voices'].flatMap((k) => (opts[k] ? [`--${k}`] : []))], { stdio: 'inherit' }); process.exitCode = await new Promise((ok) => p.on('close', ok))
+  const p = spawn(process.execPath, [join(HERE, 'render.mjs'), f, ...more, ...['only', 'jobs'].flatMap((k) => (opts[k] !== undefined ? [`--${k}`, String(opts[k])] : [])), ...['vertical', 'square', 'keep', 'online-voices'].flatMap((k) => (opts[k] ? [`--${k}`] : []))], { stdio: 'inherit' }); process.exitCode = await new Promise((ok) => p.on('close', ok))
 }
-try { if (['scout', 'views', 'texture'].includes(cmd) || (cmd === 'character' && ['sheet', 'faces'].includes(words[0]))) mayStart(process.cwd(), opts.force)
+try {
   if (!DO[cmd]) stop(`There is no command "${cmd}".\n\n${HELP}`); await DO[cmd]() } catch (e) { console.error(opts.json ? JSON.stringify({ error: e.message }) : e.message); process.exitCode = 1 }

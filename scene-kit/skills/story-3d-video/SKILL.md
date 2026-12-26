@@ -36,12 +36,11 @@ Do this once per task, before planning, and plan with what you find. Details and
 
 ```sh
 kit doctor        # programs and optional picture maker
-kit resources     # memory, disk, load, and how much may run at once. Again before every sheet, draft and render
 kit character list; ls films characters models textures 2>/dev/null   # what earlier work left to build on
 ```
 
-- `STOP` from `kit resources` means stop: do not render, tell the user what is short.
-- **One heavy command at a time.** The kit shares out browsers by itself; more commands at once only wait or choke the computer.
+- **Assess the machine before heavy work.** Check CPU availability, usable RAM, graphics acceleration, load and free space for output and temporary files. Account for VM, container and process limits in the environment where the renderer will run. Reassess after an interruption or a change in workload. See [machine guidance](references/resources.md).
+- **Start with one worker.** Coordinate with other agents and check for existing renders before starting another. Scene Kit defaults to `--jobs 1` and leaves concurrency decisions to the operator. Increase it only after measuring a representative shot. Preserve the requested delivery settings.
 - Cheapest first: `check` (a second), `sheet --only` one shot, whole `sheet`, `draft`, `render`. Never use a dearer step to find what a cheaper one shows.
 
 ## Steps

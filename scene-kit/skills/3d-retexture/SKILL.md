@@ -22,7 +22,7 @@ A sticker's `x` is metres to the right, as you look at that side, from the middl
 
 Also: `part: 'seat'` (names: `kit views`), `amount` 0 to 1, `bump` 0 to 2, `uv: true` to follow the model's own layout, `all: true` to paint tyres and lights of a vehicle too. The same look on many things: keep it in a `const`.
 
-Before `views`, `texture`, `scout`, `character sheet` or a render: `kit resources`. `STOP` means do not start, tell the user. One such command at a time.
+Before generating views or textures, assess available CPU, graphics, RAM and disk in the render environment. Allow space for decoded maps and temporary files. Start with one job. See [machine guidance](../story-3d-video/references/resources.md).
 
 ## Which way
 
