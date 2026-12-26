@@ -89,7 +89,7 @@ streetSolid.onBeforeCompile = (s, gl) => {
       #endif
       if (extra.w < -.5) vLit = signal(int(.5 - extra.w), fract(uTime / ${f(CYCLE.length)} + beat) * ${f(CYCLE.length)}, vExtra.x);`)
   s.fragmentShader = s.fragmentShader
-    .replace('#include <common>', '#include <common>\nuniform sampler2D uDecal, uNoise; varying vec4 vExtra; varying vec2 vSpot; varying float vLit; flat varying vec3 vOwn, vEye;')
+    .replace('#include <common>', '#include <common>\nuniform sampler2D uDecal, uNoise; uniform float uWetness; varying vec4 vExtra; varying vec2 vSpot; varying float vLit; flat varying vec3 vOwn, vEye;')
     .replace('vec2 kp = kitUv()', 'vec2 kp = vExtra.xy')
     .replace('#include <alphamap_fragment>', `
       // The ground leaves no depth behind, so what lies below it has to know by itself where it can be seen through the hole.
@@ -130,7 +130,7 @@ streetSolid.onBeforeCompile = (s, gl) => {
         } else if (has && kl >= ${layer('stucco')} && kl <= ${layer('concrete')}) diffuseColor.rgb *= 1. - .3 * smoothstep(.5, .75, nz.b + (age - .5) * .1);
         // Dirt: splashed up from the pavement, washed down in streaks, packed into corners, dust on what lies flat
         float shut = smoothstep(.66, .2, vExtra.z), dust = smoothstep(.55, .95, vOn.y) * (.12 + mott * .4), run = smoothstep(.06, .24, -smear) * .3;
-        float dirt = foot * .54 + smoothstep(.75, .0, vOp.y) * .12 + shut * (.34 + age * .22) + max(dust, 0.) + run * (.5 + age * .5);
+        float dirt = foot * .54 + smoothstep(.75, .0, vOp.y) * .12 + shut * (.34 + age * .22) + max(dust, 0.) * (1. - uWetness) + run * (.5 + age * .5);
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.088, .076, .06), vec3(.15, .135, .112), nz.g), clamp(dirt, 0., .8));
         if (vOn.y > .72 && vOp.y > .4 && vExtra.z > .55 && vExtra.w < .5) { // pigeons
           vec2 cq = vOp.xz / .15 + vSpot * 41., ci = floor(cq); vec3 h = fract(sin(vec3(dot(ci, vec2(12.7, 31.1)), dot(ci, vec2(26.9, 18.3)), dot(ci, vec2(11.3, 41.7)))) * 4375.85);
@@ -139,7 +139,16 @@ streetSolid.onBeforeCompile = (s, gl) => {
         }
         bare = max(bare, clamp(dirt, 0., .7));
       }`)
-    .replace('#include <normal_fragment_begin>', 'roughnessFactor = clamp(mix(roughnessFactor + (smear * .5 + mott) * .26 * step(-.5, vExtra.w), .92, bare * .85), .05, 1.); metalnessFactor *= 1. - bare * .8;\n#include <normal_fragment_begin>')
+    .replace('#include <normal_fragment_begin>', `
+      roughnessFactor = clamp(mix(roughnessFactor + (smear * .5 + mott) * .26 * step(-.5, vExtra.w), .92, bare * .85), .05, 1.);
+      metalnessFactor *= 1. - bare * .8;
+      // Exposed tops retain a film, vertical surfaces get rivulets and
+      // splashes. Leave LED and illuminated decal output independent.
+      float top = smoothstep(-.2, .8, vOn.y), splash = 1. - smoothstep(0., .38, vOp.y);
+      float wet = uWetness * step(-.5, vExtra.w) * saturate((.27 + .65 * top + .38 * splash + smear) * vExtra.z);
+      diffuseColor.rgb *= 1. - wet * (.14 + .26 * roughnessFactor) * (1. - metalnessFactor);
+      roughnessFactor = mix(roughnessFactor, min(roughnessFactor, .16 + .19 * bare + .08 * nz.g), wet);
+      #include <normal_fragment_begin>`)
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += shine;')
     .replace('#include <aomap_fragment>', `
       reflectedLight.indirectDiffuse *= vExtra.z;

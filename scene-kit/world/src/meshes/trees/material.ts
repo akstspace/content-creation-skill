@@ -147,9 +147,10 @@ foliage.onBeforeCompile = (s) => {
       if (trunk) {
         vec2 scale = vec2(vMat < 127.5 ? uWall[int(vMat - 63.5)].x : uSurfA[${matOf('bark') - 128}].x, 1.53);
         vec4 grain = textureGrad(uBarkDetail, vLuv * scale + vPhase, lx * scale, ly * scale);
-        float strength = 1. - smoothstep(3., 12., length(vViewPosition));
+        // Keep the bark relief on resolved stems, even through a long lens.
+        float strength = 1. - smoothstep(.012, .075, max(length(lx), length(ly)));
         float moss = grain.b * (.6 + .4 * gAo);
-        diffuseColor.rgb *= mix(1., grain.a * 1.07, strength) * (1. - uWetness * (.29 - .17 * grain.b));
+        diffuseColor.rgb *= mix(1., grain.a * 1.07, strength) * (1. - uWetness * (.38 - .17 * grain.b));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.29, .32, .18), moss * .52);
         grainSlope = (grain.rg * 2. - 1.) * (.46 * strength);
       }`)
@@ -172,7 +173,9 @@ foliage.onBeforeCompile = (s) => {
         vec3 through = m.diffuseColor * mix(vec3(1.05), vec3(1.5, 1.38, .4), gGreen) * (1. - lit) * (.5 + 1.8 * into);
         r.directDiffuse += l.color * RECIPROCAL_PI * (m.diffuseColor * lit * 1.15 * round + through * mix(round, 1., .4)) * mix(.5, 1., gAo);
         vec3 h = normalize(l.direction + V);
-        r.directSpecular += l.color * gGloss * gGloss * .1 * lit * pow(max(dot(normalize(gFacet + N * .4), h), 0.), 32.);
+        float glint = min(1., gGloss * gGloss) * .1 * lit;
+        float power = mix(32., 72., uWetness * gAo);
+        r.directSpecular += l.color * glint * (power / 32.) * pow(max(dot(normalize(gFacet + N * .4), h), 0.), power);
       }
       #undef RE_Direct
       #define RE_Direct RE_Direct_Plant`)

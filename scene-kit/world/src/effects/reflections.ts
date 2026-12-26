@@ -6,6 +6,8 @@ const { uVehicleCube: cube, uVehicleProbe: local } = vehicleProbe
 /** One local reflection for the shared vehicle materials. Call before the main
  * render, once the scene has moved. Pass the hero car as exclude when inside it. */
 export class ReflectionProbe {
+  constructor(private readonly resolution: 128 | 256 = 128) {}
+
   private target?: THREE.WebGLCubeRenderTarget
   private capture?: THREE.CubeCamera
   private frame = -1
@@ -20,7 +22,7 @@ export class ReflectionProbe {
     }
     if (!this.target) {
       if (!renderer.extensions.has('EXT_color_buffer_float') && !renderer.extensions.has('EXT_color_buffer_half_float')) return
-      this.target = new THREE.WebGLCubeRenderTarget(128, {
+      this.target = new THREE.WebGLCubeRenderTarget(this.resolution, {
         type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter,
       })
     }

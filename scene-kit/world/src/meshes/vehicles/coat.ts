@@ -53,7 +53,7 @@ const STREET = /* glsl */ `
   float hash1(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
   /** Share of a repeating gap a..b at p, blurred over w */
   float gaps(float p, float a, float b, float w) { float f = fract(p), m = (a + b) * .5, h = (b - a) * .5; return mix(smoothstep(h + w, h - w, abs(f - m)), b - a, smoothstep(.25, .8, w)); }
-  vec4 street(vec3 world, float rough) {
+  vec4 street(vec3 world, float rough, float coatDay) {
     vec3 d = vec3(world.x * vPose.y - world.z * vPose.x, world.y, world.x * vPose.x + world.z * vPose.y), s = vec3(uSunDir.x * vPose.y - uSunDir.z * vPose.x, uSunDir.y, uSunDir.x * vPose.x + uSunDir.z * vPose.y);
     bool afloat = vPose.z < -.5;
     float day = 1. - uNight, side = d.x < 0. ? -1. : 1., wide = afloat ? 17. : side > 0. ? 6.5 : 12.5, t = (wide - vOp.x * side) / max(abs(d.x), 2e-3);
@@ -84,8 +84,14 @@ const STREET = /* glsl */ `
     if (!afloat && d.y > .06) {
       float lod = log2(max(max(gw.x, gw.y) * 256. * .35, 1.));
       float n = textureLod(uNoise, g * .045 + vPose.w, 1.).r, leaf = textureLod(uNoise, g * .35, lod).g - .5;
-      float band = smoothstep(3.4, 1.4, abs(abs(g.x - .6) - 4.2)) * smoothstep(.04, .3, d.y), c = smoothstep(.52, .6, n + leaf * .5) * band * .85;
-      house = mix(house, vec3(.035, .05, .014) * (amb * 1.6 + uSunCol * day * (.5 + leaf)), c); hides = max(hides, c);
+      float band = (1. - smoothstep(1.4, 3.4, abs(abs(g.x - .6) - 4.2))) * smoothstep(.04, .3, d.y);
+      float c = smoothstep(.52, .6, n + leaf * .5) * band * mix(.85, .98, coatDay);
+      // Foliage above the roofline covers sky directly. Return straight colour
+      // so the later sky mix doesn't show phantom windows between the leaves.
+      float cover = c + (1. - c) * hides;
+      vec3 tree = vec3(.035, .05, .014) * (amb * 1.6 + uSunCol * day * (.5 + leaf));
+      house = mix(house, tree, mix(c, c / max(cover, 1e-4), coatDay));
+      hides = mix(max(hides, c), cover, coatDay);
     }
     if (d.y < 0.) {
       float tg = (max(vOp.y, .02) + (afloat ? .02 : 0.)) / max(-d.y, 1e-3); vec2 q = vOp.xz + d.xz * tg, e = max(abs(q) - vec2(.95, 2.1), 0.);
@@ -106,6 +112,9 @@ const LOOK = /* glsl */ `
   // Tyre grime travels with the rubber. Three full repeats close the seam at the bead chart's ends.
   vec4 grit = texture2D(uNoise, (fx == -6 ? vColor.rg * vec2(3., .8) : kp * 1.7) + cSeed);
   bool paint = vSurf.w < -.5;
+  // The studio has its own strip lights; keep their balance and the night response.
+  float coatDay = ((paint && fx < 0) || fx == -2) ? uTown * (1. - smoothstep(.08, .7, uNight)) : 0.;
+  float wetFace = uWetness * smoothstep(-.2, .3, vOn.y);
   if (fx >= 0) {
     // A quarter on top of the layer turns the grain by 90 degrees where the surface faces up.
     if (fract(vSurf.x) > .1 && abs(vOn.y) > max(abs(vOn.x), abs(vOn.z))) kp = kp.yx;
@@ -118,11 +127,15 @@ const LOOK = /* glsl */ `
     // Greys, blues and dark tones are metallic paints; white and bright signal colours are solid ones.
     float hi = max(cb.r, max(cb.g, cb.b)), lo = min(cb.r, min(cb.g, cb.b)), sat = (hi - lo) / max(hi, 1e-3);
     float met = (1. - smoothstep(.5, .7, hi)) * (1. - smoothstep(.7, .92, sat) * smoothstep(.12, .3, hi)) * (fx < 0 ? 1. : 0.);
+    // The light traverses the pigment twice. Deepen bright dyes most in their
+    // weak channels, before adding road dust and the colourless top reflection.
+    vec3 dye = cb / max(hi, 1e-3);
+    cb *= 1. - coatDay * smoothstep(.04, .48, hi) * (.08 + sat * (.58 - .29 * dye));
     // White lacquer swallows more light than paper does; without this a white car is one bright patch.
     cb *= 1. - .34 * smoothstep(.35, .8, dot(cb, vec3(.21, .72, .07)));
     float near = 1. - smoothstep(.0006, .0035, cw);
     vec2 cell = floor(kp * 1100.), r2 = fract(sin(vec2(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)))) * 43758.5453) - .5;
-    if (fx < 0) { slope = r2 * .16 * met * near; cCoat = 1.; cCoatR = own ? .14 : .197; wavy = (texture2D(uNoise, kp * 5.5).rg - .5) * .012; }
+    if (fx < 0) { slope = r2 * .16 * met * near; cCoat = 1.; cCoatR = (own ? .14 : .197) - .042 * coatDay; wavy = (texture2D(uNoise, kp * 5.5).rg - .5) * .012; }
     cb *= 1. + r2.x * .22 * met * near;
     if (vSurf.z > 1.5) {
       // Shut line: a dark slot, and panel edges that roll into it. Farther away it fades instead of breaking up into dots.
@@ -135,11 +148,11 @@ const LOOK = /* glsl */ `
     float dirt = max(0., -vSurf.w - (own ? 1. : 2.)) * 2.5, soil = .25 + 1. * cSeed * cSeed, up = max(vOn.y, 0.);
     float run = texture2D(uNoise, vec2(kp.x * 3.7, kp.y * .24) + cSeed).g;
     float film = (smoothstep(.42, .14, vOp.y) * .22 + dirt * .62) * (.3 + .9 * grit.g + .5 * (grit.a - .5)) + smoothstep(.5, .72, run) * (1. - up) * .045 * smoothstep(1.3, .5, vOp.y) + up * up * (.02 + grit.r * grit.g * .12);
-    film = clamp(film * soil, 0., .8);
+    film = clamp(film * soil, 0., .8) * (1. - .6 * wetFace * coatDay);
     cb = mix(cb, vec3(.19, .168, .14), film); cMetal *= 1. - film; cCoatR += film * .5 + grit.b * .012; cCoat *= (1. - min(1., film * 1.3));
   } else if (fx == -2) {
-    float dust = grit.g * grit.r * .1 * cSeed;
-    cAlpha = saturate(vSurf.z + dust); cMetal = 0.; cCoat = 1.; cCoatR = .105 + dust; cRough = .04;
+    float dust = grit.g * grit.r * .1 * cSeed * (1. - .6 * wetFace * coatDay);
+    cAlpha = saturate(vSurf.z + dust); cMetal = 0.; cCoat = 1.; cCoatR = .105 - .048 * coatDay + dust; cRough = .04;
     cb = mix(cb, vec3(.3, .28, .25), min(1., dust * 4.)); wavy = (texture2D(uNoise, kp * 1.3).rg - .5) * .005;
   } else if (fx == -3) {
     // Lens: a smooth cover over a field of small prisms.
@@ -204,7 +217,7 @@ const LOOK = /* glsl */ `
   #endif
   if (uWetness > 0. && (paint || fx == -2 || fx == -6)) {
     // Fine rain beads break up the reflected sky. Resolve only those wider than a pixel.
-    float wet = uWetness * (fx == -6 ? 1. : smoothstep(-.2, .3, vOn.y));
+    float wet = fx == -6 ? uWetness : wetFace;
     if (fx == -6) { cb *= 1. - .34 * wet; cRough = mix(cRough, max(.48, cRough - .22), wet); }
     else {
       vec2 tile = kp * vec2(135., 112.);
@@ -212,7 +225,20 @@ const LOOK = /* glsl */ `
       float size = hash1(dot(floor(tile), vec2(7.93, 42.57)));
       float bead = smoothstep(.15, .8, size) * (1. - smoothstep(.21, .31, length(droplet))) * (1. - smoothstep(.001, .004, cw));
       wavy += droplet * bead * wet * 1.6;
-      cCoatR = mix(cCoatR, .095, wet * .7);
+      // Larger patches of water still bend reflected edges when individual
+      // beads are subpixel. The noise follows the panel and filters with distance.
+      vec4 water = texture2D(uNoise, kp * .32 + cSeed);
+      wavy += (water.rg - .5) * smoothstep(.63, .82, water.a) * (.8 * wet * coatDay);
+      // The filtered speckle channel gives the height of coalesced drops.
+      // Opposite edges tip the reflection in opposite directions. A broad
+      // footprint averages the slopes away as the vehicle recedes.
+      if (uTown > 0.) {
+        vec2 uv = kp * .32 + cSeed;
+        float dx = texture2D(uNoise, uv + vec2(1./256., 0.)).a - water.a;
+        float dy = texture2D(uNoise, uv + vec2(0., 1./256.)).a - water.a;
+        wavy -= vec2(dx, dy) * smoothstep(.48, .74, water.a) * (.19 * wet * coatDay);
+      }
+      cCoatR = mix(cCoatR, mix(.095, fx == -2 ? .045 : .06, coatDay), wet * .7);
       cCoat = mix(cCoat, 1., wet);
     }
   }
@@ -268,8 +294,14 @@ coat.onBeforeCompile = (s, gl) => {
       #endif
       if (cGlow > 0.) totalEmissiveRadiance += cb * (cGlow > 1. ? cGlow : cGlow * uNight * 6.);`)
     .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
-      // Keep Three's dielectric F0 and geometry filtering for the outer interface.
+      // Set the outer interface before Three evaluates direct GGX, environment
+      // lighting and transmission. Both faces of a pane reflect (~2F0 / (1 + F0)).
+      // Clean lacquer and glass have a narrow lobe. Keep the extra spread
+      // from road film and from normals varying within the pixel.
+      float polish = 1. - smoothstep(.11, .23, cCoatR);
+      cCoatR = mix(cCoatR, fx == -2 ? .045 : .055, coatDay * polish * (.55 + .35 * wetFace));
       material.clearcoat = cCoat; material.clearcoatRoughness = min(max(cCoatR, .045) + geometryRoughness, 1.);
+      material.clearcoatF0 = mix(material.clearcoatF0, vec3(fx == -2 ? .077 : .056), coatDay);
       // Under lacquer the pigment itself has no shine; only the flakes do.
       if (paint && fx < 0) { material.specularColor *= .15; material.specularF90 = .08 + metalnessFactor * .4; material.specularColorBlended = mix(material.specularColor, diffuseColor.rgb, metalnessFactor); }`)
     // During the cold lighting pass there is no environment map yet. Keep
@@ -281,11 +313,14 @@ coat.onBeforeCompile = (s, gl) => {
       vec3 panelRay = transformDirectionByInverseViewMatrix(reflect(-geometryViewDir, glossy ? geometryClearcoatNormal : geometryNormal), viewMatrix);
       vec4 seen = vec4(0.);
       if (uTown > 0.) {
-        seen = street(panelRay, (glossy ? material.clearcoatRoughness : material.roughness) - .04);
+        // The GGX lobe width scales with squared perceptual roughness. Keep
+        // gaps between leaves and window frames visible through a smooth coat.
+        float r = glossy ? material.clearcoatRoughness : material.roughness;
+        seen = street(panelRay, mix(r - .04, 2. * pow2(r), coatDay), coatDay);
         seen.rgb *= envMapIntensity; seen.a *= uTown;
       }
       // The flakes under glossy lacquer mustn't mirror the same crisp windows twice.
-      float baseStreet = seen.a * (1. - .85 * smoothstep(.25, .65, material.roughness));
+      float baseStreet = seen.a * (1. - coatDay) * (1. - .85 * smoothstep(.25, .65, material.roughness));
       radiance += mix(iblRadiance, seen.rgb, baseStreet);`)
       .replace('clearcoatRadiance += getIBLRadiance( geometryViewDir, geometryClearcoatNormal, material.clearcoatRoughness );', `
       clearcoatRadiance += mix(getIBLRadiance(geometryViewDir, geometryClearcoatNormal, material.clearcoatRoughness), seen.rgb, seen.a);
@@ -296,7 +331,17 @@ coat.onBeforeCompile = (s, gl) => {
           // A blank sweep in the cube must not erase the light panels in the
           // prefiltered studio. Retain the local scene on mirrors and metal.
           weight *= mix(fx == -2 ? .54 : .72, 1., uTown);
-          float level = log2(1. + 128. * pow2(material.clearcoatRoughness));
+          // Project upward rays to an approximate crown height above the
+          // probe. The roof and bonnet then sample different parts of the
+          // captured canopy. Ease back to distant rays near the horizon.
+          if (uTown > 0. && panelRay.y > .05) {
+            vec3 offset = panelAt - uVehicleProbe.xyz;
+            float t = max(6. - offset.y, 1.) / panelRay.y;
+            float local = smoothstep(.05, .35, panelRay.y) * (1. - smoothstep(5., 13., length(offset)));
+            panelRay = normalize(panelRay * t + offset * local);
+          }
+          float footprint = float(textureSize(uVehicleCube, 0).x) * pow2(material.clearcoatRoughness);
+          float level = log2(max(1., footprint + (1. - coatDay)));
           clearcoatRadiance = mix(clearcoatRadiance, textureLod(uVehicleCube, panelRay, level).rgb, weight);
         }
       }` : ''}`))

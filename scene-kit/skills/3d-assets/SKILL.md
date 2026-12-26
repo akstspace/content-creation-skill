@@ -15,10 +15,13 @@ kit search dog --moves --look --out dogs.jpg # only what has a walk, and one pic
 kit search bench --where japan
 kit search wood --materials
 kit show stall-tacos                        # size, seats, shapes, and the line that puts it on the set
+kit physics sedan --scale 1 --json           # collider dimensions, mass, friction and damage response
 kit look taxi-gb taxi-jp taxi-mx            # one picture to compare
 ```
 
 328 things from all over the world: 107 pieces of street furniture, 45 vehicles, 22 boats, 37 trees, 26 plants, 32 animals, 17 detailed models for close-ups, 42 landmarks. All in metres.
+
+Every library ID has a contact profile. For simulated motion, collisions, damage, joints and floating objects, read [Physics](../story-3d-video/references/physics.md). Use `physics:true` only on the assets that participate. A scripted figure or vehicle can push a dynamic body while following its path.
 
 ## Choosing
 

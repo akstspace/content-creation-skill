@@ -53,6 +53,12 @@ const COAT = /* glsl */ `
     c *= (1. - .58 * smoothstep(7., 10., length(p))) * (1. - .48 * smoothstep(1., 6., p.y));
     c = mix(vec3(.003), c, smoothstep(1. - edge, 1. + edge, pupil));
   } else { c *= .86 + blot.r * .28; bend = (blot.xy - .5) * .3; }
+  if (uWetness > 0. && (cover <= 1 || cover == 4 || cover == 5)) {
+    float exposed = smoothstep(-.35, .76, vOut.y);
+    float wet = uWetness * (.24 + .76 * exposed) * (.58 + .42 * blot.b);
+    c *= 1. - wet * (cover == 1 ? .39 : .22);
+    aRough = mix(aRough, min(aRough, .24 + .18 * blot.r), wet);
+  }
   float sheen = cover == 4 || cover == 1 ? 0. : vHide.w;
   c *= .66 + .12 * blot.g; // nothing alive is as white as paper`
 
@@ -71,7 +77,7 @@ export function skinOf(bones: THREE.Texture) {
       .replace('#include <begin_vertex>', `vec3 transformed = (P * vec4(position, 1.)).xyz; vInk = ink; vLie = hide.x == ${CAT_EYE}.0 ? abs(position.xy) : lie; vHide = hide; vGround = transformed; vOut = objectNormal;
         vFade = texelFetch(uBones, ivec2(${WIDE - 1}, int(row + .5)), 0).x;`)
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\n${LAMP_GLSL}\nuniform sampler2D uNoise; varying vec3 vInk, vGround, vOut; varying vec2 vLie; varying vec4 vHide; flat varying float vFade;`)
+      .replace('#include <common>', `#include <common>\n${LAMP_GLSL}\nuniform sampler2D uNoise; uniform float uWetness; varying vec3 vInk, vGround, vOut; varying vec2 vLie; varying vec4 vHide; flat varying float vFade;`)
       .replace('#include <color_fragment>', `${COAT}\ndiffuseColor.rgb = c;`)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
         ${RIM}

@@ -82,7 +82,9 @@ export async function check(path) {
       if (o.idleSeed !== undefined && !(Number.isFinite(o.idleSeed) && o.idleSeed >= 0 && o.idleSeed < 1)) once(errors, `${s.id}: idleSeed must be in [0,1)`)
       const e = find(id); if (/^\.|\.gl(b|tf)$/.test(id) ? !near(id) : !e || e.kind === 'material') once(errors, `${s.id}: there is no "${id}".${suggest(models(), id)}`)
       if (film.studio && film.foliage === false && ['tree','plant'].includes(e?.kind)) once(errors, `${s.id}: remove foliage:false to use ${id}`)
-      const t = Object.assign(Object.create(Thing.prototype), { set: S, id: e?.id ?? id, scale: o.scale ?? 1, up: o.up ?? 0, show: true, heading: 0, x: 0, z: 0, v: 0, ground: 0, size: (e?.size ?? [1, 1, 1]).map((v) => v * (o.scale ?? 1)), group: dummy(), loaded: Promise.resolve(), moves: e?.moves || e?.kind === 'animal', play: () => t, do: 'stand', beast: e?.kind === 'animal' && !e.file }); S.things.push(t); return t.to(d, q, facing(o.turn, q, film.studio || ['vehicle', 'animal', 'boat'].includes(e?.kind)))
+      const t = Object.assign(Object.create(Thing.prototype), { set: S, id: e?.id ?? id, scale: o.scale ?? 1, up: o.up ?? 0, show: true, heading: 0, x: 0, z: 0, v: 0, ground: 0, size: (e?.size ?? [1, 1, 1]).map((v) => v * (o.scale ?? 1)), group: dummy(), loaded: Promise.resolve(), moves: e?.moves || e?.kind === 'animal', play: () => t, do: 'stand', beast: e?.kind === 'animal' && !e.file }); S.things.push(t)
+      if (o.physics !== undefined && o.physics !== false) S.body(t, o.physics === true ? {} : o.physics)
+      return t.to(d, q, facing(o.turn, q, film.studio || ['vehicle', 'animal', 'boat'].includes(e?.kind)))
     }
     S.paint = (t, look = {}) => {
       validateFinish(look)
@@ -96,7 +98,11 @@ export async function check(path) {
     const safe = new Proxy(S, { get: (o, k) => { if (typeof k === 'string' && !(k in o) && !own.has(k) && k !== 'then') { own.add(k); if (/^[a-z]+$/.test(k) && Object.getOwnPropertyNames(Stage.prototype).some((m) => m.startsWith(k.slice(0, 3)))) once(warnings, `${s.id}: S.${k} is not there`) } return o[k] } }), own = new globalThis.Set()
     try {
       S.effects = {}
+      // The script receives a diagnostic proxy. Keep the simulation on the
+      // underlying set, just like the Things allocated by this dry run.
+      S.physics = Stage.prototype.physics.bind(S)
       await film.setup?.(safe); await s.setup?.(safe)
+      S.setupComplete = true
       if (typeof s.frame !== 'function') throw new Error('needs frame(S, t, k)')
       const seesAny = [], where = []
       for (let i = -12; i <= Math.round(long * 12); i++) {

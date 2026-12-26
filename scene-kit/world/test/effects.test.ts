@@ -5,6 +5,8 @@ import { PlanarSurface } from '../src/effects/planar'
 import { ReflectionProbe } from '../src/effects/reflections'
 import { coat, vehicleProbe } from '../src/meshes/vehicles/coat'
 import { Sky } from '../src/world/sky'
+import { Mirror } from '../src/world/water'
+import { STEP } from '../src/world/kerbs'
 import { env } from '../src/world/materials'
 import { chamfer } from '../src/meshes/vehicles/form'
 
@@ -54,6 +56,32 @@ it('releases the planar receiver even when disposed twice', () => {
   expect(scene.children).toHaveLength(0)
 })
 
+it('aims a mirror from the current reflected eye on cold start and across camera cuts', () => {
+  const scene = new THREE.Scene(), parent = new THREE.Group(), camera = new THREE.PerspectiveCamera(42, 16/9, .16, 150)
+  const mirror = new Mirror(320, 180, 0, true)
+  scene.add(parent); parent.add(camera); parent.position.set(3, 0, -4)
+  const captured: THREE.Vector3[] = []
+  const gl = {
+    getRenderTarget: () => null, shadowMap: {}, xr: {}, autoClear: true,
+    getActiveCubeFace: () => 0, getActiveMipmapLevel: () => 0,
+    setRenderTarget() {}, clear() {}, state: { buffers: { depth: { setMask() {} } } },
+    render(_: THREE.Scene, cam: THREE.Camera) {
+      const eye = camera.getWorldPosition(new THREE.Vector3())
+      eye.y = -2 * STEP - eye.y
+      expect(cam.position.distanceTo(eye)).toBeLessThan(1e-8)
+      captured.push(cam.getWorldDirection(new THREE.Vector3()))
+    },
+  } as unknown as THREE.WebGLRenderer
+  for (const x of [-18, 30, -18]) {
+    camera.position.set(x, 6, 8); camera.lookAt(1, .7, -9); camera.rotateZ(.05)
+    const ray = camera.getWorldDirection(new THREE.Vector3()); ray.y *= -1
+    mirror.update(gl, scene, camera, [])
+    expect(captured.at(-1)!.distanceTo(ray)).toBeLessThan(1e-8)
+  }
+  expect(captured).toHaveLength(3)
+  mirror.dispose()
+})
+
 it('does not capture or enable cube sampling without a ready sky', () => {
   const probe = new ReflectionProbe()
   probe.update({} as THREE.WebGLRenderer, new THREE.Scene(), new THREE.PerspectiveCamera(), new THREE.Vector3(), 1)
@@ -82,6 +110,30 @@ it('retains the studio rig across hour changes and restores the original outdoor
   expect(sample()).toEqual(studio)
   sky.set(52.37, 10, false)
   expect(sample()).toEqual(street)
+})
+
+it('aims the key and reflected sky together, with absolute powers across seeks and rig changes', () => {
+  const scene = new THREE.Scene(), sky = new Sky(scene, 1024)
+  sky.set(12.97, 17.15)
+  const direction = sky.sun.position.clone(), key = sky.sun.intensity, fill = scene.environmentIntensity
+  for (let i = 0; i < 3; i++) {
+    sky.direct({ sunRotation: 90, keyLight: 1.4, skyLight: .7 })
+    expect(sky.sun.position.x).toBeCloseTo(-direction.z)
+    expect(sky.sun.position.z).toBeCloseTo(direction.x)
+    expect(sky.sun.position.y).toBeCloseTo(direction.y)
+    expect(sky.sun.position.toArray()).toEqual(env.uSunDir.value.toArray())
+    expect(sky.sun.intensity).toBeCloseTo(key * 1.4)
+    expect(scene.environmentIntensity).toBeCloseTo(fill * .7)
+    sky.set(12.97, 10, true)
+    sky.set(12.97, 17.15, false)
+  }
+  sky.direct({ keyLight: 0, skyLight: 0 })
+  expect(sky.sun.intensity).toBe(0)
+  expect(scene.environmentIntensity).toBe(0)
+  expect(sky.sun.position.toArray()).toEqual(direction.toArray())
+  sky.direct({})
+  expect(sky.sun.intensity).toEqual(key)
+  expect(scene.environmentIntensity).toEqual(fill)
 })
 
 it('keeps the extent of fine set trim and winds every bevel towards the viewer', () => {

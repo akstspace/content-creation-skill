@@ -4,6 +4,8 @@ Start with `kit check`, review [machine capacity](resources.md), then run `kit s
 
 For a closer look between sheet exposures, use `kit frames film.mjs --only turn --at 0,19-27,45`. Choose one shot. Count from frame zero of that shot at the delivery fps. Ranges include both ends. Each run saves up to 120 full-size PNGs in a new `out/frames-…` folder with a `frames.json` file listing the frame numbers, resolution, rate and local cue timing. The command uses local recordings only; other lines follow the caption timing. It draws the opening to set exposure and advances the simulation through every intermediate tick. Effects that depend on earlier draws, such as reflections on moving water, still need review in the complete export.
 
+For a photographic match, keep a baseline and compare a reference at the same crop, lens, pose and moment. If using a generated reference, check where it changed the geometry. Pick a post and follow its shadow: align the direction with `sunRotation` and the length with `hour`. Compare the lit and shaded sides of the same surface before changing `keyLight` and `skyLight`. Set exposure and haze before grading. Inspect contact at feet, tyres and kerbs, the reflected skyline in glass and the boundaries of pools on wet paving. Repeat at a low angle and on adjacent frames to check that reflections track the scene.
+
 ## Acting and camera
 
 - **Gaze:** Let the eyes find the target a few frames before the head. Move the chest later and by a smaller angle. For an object in the hand, aim `eyeX` and `eyeY` at it and try `converge: .25`. Release convergence when attention moves across the room. `read` and `inspect` include this change.

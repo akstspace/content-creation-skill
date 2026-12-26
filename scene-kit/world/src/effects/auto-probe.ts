@@ -1,10 +1,10 @@
 import * as THREE from 'three'
-import { coat } from '../meshes/vehicles/coat'
+import { coat, town } from '../meshes/vehicles/coat'
 import { ReflectionProbe } from './reflections'
 
 /** One local cube for the most prominent vehicle. Time is in seconds. */
 export class AutoProbe {
-  private readonly probe = new ReflectionProbe()
+  private probe?: ReflectionProbe
   private readonly point = new THREE.Vector3()
   private readonly previous = new THREE.Vector3()
   private readonly candidate = new THREE.Vector3()
@@ -19,7 +19,7 @@ export class AutoProbe {
     if (!(strength > 0) || !Number.isFinite(strength) || !scene.environment || !Number.isFinite(time)) {
       this.last = -Infinity
       this.subject = undefined
-      this.probe.update(renderer, scene, camera, this.point, 0)
+      this.probe?.update(renderer, scene, camera, this.point, 0)
       return
     }
     // Throttle discovery too, including on empty streets. A seek starts fresh.
@@ -70,12 +70,15 @@ export class AutoProbe {
     })
     this.subject = winner
     const fade = 1 - THREE.MathUtils.smoothstep(distance, range * .55, range)
-    this.probe.update(renderer, scene, camera, this.point, Math.min(1, strength) * fade, winner)
+    // Leaf cards subtend only a few texels even at street distances. Spend
+    // the extra samples on the same six faces, only for mapped film stages.
+    if (winner) this.probe ??= new ReflectionProbe(film && town.value > 0 ? 256 : 128)
+    this.probe?.update(renderer, scene, camera, this.point, Math.min(1, strength) * fade, winner)
   }
 
   dispose() {
     this.disposed = true
     this.subject = undefined
-    this.probe.dispose()
+    this.probe?.dispose()
   }
 }

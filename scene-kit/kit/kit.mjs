@@ -15,6 +15,7 @@ Look for things
   search <words>             models, best first      --kind animal|vehicle|boat|tree|plant|street|model|landmark
                              --where japan   --moves (has a walk)   --materials (surfaces instead)   --limit 12   --look (also a picture of them)
   show <id>                  all that is known about one thing, and the line that puts it on the set
+  physics <id>               contact shapes, mass and damage response, --scale 1 --json
   look <id> [id...]          one picture of these    --out look.jpg
   place <street, city>       latitude,longitude for a film's \`place\`
   scout <latitude,longitude> pictures of a street with metres on them, where its pavements are, who walks there    --out scout.jpg
@@ -74,6 +75,18 @@ const DO = {
     const l = search(filtered(), words.join(' '), Number(opts.limit ?? 12)); if (!l.length) return say([], 'Nothing in the library. Try one simpler word, or --materials for surfaces. Still nothing: find one on the web as the skill 3d-assets describes, and use it as ./models/name.glb')
     say(l, l.map(line).join('\n'))
     if (opts.look) { const { look } = await import('./studio.mjs'), f = typeof opts.out === 'string' ? opts.out : 'look.jpg'; await look(l, f); console.log(`\npicture, in the same order, 4 in a row: ${resolve(f)}`) }
+  },
+  async physics() {
+    const entry = known(need('Physics for which asset?')), scale = Number(opts.scale ?? 1)
+    if (entry.kind === 'material') stop('Choose a model or prop, not a texture')
+    if (!Number.isFinite(scale) || scale <= 0) stop('Scale must be positive')
+    const [{ physicsProfile }, { collisionShapes }] = await Promise.all([import('./physics-profiles.mjs'), import('./physics-shapes.mjs')])
+    const profile = physicsProfile(entry, scale), shapes = collisionShapes(entry, scale)
+    say({ id:entry.id, scale, ...profile, shapes }, [
+      `${entry.id} × ${scale}: ${profile.mode}, ${profile.material}, ${profile.mass.toPrecision(5)} kg`,
+      `friction ${profile.friction}, restitution ${profile.restitution}, damage: ${profile.response}${profile.response === 'none' ? '' : ` at ${profile.threshold.toPrecision(5)} J`}`,
+      `${shapes.length} local colliders (metres):`, ...shapes.map(shape => JSON.stringify(shape)),
+    ].join('\n'))
   },
   show() {
     const q = known(need('Show what?')), seats = q.seats?.length, put = q.kind === 'landmark' ? `${q.at ? `place: '${q.id}'   // the real place: it stands there by itself; S.orbit(S.sight('${q.id}'), 15, S.sight('${q.id}').room, 2)\n` : ''}const it = S.put('${q.id}', 60, 0, { turn: 180, scale: 1 })   // anywhere else, or as a small model with scale: 0.01` : q.kind === 'material' ? `S.paint(thing, { material: '${q.id}' })` : `const it = S.put('${q.id}', 10, 3)   // ${['vehicle', 'boat', 'animal'].includes(q.kind) ? 'faces the way the street runs; { turn: 180 } the other way' : 'faces the street; else { turn: degrees }'}`
@@ -158,6 +171,7 @@ const DO = {
     const { registry } = await import('playwright-core/lib/coreBundle')
     const shell = registry.registry.findExecutable('chromium-headless-shell').executablePath()
     const { spawnSync } = await import('node:child_process'), ok = (c, a) => spawnSync(c, a).status === 0, l = [['Node 22 or newer', Number(process.versions.node.split('.')[0]) >= 22, 'install Node'], ['playwright and three', existsSync(join(KIT, 'node_modules/three')) && existsSync(join(KIT, 'node_modules/playwright')), `npm install in ${KIT}`], ['the stage', existsSync(join(STAGE, 'index.html')), 'the folder stage/ is missing; set STAGE'], ['headless Chromium', !!shell && existsSync(shell), 'run npx playwright install chromium --only-shell in scene-kit'], ['ffmpeg and ffprobe', ok(mediaTool('ffmpeg'), ['-version']) && ok(mediaTool('ffprobe'), ['-version']), 'install ffmpeg and ffprobe or run npm ci at the repository root'], ['library', library().length > 200, 'node tools/build-library.mjs'], ['pictures from words (optional)', !!process.env.SCENE_KIT_IMAGE || existsSync(join(KIT, 'kit.json')), 'set SCENE_KIT_IMAGE']]
+    l.push(['physics solver', existsSync(join(KIT,'node_modules/@dimforge/rapier3d-compat/dist/rapier.mjs')), `npm ci --ignore-scripts in ${KIT}`])
     say(l.map(([what, fine, fix]) => ({ what, fine, ...(!fine && { fix }) })), l.map(([w, f, fix]) => `${f ? 'ok     ' : 'MISSING'} ${w}${f ? '' : `: ${fix}`}`).join('\n')) },
 }
 async function run(...more) {

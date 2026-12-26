@@ -4,9 +4,30 @@ import { CODES } from '../src/world/looks/borders'
 import { CITIES, streetLuck, upkeepAt, type Upkeep } from '../src/world/upkeep'
 import { isoAt } from '../src/world/looks/where'
 import { countryFor } from '../src/world/looks'
+import { Cell, Kind, Raster } from '../src/world/shapes'
+import { Cls } from '../src/world/types'
+import { DECALS, litter } from '../src/world/litter'
 
 const at = (lat: number, lon: number) => { const iso = isoAt(lat, lon); return upkeepAt(iso, countryFor(iso).code, lat, lon) }
 const KEYS: (keyof Upkeep)[] = ['litter', 'heaps', 'bags', 'dust', 'walls', 'gum']
+
+test('gutter dust stops at both ends of a crossing', () => {
+  const cells = new Raster(32)
+  cells.poly([[0, 13, 32, 13, 32, 19, 0, 19]], Cell.Low)
+  cells.poly([[10, 0, 22, 0, 22, 32, 10, 32]], Cell.Low)
+  const { low } = litter({
+    cells, size: 32, country: countryFor('IN'), hash: () => .1, trees: [], busy: [], heaps: [],
+    upkeep: { dust: 1, walls: 0, litter: 0, heaps: 0, bags: 0, gum: 0 },
+    lanes: [{ pts: [1, 16, 31, 16], w: 6, side: 1, cls: Cls.Secondary, oneway: 0, bridge: 0, built: true, bare: false, key: 42, kind: Kind.Asphalt, low: true }],
+  })
+  const centres = []
+  for (let i = 0; i < low.layer.length; i += 4) {
+    if (low.layer[i] === DECALS.indexOf('dust')) centres.push((low.position[3*i] + low.position[3*i+6]) / 2)
+  }
+  expect(centres.some(x => x < 10)).toBe(true)
+  expect(centres.some(x => x > 22)).toBe(true)
+  expect(centres.some(x => x > 10 && x < 22)).toBe(false)
+})
 
 test('every country has six values between 0 and 1', () => {
   for (const cc of [...CODES.split(' '), ...Object.keys(COUNTRIES)]) { const u = upkeepAt(cc, countryFor(cc).code, 0, -30); for (const k of KEYS) expect(u[k] >= 0 && u[k] <= 1, `${cc} ${k} ${u[k]}`).toBe(true) }

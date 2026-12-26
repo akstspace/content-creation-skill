@@ -9,6 +9,7 @@ import { captionDuration, online, speak, speechEnabled } from './voice.mjs'
 import { mediaTool } from './programs.mjs'
 import { load } from './load.mjs'
 import { music, sfx, writeWav, RATE } from './sound.mjs'
+import { impactSound } from './impact-sound.mjs'
 import { articulation } from './articulation.mjs'
 import { clipRange, recording, inputOptions } from './recording.mjs'
 import { selectFrames } from './frame-selection.mjs'
@@ -68,12 +69,20 @@ async function shoot(s) {
   const b = await launch()
   try {
     const p = await open(b, stage.url, { place: film.place ?? STUDIO, size: [W, H], map: MAP, month: film.month, name: s.id, film: true, studio: !!film.studio, foliage: film.foliage, cast: film.castSlots, range: film.range, quality: film.quality })
-    await p.evaluate(async ([id, fps, cues, long, settle, file, characters]) => {
+    await p.evaluate(async ([id, fps, cues, long, settle, file, characters, inspect]) => {
       const { Set } = await import('/kit/director.mjs'), film = { ...(await import(`/film/${file}`)).default, characters }, shot = film.shots.find((q) => q.id === id), S = (window.S = new Set(film, fps, await (await fetch('/library/index.json')).json()))
       await S.start()
       S.cues = cues; S.long = long; S.cue = (i) => cues[i]?.at ?? 0; S.shot = shot
       await document.fonts.ready
       await film.setup?.(S); await shot.setup?.(S); await S.ready()
+      if (inspect && S.simulation) {
+        const trace = window.physicsTrace = { contacts:[], omitted:0 }
+        S.simulation.onImpact(({a,b,time,point,normal,energy,impulse,speed,sensor}) => {
+          if (trace.contacts.length >= 8192) { trace.omitted++; return }
+          trace.contacts.push({a:a.name,b:b.name,time,point,normal,energy,impulse,speed,sensor})
+        })
+      }
+      S.setupComplete = true
       // Let the street fill, then run up to the start, so that whoever walks is already walking.
       const pre = Math.round(fps * (shot.preRoll ?? 1.5)), start = shot.startTime ?? 0
       shot.frame(S, -pre / fps, 0)
@@ -101,6 +110,7 @@ async function shoot(s) {
       // Prime the reflection shadow atlas on the last rehearsal frame. An
       // extra step at the same position would brake the car and break stride.
       for (let i = pre; i > 0; i--) { shot.frame(S, -i / fps, 0); S.step(i === 1 && film.wetness > 0, start - i / fps) }
+      if (pre) S.simulation?.runtime?.rehearse(1/fps)
       if (!film.studio && shot.lockScene !== false) gt.lockScene?.()
       gt.resetExposure?.(shot.exposure ?? film.exposure)
       window.take = (i, draw = true) => {
@@ -109,7 +119,7 @@ async function shoot(s) {
         const c = cues.find((q) => t >= q.at && t < q.at + q.long)
         shot.frame(S, t, t / long); S.say(c?.text ?? ''); S.step(draw, (shot.startTime ?? 0) + t)
       }
-    }, [s.id, FPS, s.cues.map(({ samples: _, ...c }) => c), s.long, film.studio ? 0.5 : 5, basename(file), film.characters])
+    }, [s.id, FPS, s.cues.map(({ samples: _, ...c }) => c), s.long, film.studio ? 0.5 : 5, basename(file), film.characters, inspect])
     checkShaders(p)
     if (inspect) {
       // Meter the real opening frame and advance every tick in order. Even
@@ -147,6 +157,8 @@ async function shoot(s) {
       finally { if (x.exitCode === null && x.signalCode === null) x.kill() }
     }
     checkShaders(p)
+    s.impacts = await p.evaluate(() => window.S.simulation?.cues ?? [])
+    if (inspect) s.physics = await p.evaluate(() => window.physicsTrace)
     console.log(`${s.id} done`)
   } finally { await b.close() }
 }
@@ -157,7 +169,7 @@ try {
 if (inspect) {
   const shot = shots[0]
   const cues = shot.cues.map(({ at, long, by }) => ({ at, long, by }))
-  writeFileSync(join(folder, 'frames.json'), JSON.stringify({ shot: shot.id, fps: FPS, size: [W,H], frames: selected, cues }, null, 2))
+  writeFileSync(join(folder, 'frames.json'), JSON.stringify({ shot: shot.id, fps: FPS, size: [W,H], frames: selected, cues, physics:shot.physics, ...(shot.impacts?.length && { impacts:shot.impacts }) }, null, 2))
   console.log(`${selected.length} frames in ${folder}`)
   process.exit()
 }
@@ -174,6 +186,10 @@ for (const s of shots) {
     for (let i = Math.max(0, o - 4000); i < Math.min(n, o + v.length + 6000); i++) duck[i] = 0.34
   }
   for (const [name, at, gain = 1] of s.sfx?.({ cue: (i) => s.cues[i]?.at ?? 0, long: s.long }) ?? []) { const v = sfx(name), o = Math.round((start + at) * RATE); for (let i = 0; i < v.length && o + i < n; i++) if (o + i >= 0) mix[o + i] += v[i] * gain * 0.6 }
+  for (const cue of s.impacts ?? []) {
+    const v = impactSound(cue, RATE), o = Math.round((start + cue.time) * RATE)
+    for (let i = 0; i < v.length && o+i < n; i++) mix[o+i] += v[i] * cue.gain * .6
+  }
   start += s.frames / FPS
 }
 const m = film.music === false ? new Float32Array(n) : music(total, film.music ?? 'calm'); let g = 1
