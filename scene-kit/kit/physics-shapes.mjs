@@ -91,6 +91,38 @@ const cycles = {
 function wheel(x, z, r, width) {
   return cylinder(r, r - width / 2, r + width / 2, x, z, roll(-Math.PI / 2))
 }
+
+// Longitudinal sections sampled from the bonnet, windscreen, roof, rear glass
+// and boot curves of the modern shells. Leave aerials and roof rails out:
+// using their height across the whole roof suspends loose glass in mid-air.
+// Each pair gives [local Z, height on centreline] in recipe metres.
+const panels = {
+  sedan:   [[-2.32,.74],[-1.12,.96],[-.32,1.39],[.01,1.432],[.71,1.425],[1.84,.99],[2.30,1.02]],
+  estate:  [[-2.32,.74],[-1.12,.96],[-.32,1.39],[.01,1.441],[1.56,1.42],[1.87,1.34],[2.28,.96]],
+  compact: [[-2.16,.79],[-1.10,.99],[-.38,1.40],[-.04,1.47],[.70,1.46],[1.61,1.02],[2.14,1.04]],
+  hatch:   [[-2.10,.76],[-1.03,.98],[-.32,1.39],[.02,1.46],[1.38,1.43],[1.70,1.38],[2.06,.94]],
+  suv:     [[-2.24,.93],[-1.05,1.10],[-.35,1.55],[.01,1.65],[1.46,1.63],[1.81,1.54],[2.20,1.04]],
+}
+function carShell(profile, width, length, sill, roof) {
+  const sections = profile.map(([z,y])=>[z,Math.min(y,roof)])
+  const [[,nose],[from,low],[front,high],,[back],,[to]] = sections
+  // Keep the side panels continuous from the sills to the belt line. The
+  // upper core stays inside the sloping glass at both ends of the cabin.
+  const parts = [box(width,sill,nose-.055,length),
+    box(width,nose-.055,low-.04,to-from,0,(from+to)/2)]
+  parts.push(box(width*.77,low-.04,high-.04,back-front,0,(back+front)/2))
+  for (let i=1;i<sections.length;i++) {
+    const [z0,y0]=sections[i-1], [z1,y1]=sections[i]
+    const dz=z1-z0, dy=y1-y0, span=Math.hypot(dz,dy)
+    const across = i===1 ? .88 : i===6 && Math.abs(dy)<.1 ? .85 : i===2 || i>=5 ? .71 : .62
+    // Align the *outer face* of the box with the measured section. Its
+    // thickness goes inward, including the longitudinal offset on a slope.
+    const half = .044, y=(y0+y1)/2-half*dz/span, z=(z0+z1)/2+half*dy/span
+    parts.push(box(width*across,y-half,y+half,span,0,z,pitch(-Math.atan2(dy,dz))))
+  }
+  return parts
+}
+
 function vehicle(id, w, h, d) {
   if (Object.hasOwn(cycles, id)) {
     const [front, rear, r, rr, tread] = cycles[id], cargo = id === 'bike-cargo', motor = !id.startsWith('bike-')
@@ -124,7 +156,10 @@ function vehicle(id, w, h, d) {
   const roof = taxi ? h - (id === 'taxi-us' ? .13 : .09) : truck ? 2.3 : shared ? 1.81 : model === 'keitruck' ? 1.78 : h
   const cabinWidth = width * (coach || truck || model === 'van' ? .98 : .87)
   const parts = []
-  if (model === 'keitruck' || (model === 'pickup' && !shared)) {
+  const profile = panels[model]
+  if (profile) {
+    parts.push(...carShell(profile,width,length,sill,roof))
+  } else if (model === 'keitruck' || (model === 'pickup' && !shared)) {
     // Keep an open cargo bed between the side boards and tailgate.
     const [floor, from, to, clearance] = model === 'keitruck' ? [.66, -.3, 1.63, .67] : [.72, .93, 2.5, .74]
     const rail = width / 2 - clearance
@@ -134,13 +169,13 @@ function vehicle(id, w, h, d) {
   } else {
     parts.push(box(width, sill, belt, length))
   }
-  parts.push(box(cabinWidth, belt, roof, end - start, 0, (start + end) / 2))
+  if (!profile) parts.push(box(cabinWidth, belt, roof, end - start, 0, (start + end) / 2))
   for (const s of sides) {
     const track = width / 2 - tread / 2 - .035
     parts.push(wheel(s * track, front, r, tread), wheel(s * track, rear, r, tread))
   }
   if (truck) parts.push(box(2.08, belt, h, 4.38, 0, .99))
-  if (taxi) parts.push(box(.37, roof, h, .17, 0, .08))
+  if (taxi) parts.push(box(.37, profile ? Math.min(roof,profile[3][1]-.006) : roof, h, .17, 0, .08))
   if (shared) parts.push(box(1.86, belt, h, 1.82, 0, 1.74))
   return parts
 }

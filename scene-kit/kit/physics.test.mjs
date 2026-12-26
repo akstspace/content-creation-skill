@@ -237,6 +237,20 @@ test('a free sedan rolls forward on level ground without pitching or veering',as
   near(thing.y,0,.03); near(thing.x,0,.08); near(h.rb.rotation().w,1,.005)
 })
 
+test('a loose object slides from the sedan windscreen onto the bonnet',async t=>{
+  const sim=await setup(t,{floor:false}), entry=sim.stage.library.get('sedan')
+  const thing=Object.assign(Object.create(Thing.prototype),{set:sim.stage,id:entry.id,group:new T.Group(),size:entry.size,scale:1,x:0,z:0,heading:0,ground:0,up:0,show:true})
+  const car=sim.body(thing,{mode:'fixed',response:'none',friction:0,restitution:0})
+  const chip=box(sim,[0,1.43,-.65],[.04,.04,.04],{mass:.1,friction:0,restitution:0,shapes:[{type:'ball',radius:.02}]})
+  sim.advance(0)
+  const glass=sim.ray([.2,2,-.65],[0,-1,0])
+  assert.ok(glass?.body===car && glass.normal[2]<-.4)
+  near(glass.point[1],1.213,.01)
+  sim.advance(.6)
+  assert.ok(chip.root.position.z < -1.12 && chip.root.position.y<1 && chip.root.position.y>.72)
+  assert.ok(chip.rb.linvel().z<-1)
+})
+
 test('all catalog entries instantiate in the solver and keep finite mass and contact data', async t => {
   const sim = await setup(t,{floor:false,gravity:0})
   for (const [i,entry] of entries.entries()) {

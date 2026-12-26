@@ -153,6 +153,19 @@ test('trunks and keels are separate from crowns and masts', () => {
   assert.ok(!hits('boat-longtail', 0, 1.5, 0) && hits('boat-longtail', 0, 2.26, 0))
 })
 
+test('sliding debris follows the bonnet, sloped glass and roof below roof fittings',()=>{
+  for (const [id, samples] of [
+    ['sedan',[[-2.15,.77],[-1.6,.87],[-.8,1.13],[-.5,1.29],[.3,1.43],[1.3,1.2],[2,1.0]]],
+    ['estate',[[-2.15,.77],[-.8,1.13],[.3,1.44],[1.35,1.42],[2.1,1.13]]],
+    ['hatch',[[-1.8,.82],[-.65,1.20],[.35,1.45],[1.9,1.14]]],
+    ['suv',[[-2,.96],[-.65,1.36],[.3,1.65],[1.9,1.42]]],
+    ['taxi-tr',[[-1.95,.83],[-.75,1.19],[.5,1.46],[1.48,1.08]]],
+  ]) for (const [z,y] of samples) {
+    assert.ok(hits(id,0,y-.025,z),`${id} missing support at ${z}`)
+    assert.ok(!hits(id,0,y+.025,z),`${id} floating support at ${z}`)
+  }
+})
+
 test('living contact uses smooth shapes and excludes outstretched wings', () => {
   for (const { kind, id } of library) if (kind === 'animal') {
     assert.ok(shapes(id).every(p => p.type === 'ball' || p.type === 'capsule'), id)
