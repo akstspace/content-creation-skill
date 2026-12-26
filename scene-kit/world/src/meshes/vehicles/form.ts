@@ -4,10 +4,17 @@ import type { Finish } from '../kit'
 import { clamp, range } from './curves'
 
 /** Special looks drawn by the shader in coat.ts; they sit in the slot that otherwise holds the texture layer. */
-export const FX = { none: -1, glass: -2, lens: -3, mesh: -4, cloth: -5, tyre: -6, plate: -7, shadow: -8, rope: -9, /** lamp unit that lights up on cars that drive */ led: -10, /** from the picture in prints.ts, see-through where it is empty */ print: -11, /** old headlamp glass */ flute: -12 } as const
+export const FX = { none: -1, glass: -2, lens: -3, mesh: -4, cloth: -5, tyre: -6, plate: -7, shadow: -8, rope: -9, /** lamp unit that lights up on cars that drive */ led: -10, /** from the picture in prints.ts, see-through where it is empty */ print: -11, /** old headlamp glass */ flute: -12, caliper: -13, face: -14, projector: -15 } as const
 export interface Look extends Finish { fx?: keyof typeof FX; /** 0..1, how much sky the part sees */ ao?: number; /** clear-coated like paint, but in its own colour */ enamel?: boolean; /** wood grain along z instead of x where the surface faces up */ turn?: boolean }
 
 export type V3 = [number, number, number]
+/** Exact vertex ranges, so moving a wheel never drags the arch or a contact shadow with it. */
+export interface Hub { start: number; end: number; centre: V3 }
+export interface CabinJoint extends Hub { tilt: number; elbow?: number }
+export interface CabinSeat {
+  start: number; end: number; kind: 'driver' | 'front' | 'window' | 'middle' | 'bus' | 'taxi'
+  balance?: { hip: number; shoulder: number; role: 'cycle' | 'motor' | 'pillion' | 'bench' }
+}
 /** Surface point: position, normal, and the two coordinates of the sheet it lies on. */
 export interface P { x: number; y: number; z: number; nx: number; ny: number; nz: number; a: number; b: number; /** shade 0..1, dirt 0..1, and -1..1 across the strip that a shut line runs in, see seam() */ s?: number; d?: number; t?: number }
 export type Tri = [P, P, P]
@@ -24,6 +31,10 @@ const vec = (p: V3 | THREE.Vector3) => (Array.isArray(p) ? new THREE.Vector3(...
 export class Form {
   private pos: number[] = []; private nor: number[] = []; private col: number[] = []; private srf: number[] = []; private shade: number[] = []
   private under: number[] = []; private idx: number[] = []; private over: number[] = []
+  private hubs: Hub[] = []
+  private joints: CabinJoint[] = []
+  private driver: number[] = []
+  private seats: CabinSeat[] = []
   /** Multiplies the `ao` of everything added */
   ao = 1
   /** Level of detail: 1 near, about 0.4 for the middle version. Scales segment counts. */
@@ -35,7 +46,7 @@ export class Form {
     const c = f.color === undefined && f.surf ? natural(f.surf) : new THREE.Color(f.color ?? 0xffffff)
     const l = f.fx ? FX[f.fx] : f.surf ? layer(f.surf) + (f.turn ? 0.25 : 0) : -1, glow = f.paint ? -1 : f.enamel ? -2 : f.glow ?? 0
     for (let i = 0; i < n; i++) {
-      if (uv && (f.fx === 'tyre' || f.fx === 'plate' || f.fx === 'shadow' || f.fx === 'print')) this.col.push(uv[i * 2], uv[i * 2 + 1], c.r)
+      if (uv && (f.fx === 'face' || f.fx === 'tyre' || f.fx === 'plate' || f.fx === 'shadow' || f.fx === 'print')) this.col.push(uv[i * 2], uv[i * 2 + 1], c.r)
       else this.col.push(c.r, c.g, c.b)
       this.srf.push(l, f.rough ?? 0.7, f.metal ?? 0, glow)
       this.shade.push(this.ao * (f.ao ?? 1))
@@ -143,15 +154,56 @@ export class Form {
     if (double) this.skin(rows, f, { flip: !flip, closed })
     return this
   }
-  /** Soft contact shadow on the ground: w by d metres full strength, fading out over `soft`. */
+  /** Body occlusion first, then the smaller tyre patches, closer to the camera.
+   * Alpha-blended faces also write depth in the shared vehicle draw. */
   ground(w: number, d: number, soft: number, dark = 0.7, x = 0, z = 0) {
-    const g = new THREE.PlaneGeometry(1, 1, 3, 3).rotateX(-Math.PI / 2), p = g.attributes.position, uv = g.attributes.uv
-    for (let i = 0; i < 16; i++) {
-      const c = i % 4, r = Math.floor(i / 4), edge = c === 0 || c === 3 || r === 0 || r === 3
-      p.setXYZ(i, x + (c < 2 ? -1 : 1) * (w / 2 + (c % 3 ? 0 : soft)), 0.012, z + (r < 2 ? -1 : 1) * (d / 2 + (r % 3 ? 0 : soft)))
-      uv.setXY(i, edge ? 0 : 1, 0)
-    }
-    return this.add(g, { fx: 'shadow', rough: dark })
+    const tyre = Math.max(w, d) < .3
+    const g = new THREE.PlaneGeometry(w + 2 * soft, d + 2 * soft).rotateX(-Math.PI / 2).translate(x, tyre ? .014 : .012, z)
+    const uv = g.attributes.uv
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, 2 * uv.getX(i) - 1, 2 * uv.getY(i) - 1)
+    return this.add(g, { fx: 'shadow', rough: dark, metal: tyre ? 1 : 0 })
+  }
+
+  /** Mark a complete wheel in its own coordinates, before mounting it on an axle. */
+  wheel() {
+    this.hubs.push({ start: 0, end: this.shade.length, centre: [0, 0, 0] })
+    return this
+  }
+  /** Scripted pedal motion: rotate cranks, translate shoes and pedals. */
+  cycle(centre: V3, part: 'crank' | 'shoe', add: () => void) {
+    const start = this.shade.length
+    add()
+    this.joints.push({ start, end: this.shade.length, centre, tilt: part === 'crank' ? -4 : -5 })
+  }
+  /** Smooth normals across the joint, with one motion weight per cloth ring.
+   * Leg: 0 hip, 1 knee, 2 ankle. Sleeve: -1 shoulder, 0 elbow, 1 wrist. */
+  garment(rows: V3[][], look: Look, weights: number[], pivot?: V3 | THREE.Matrix4) {
+    const base = this.shade.length, width = rows[0].length
+    this.skin(rows, look, { closed: true })
+    if (!pivot) return
+    weights.forEach((weight, i) => {
+      const start = base + width * i, end = start + width
+      if (pivot instanceof THREE.Matrix4) {
+        const e = pivot.elements
+        this.joints.push({ start, end, centre: [e[12], Math.max(0, weight), e[14]], tilt: weight > 0 ? -8 : -2, elbow: 1 - Math.abs(weight) })
+      } else if (weight) this.joints.push({ start, end, centre: pivot, tilt: -7 + weight })
+    })
+  }
+  /** All people precede the parked draw range. Seat order stays identical across cabin LODs. */
+  occupant(person: Form, kind: CabinSeat['kind'] = 'driver', balance?: CabinSeat['balance']) {
+    const at = this.idx.length, start = this.shade.length
+    this.include(person)
+    this.seats.push({ start, end: this.shade.length, kind, balance })
+    this.driver.push(...this.idx.splice(at))
+  }
+  /** Tilt about X for the steering column, -1 for a head turning about Y, -2 for a fixed elbow. */
+  joint(pivot: THREE.Matrix4, add: () => void, part: 'wheel' | 'head' | 'forearm' | 'passenger' = 'wheel') {
+    const start = this.shade.length, e = pivot.elements
+    add()
+    // An open rod has two rings, wrist first. Leave the elbow ring anchored.
+    const end = part === 'forearm' ? (start + this.shade.length) / 2 : this.shade.length
+    this.joints.push({ start, end, centre: [e[12], e[13], e[14]], tilt: part === 'head' ? -1 : part === 'passenger' ? -3 : Math.atan2(e[6], e[5]) })
+    if (part === 'forearm') this.joints.push({ start: end, end: this.shade.length, centre: [e[12], e[13], e[14]], tilt: -2 })
   }
 
   /** Run `fn`, then add a copy of what it made for every matrix. */
@@ -169,10 +221,26 @@ export class Form {
         nor.push(X * l, Y * l, Z * l)
       }
     } else { for (const x of k.pos) this.pos.push(x); for (const x of k.nor) this.nor.push(x) }
+    // Mount a wheel once. Further copies of a whole axle or cab already include these shadows.
+    for (const { start, end, centre } of k.hubs) {
+      v.set(...centre)
+      if (m) v.applyMatrix4(m)
+      this.hubs.push({ start: base + start, end: base + end, centre: [v.x, v.y, v.z] })
+    }
+    for (const joint of k.joints) {
+      v.set(...joint.centre)
+      if (m) v.applyMatrix4(m)
+      this.joints.push({ ...joint, start: base + joint.start, end: base + joint.end, centre: [v.x, v.y, v.z] })
+    }
+    for (const seat of k.seats) this.seats.push({ ...seat, start: base + seat.start, end: base + seat.end })
     for (const x of k.col) this.col.push(x)
     for (const x of k.srf) this.srf.push(x)
     for (const x of k.shade) this.shade.push(x * this.ao)
-    for (const [from, to] of [[k.under, this.under], [k.idx, this.idx], [k.over, this.over]]) for (let i = 0; i < from.length; i += 3) to.push(from[i] + base, from[i + (flip ? 2 : 1)] + base, from[i + (flip ? 1 : 2)] + base)
+    for (const [from, to] of [[k.driver, this.driver], [k.under, this.under], [k.idx, this.idx], [k.over, this.over]]) for (let i = 0; i < from.length; i += 3) to.push(from[i] + base, from[i + (flip ? 2 : 1)] + base, from[i + (flip ? 1 : 2)] + base)
+    if (k.hubs.length === 1 && k.hubs[0].centre[1] === 0 && m) {
+      const [x, r, z] = this.hubs[this.hubs.length - 1].centre
+      this.ground(r * 0.45, r * 0.4, 0.09, 0.82, x, z)
+    }
     return this
   }
 
@@ -190,7 +258,12 @@ export class Form {
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3))
     g.setAttribute('surf', new THREE.Float32BufferAttribute(this.srf, 4))
     g.setAttribute('shade', new THREE.BufferAttribute(shade, 1, true))
-    g.setIndex(new THREE.BufferAttribute(new Uint32Array([...this.under, ...this.idx, ...this.over]), 1))
+    const floor = this.under.filter(i => !this.srf[4*i+2]), tyres = this.under.filter(i => this.srf[4*i+2])
+    g.setIndex(new THREE.BufferAttribute(new Uint32Array([...this.driver, ...floor, ...tyres, ...this.idx, ...this.over]), 1))
+    if (this.driver.length) g.setDrawRange(this.driver.length, Infinity)
+    if (this.hubs.length) g.userData.hubs = this.hubs
+    if (this.joints.length) g.userData.joints = this.joints
+    if (this.seats.length) g.userData.seats = this.seats
     g.computeBoundingSphere(); g.computeBoundingBox()
     return g
   }

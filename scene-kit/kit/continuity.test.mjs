@@ -17,6 +17,35 @@ function street() {
   }
 }
 
+test('a clipboard uses the reading grip and suppresses the built-in handset', () => {
+  const set = Object.assign(Object.create(FilmSet.prototype), { props: [], mesh: () => ({}) })
+  const a = { act: {} }, board = set.clipboard(a)
+  assert.equal(set.props[0].mesh, board)
+  assert.equal(a.act.phone, 1)
+  assert.equal(a.act.holdingProp, true)
+})
+
+test('studio waits for surface textures once when adding library props', async t => {
+  let requests = 0, loaded = false
+  globalThis.gt = {
+    scene: { add() {} }, traffic: {},
+    prepareProps() { requests++; return Promise.resolve().then(() => { loaded = true }) },
+    world: { copies: { catalog: { models: () => [{ lods: [{ geo: { attributes: {} } }] }], shapes: () => 1 } } },
+  }
+  t.after(() => { delete globalThis.gt })
+  const set = Object.assign(Object.create(FilmSet.prototype), {
+    film: { studio: true }, library: new Map([['bench', { kind: 'street', id: 'bench' }]]),
+    waiting: [], things: [], o: { x: 0, z: 0, h: 0 },
+    T: { Group: class { children = []; add(q) { this.children.push(q) } }, Inst: class { instanceMatrix = { array: new Float32Array(16) } }, InstAttr: class {}, Color: class {} },
+  })
+  set.put('bench'); set.put('bench', 4)
+  assert.equal(requests, 1)
+  assert.equal(loaded, false)
+  assert.equal(set.waiting.length, 1)
+  await set.ready()
+  assert.equal(loaded, true)
+})
+
 test('zero settings and studio retire existing street life before setup', () => {
   for (const film of [{ traffic: 0, crowd: 0, animals: 0 }, { studio: true, traffic: 1, crowd: 1, animals: 1 }]) {
     const gt = street(), { crowd, traffic, fauna } = gt
@@ -54,13 +83,32 @@ test('director uses timed speech without gestures and respects explicit zero', (
   globalThis.gt = { crowd: { self() {} } }
   t.after(() => { delete globalThis.gt })
   const a = { name: 'A', show: true, x: 0, z: 0, heading: 0, face: null, dressed: 'ready', act: {}, p: { act: {} } }
-  const set = { actors: [a], level: () => 0, fps: 24, cues: [{ by: 'A', at: 0, long: 1, mouth: [0.8] }] }
+  const set = { actors: [a], level: () => 0, fps: 24, cues: [{ by: 'A', at: 0, long: 1, mouth: [0.8], lipRound: [-.31] }] }
   const step = () => { FilmSet.prototype.act_.call(set, 1 / 24); return a.p.act.mouth }
   assert.equal(step(), 0)
   set.speechTime = 0
   assert.equal(step(), 0.8)
+  assert.equal(a.p.act.lipRound, -.31)
+  a.act.lipRound = 0
+  assert.equal(step(), .8)
+  assert.equal(a.p.act.lipRound, 0)
+  delete a.act.lipRound
   a.act.mouth = 0
   assert.equal(step(), 0)
+  assert.equal(a.p.act.lipRound, 0)
   delete a.act.mouth; a.act.talk = 1; set.speechTime = 1
   assert.equal(step(), 0)
+})
+
+test('releasing expression and gesture tracks restores the automatic controls', t => {
+  globalThis.gt = { crowd: { self() {} } }
+  t.after(() => { delete globalThis.gt })
+  const a = { name: 'A', show: true, x: 0, z: 0, heading: 0, face: null, dressed: 'ready', act: {}, p: { act: {} } }
+  const set = { actors: [a], level: () => 0, fps: 24 }
+  const step = () => FilmSet.prototype.act_.call(set, 1 / 24)
+  const pose = { offer: .65, offerLeft: .25, shrug: .1, tilt: -.04, turn: .18, smile: .4, blink: 0, eyeX: .25, eyeY: -.2, converge: .63, lipRound: .45 }
+  Object.assign(a.act, pose); step()
+  for (const [k,v] of Object.entries(pose)) assert.equal(a.p.act[k], v)
+  a.act = {}; step()
+  for (const k of Object.keys(pose)) assert.equal(a.p.act[k], ['blink','eyeX','eyeY','converge'].includes(k) ? undefined : 0)
 })

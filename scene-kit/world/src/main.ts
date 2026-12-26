@@ -23,11 +23,18 @@ import { Sky } from './world/sky'
 import { land } from './world/land'
 import { env } from './world/materials'
 import { Mirror, ripples, stir, waterLook } from './world/water'
+import { configureEffects, fx as lighting, type Effects } from './effects/controls'
+import { AutoProbe } from './effects/auto-probe'
+import { PlanarSurface } from './effects/planar'
+import { ReflectionProbe } from './effects/reflections'
+import { town } from './meshes/vehicles/coat'
+import { chamfer } from './meshes/vehicles/form'
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js'
 import type { Wet } from './world/types'
 import type { Mode } from './world/roads'
 import { Runner } from './body/runner'
 import { Cyclist } from './body/cyclist'
-import { LOOKS, loadBody, setLook } from './body/skin'
+import { LOOKS, loadBody, loadHandPhotos, setLook } from './body/skin'
 import { Crowd } from './people/crowd'
 import { Afloat } from './world/afloat'
 import { Cell } from './world/shapes'
@@ -51,6 +58,10 @@ renderer.info.autoReset = false
 
 const query = new URLSearchParams(location.search)
 const debug = query.has('debug'), film = debug && query.has('film')
+const studio = film && query.has('studio')
+let indoor = studio, areaReady = false
+if (studio) town.value = 0
+const foliage = !studio || !query.has('noPlants')
 const asked = (query.get('quality') ?? store.get('quality') ?? 'auto') as Quality | 'auto'
 /** Where to begin on this machine; tune() goes down from there when it turns out to be too much. */
 const fit: Quality = (() => {
@@ -70,11 +81,19 @@ const player = new THREE.Group(), runner = new Runner(), cyclist = new Cyclist()
 player.add(camera, runner.group, cyclist.group)
 scene.add(player)
 const sky = new Sky(scene, tier.shadow)
-const pipeline = new Pipeline(renderer, film), lamps = new LampLights()
-let mirror: Mirror | null = null
+const pipeline = new Pipeline(renderer, film, studio), lamps = new LampLights()
+let mirror: Mirror | null = null, roadMirror: Mirror | null = null
+const receivers = new Set<PlanarSurface>()
+let autoProbe = new AutoProbe()
+const probePoint = new THREE.Vector3()
+let probe: ReflectionProbe | undefined, probeStrength = 0, probeSubject: THREE.Object3D | undefined
 let grass: GrassField | null = null, grown = 0, sown = -1
 uLawn.value.set(0x697d47) // the parks in world/build.ts
-const crowd = new Crowd(small ? 0.5 : 1), afloat = new Afloat(), traffic = new Traffic(), fauna = new Fauna()
+// Small, explicitly bounded studio casts can keep full texture resolution
+// without allocating the spare layers and geometry of an entire street.
+const capacity = Number(query.get('cast'))
+const filmCast = film && Number.isInteger(capacity) && capacity >= 2 && capacity <= 22 ? capacity : undefined
+const crowd = new Crowd(small ? 0.5 : 1, filmCast), afloat = new Afloat(), traffic = new Traffic(), fauna = new Fauna()
 scene.add(lamps.group, crowd.group, afloat.group, traffic.group, fauna.group)
 
 function resize() {
@@ -83,11 +102,25 @@ function resize() {
   camera.aspect = innerWidth / innerHeight
   camera.fov = (camera.aspect < 0.8 ? 86 : 74) - (view === 'third' ? 14 : 0)
   camera.updateProjectionMatrix()
+  roadMirror?.setSize(Math.ceil(renderer.domElement.width / 2), Math.ceil(renderer.domElement.height / 2))
   mirror?.setSize(Math.round((renderer.domElement.width * tier.mirror) / 1), Math.round(renderer.domElement.height * tier.mirror))
 }
 addEventListener('resize', resize)
 function applyQuality(q: Quality) {
   quality = q; tier = TIERS[q]
+  // A short set for tracking and insert shots. Keep full texture resolution and near geometry.
+  const range = Number(query.get('range'))
+  if (film && range >= 60 && range < tier.range) {
+    tier = { ...tier, range, detail: Math.min(tier.detail, range * .55), shadowFar: Math.min(range * 2, tier.shadowFar) }
+    camera.far = range + 5
+  }
+  if (studio) {
+    // Studio takes have no map tiles or distant buildings. Keep the requested
+    // camera resolution, and concentrate the shadow map around the set.
+    tier = { ...tier, shadow: Math.min(tier.shadow, 2048), shadowFar: Math.min(42, tier.shadowFar), grass: 0 }
+    sky.sun.shadow.normalBias = .0028
+    sky.sun.shadow.bias = -.000045
+  }
   scale = Math.min(devicePixelRatio, tier.maxScale)
   sky.setRange(tier.range)
   sky.setShadow(tier.shadow, tier.shadowFar)
@@ -144,15 +177,36 @@ function tiles() {
 
 /** Pictures every place needs, decoded once. */
 let ready: Promise<unknown> | null = null
-const pictures = () => (ready ??= (async () => { await loadSurfaces(renderer, tier.texture, tier.relief); await Promise.all([loadRooms(renderer, small ? 256 : 512), loadDecals(renderer, tier.texture >= 1024 ? 512 : 256), loadTrees(), loadStreet(), loadBody(renderer), crowd.load(renderer), afloat.ready]) })())
+// A studio portrait or a set of imported models can be shot without
+// allocating the street's surface stack and sign atlas. Library furniture
+// and vehicles request these at setup, before the first rehearsal frame.
+let propsReady: Promise<unknown> | undefined
+function prepareProps() {
+  return propsReady ??= Promise.all([loadSurfaces(renderer, 512, 512, false), loadStreet()])
+}
+const pictures = () => (ready ??= (async () => {
+  if (!studio) await loadSurfaces(renderer, tier.texture, tier.relief)
+  else if (foliage) await prepareProps()
+  // Street litter and first-person clothes only draw on a mapped stage.
+  await Promise.all([
+    studio ? null : loadRooms(renderer, small ? 256 : 512),
+    studio ? null : loadDecals(renderer, tier.texture >= 1024 ? 512 : 256),
+    foliage ? loadTrees() : null, studio ? null : loadStreet(),
+    film ? loadHandPhotos(renderer) : loadBody(renderer), crowd.load(renderer), afloat.ready,
+  ])
+})())
 
 /** Make sure there is a world around this place, starting a fresh one when it is far away. */
 async function enter(p: LatLon) {
-  const [url] = await Promise.all([tiles(), pictures()])
+  const [url] = await Promise.all([studio ? '' : tiles(), pictures()])
   const country = countryAt(p.lat, p.lon)
   if (!world || haversine(world.frame.origin, p) > 15000 || world.country !== country) {
-    const atlas = await loadCountry(renderer, country, small ? 256 : 512, tier.shopfront)
+    const atlas = studio ? { surfaces: {}, openings: {} } : await loadCountry(renderer, country, small ? 256 : 512, tier.shopfront)
     world?.dispose()
+    autoProbe.dispose(); autoProbe = new AutoProbe()
+    probe?.dispose(); probe = probeSubject = undefined
+    for (const plane of receivers) plane.dispose()
+    receivers.clear()
     world = new World(new Frame(p), url, tier.range, tier.detail, country, atlas)
     scene.add(world.group)
     world.onSeats = (id, list) => (list ? crowd.setSeats(id, list) : crowd.dropSeats(id))
@@ -164,13 +218,18 @@ async function enter(p: LatLon) {
   }
   if (film) world.unlockScene()
   origin = p
-  sky.set(p.lat, hour)
+  sky.set(p.lat, hour, indoor)
   const w = world
-  roamer = new Roamer((x, z) => w.solid(x, z) || traffic.hits(x, z), others)
+  roamer = new Roamer((x, z) => !studio && (w.solid(x, z) || traffic.hits(x, z)), others)
   landed = false
   seconds = 0
   trail = []
   shown.name = ''
+  if (studio) {
+    roamer.place({ x: 0, z: 0, heading: Math.PI, speed: 0 })
+    w.group.visible = false
+    landed = true; shapes(); $('veil').classList.add('away')
+  }
 }
 
 /** Whoever is about and does not give way like air */
@@ -346,7 +405,8 @@ dots('kits', 'kit', LOOKS.kit, (i) => `linear-gradient(120deg, ${hex(LOOKS.kit[i
 /* ----------------------------------------------------------------- loop */
 
 const shown = { name: '', t: 0, map: 0, clock: 0 }
-let last = performance.now(), prevHeading = 0, prevSpeed = 0, yawRate = 0, accel = 0
+let last = film ? 0 : performance.now(), prevHeading = 0, prevSpeed = 0, yawRate = 0, accel = 0
+let mapTime = 0
 let slow = 0, frames = 0, perfAt = last
 const still: Pose = { x: 0, z: 0, heading: 0.6, speed: 0 }
 const mmss = (s: number) => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), q = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${q}` : `${m}:${q}` }
@@ -391,7 +451,7 @@ function frame(ms: number) {
   if (!manual) tick(ms)
 }
 
-function tick(ms: number, draw = true) {
+function tick(ms: number, draw = true, filmTime?: number) {
   const dt = Math.min(0.1, (ms - last) / 1000), now = ms / 1000
   last = ms
   if (dt <= 0) return
@@ -428,37 +488,54 @@ function tick(ms: number, draw = true) {
   }
   const facing = view === 'first' ? pose.heading - look.yaw : chase.yaw
 
-  env.uTime.value = now
+  env.uTime.value = filmTime ?? now
   if (world) {
     const w = world, k = Math.min(1, pose.speed / 4)
     camera.updateWorldMatrix(true, false)
     const e = camera.matrixWorld.elements
     w.eye.x = e[12]; w.eye.y = e[13]; w.eye.z = e[14]
-    w.update(pose.x, pose.z, now, fx * k, fz * k, facing)
-    crowd.update(dt, now, pose.x, pose.z, w.roads, w.solid, (x, z, r) => w.copies.bulky(x, z, r, true), traffic.cars)
-    traffic.update(dt, now, pose.x, pose.z, w.roads, (...a) => w.copies.near(...a), about(pose), (...a) => w.sight.hidesAt(...a), !landed, w.solid, (x, z, r) => w.copies.bulky(x, z, r))
-    fauna.update(dt, now, pose.x, pose.z, w.roads, (x, z) => w.cellAt(x, z), (x, z, r) => w.copies.bulky(x, z, r), traffic.cars, [...crowd.walkers.people, ...crowd.walkers.riders])
-    lawn(pose.x, pose.z, w)
-    afloat.update(dt, pose.x, pose.z, now, (x, z) => w.cellAt(x, z) === Cell.Water)
-    lamps.update(dt, now, sky.night, pose.x + fx * 6, pose.z + fz * 6, (x, z, r) => w.lampsNear(x, z, r))
+    if (!studio) w.update(pose.x, pose.z, film ? (mapTime += dt) : now, fx * k, fz * k, facing)
+    crowd.update(dt, filmTime ?? now, pose.x, pose.z, w.roads, w.solid, (x, z, r) => w.copies.bulky(x, z, r, true), traffic.cars)
+    const clock = filmTime ?? now
+    if (!studio) traffic.update(dt, clock, pose.x, pose.z, w.roads, (...a) => w.copies.near(...a), about(pose), (...a) => w.sight.hidesAt(...a), !landed, w.solid, (x, z, r) => w.copies.bulky(x, z, r))
+    fauna.update(dt, clock, pose.x, pose.z, w.roads, (x, z) => w.cellAt(x, z), (x, z, r) => w.copies.bulky(x, z, r), traffic.cars, [...crowd.walkers.people, ...crowd.walkers.riders])
+    if (!studio) {
+      lawn(pose.x, pose.z, w)
+      afloat.update(dt, pose.x, pose.z, clock, (x, z) => w.cellAt(x, z) === Cell.Water)
+      lamps.update(dt, clock, sky.night, pose.x + fx * 6, pose.z + fz * 6, (x, z, r) => w.lampsNear(x, z, r))
+    }
   }
   ripples.step(dt)
   if (draw) {
     renderer.info.reset()
+    if (film && !scene.environment) {
+      // On a cold film stage the first capture can bake a black environment
+      // and miss the first cascade of shadows. Prime the actual colour/depth
+      // targets before baking. This draws the same pose without advancing
+      // the film, and the preview cannot lock the exposure meter.
+      pipeline.render(scene, camera, tier, 0, false)
+    }
     // Drawing every shadow again costs up to a third of a frame. Every other one will do, except while the view swings round.
     const swing = Math.abs(Math.sin((facing - shadeFacing) / 2)) > 0.012 || Math.hypot(pose.x - shadeX, pose.z - shadeZ) > 0.6
     renderer.shadowMap.autoUpdate = false
     if (film || swing || quality === 'ultra' || ++shadeAge >= 2) { renderer.shadowMap.needsUpdate = true; shadeAge = 0; shadeFacing = facing; shadeX = pose.x; shadeZ = pose.z }
     sky.bake(renderer)
+    autoProbe.update(renderer, scene, camera, filmTime ?? now, probe || quality === 'low' ? 0 : lighting.uReflections.value, film)
+    if (probe) probe.update(renderer, scene, camera, probePoint, probeStrength, probeSubject)
+    for (const plane of receivers) plane.update(renderer, scene, camera)
     const wet = world?.waterNear(pose.x, pose.z, 170) ?? null
     if (wet) { water(wet, 1 - Math.exp(-dt * 0.8)); stir(renderer) }
     if (wet && tier.mirror) {
       mirror ??= new Mirror(Math.round(renderer.domElement.width * tier.mirror), Math.round(renderer.domElement.height * tier.mirror), tier.samples)
       mirror.update(renderer, scene, camera, world!.under)
     }
+    if (world && env.uWetness.value > 0 && quality !== 'low') {
+      roadMirror ??= new Mirror(Math.ceil(renderer.domElement.width / 2), Math.ceil(renderer.domElement.height / 2), 0, true)
+      roadMirror.update(renderer, scene, camera, world.under)
+    } else if (roadMirror) { roadMirror.dispose(); roadMirror = null }
     pipeline.render(scene, camera, tier, scale < 1 ? 0.12 : 0, manual && landed)
   }
-  hud(ms, pose, distance)
+  if (!studio) hud(ms, pose, distance)
   if (!film) tune(ms, dt)
 }
 
@@ -592,14 +669,54 @@ function hud(ms: number, pose: Pose, distance: number) {
   // Textures are needed everywhere, so they can load while you choose.
   void pictures()
   if (debug && at) void start(at)
-  requestAnimationFrame((t) => { last = t; requestAnimationFrame(frame) })
+  if (!film) requestAnimationFrame((t) => { last = t; requestAnimationFrame(frame) })
   if (debug) Object.assign(window, { gt: {
+    prepareProps: studio ? prepareProps : undefined,
+    chamfer,
+    lighting(mode: 'studio' | 'daylight') {
+      if (!studio || indoor === (mode === 'studio')) return
+      indoor = mode === 'studio'
+      sky.set(origin.lat, hour, indoor)
+    },
+    areaLight(colour: number, lumens: number, width: number, height: number) {
+      // Initialise the lookup textures in the same Three instance as WebGLRenderer.
+      if (!areaReady) { RectAreaLightUniformsLib.init(); areaReady = true }
+      const source = new THREE.RectAreaLight(colour, 1, width, height)
+      source.power = lumens
+      return source
+    },
+    // Let streaming and its retry timers progress independently of actors,
+    // traffic and animation clocks. Called only between takes or before setup.
+    prepareMap(cam?: { x: number; y: number; z: number; tx: number; tz: number }) {
+      if (!film || studio || !world || !roamer) return
+      const { x, z } = cam ?? world.frame.toLocal(origin)
+      const yaw = cam ? Math.atan2(cam.tx - x, z - cam.tz) : still.heading
+      Object.assign(world.eye, { x, z, y: cam?.y ?? 1.6 })
+      world.update(x, z, mapTime += 1 / 30, 0, 0, yaw)
+      if (!landed) drive(1 / 30)
+    },
     lockScene() {
       if (!film || !landed || !world) return false
       world.lockScene()
       return true
     },
     unlockScene() { if (film) world?.unlockScene() },
-    resetExposure() { pipeline.resetExposure() },
-    landmarks: LANDMARKS, get world() { return world }, runner, cyclist, look, controls, scene, get roamer() { return roamer }, setView, orbit: chase, get view() { return view }, get landed() { return landed }, sky, get tier() { return tier }, crowd, traffic, fauna, set quality(q: Quality) { auto = false; applyQuality(q) }, step(dt: number, draw = true) { manual = true; tick(last + dt * 1000, draw) }, renderer, camera, setHour, setMode, get speed() { return prevSpeed } } })
+    lens(focus: number, aperture: number) { pipeline.focus = focus; pipeline.aperture = aperture },
+    weather(wetness: number, wind: number) {
+      env.uWetness.value = THREE.MathUtils.clamp(wetness, 0, 1)
+      env.uWind.value = THREE.MathUtils.clamp(wind, 0, 2)
+    },
+    resetExposure(gain?: number) { pipeline.resetExposure(gain) },
+    effects(options: Effects) { sky.setShadowSoftness(configureEffects(options, studio, env.uWetness.value)) },
+    planar(...args: [number, number, number, number, number, number, number, number, number, number]) {
+      const plane = new PlanarSurface(scene, ...args)
+      receivers.add(plane)
+      return { dispose() { receivers.delete(plane); plane.dispose() } }
+    },
+    reflect(x: number, y: number, z: number, strength: number, subject?: THREE.Object3D) {
+      if (strength <= 0) { probe?.dispose(); probe = probeSubject = undefined; return }
+      probe ??= new ReflectionProbe()
+      probePoint.set(x, y, z); probeStrength = strength; probeSubject = subject
+    },
+    landmarks: LANDMARKS, get world() { return world }, runner, cyclist, look, controls, scene, get roamer() { return roamer }, setView, orbit: chase, get view() { return view }, get landed() { return landed }, sky, get tier() { return tier }, crowd, traffic, fauna, set quality(q: Quality) { auto = false; applyQuality(q) }, step(dt: number, draw = true, filmTime?: number) { manual = true; tick(last + dt * 1000, draw, filmTime) }, renderer, camera, setHour, setMode, get speed() { return prevSpeed } } })
 }

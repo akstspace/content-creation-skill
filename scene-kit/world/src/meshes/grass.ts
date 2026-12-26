@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { cell, leaf } from './trees/pictures'
+import { BREEZE } from './trees/wind'
 import { env } from '../world/materials'
 
 /** Average colour of the lawn: set it to the colour of the ground the blades stand on. */
@@ -58,7 +59,8 @@ function material(eye: { value: THREE.Vector2 }, ring: (typeof RINGS)[number]) {
       .replace('#include <common>', `#include <common>
         attribute vec4 spot, look; // x, z, turn, height; kind + 16 x soil, rank, shade, lean
         uniform vec3 uLawn, uMeadow, uWood;
-        uniform float uTime; uniform vec2 uEye; uniform vec3 uRing; uniform sampler2D uNoise; uniform vec4 uRect[${KINDS.length}], uKind[${KINDS.length}];
+        ${BREEZE}
+        uniform vec2 uEye; uniform vec3 uRing; uniform sampler2D uNoise; uniform vec4 uRect[${KINDS.length}], uKind[${KINDS.length}];
         varying vec4 vUvk, vLook; flat varying int vKind; flat varying float vSeed; varying vec3 vSoil;
         #ifdef BLADES
           attribute vec4 blade; // where in the tuft, which way it faces, luck
@@ -66,13 +68,15 @@ function material(eye: { value: THREE.Vector2 }, ring: (typeof RINGS)[number]) {
       .replace('#include <beginnormal_vertex>', `
         int soil = int(look.x + .5) / 16, kind = int(look.x + .5) - soil * 16;
         float away = length(spot.xy - uEye), end = uRing.x * (.55 + .45 * look.y);
-        float tall = spot.w * smoothstep(end, end * .76, away);
+        float tall = spot.w * (1. - smoothstep(end * .76, end, away));
         if (uRing.z > 0.) { float start = uRing.z * (.55 + .5 * fract(look.y * 7.7)); tall *= smoothstep(start * .85, start * 1.1, away); }
-        vec2 across = vec2(cos(spot.z), sin(spot.z)), front = vec2(-across.y, across.x), wind = vec2(.86, .5);
-        // Gusts run over the lawn as broad waves; single tufts tremble a little on top.
-        float gust = texture2D(uNoise, spot.xy * .021 - uTime * wind * .034).r * 1.1 + texture2D(uNoise, spot.xy * .09 - uTime * wind * .1).g * .5 - .62;
-        gust += sin(uTime * 5. + spot.x * 7. + spot.y * 5.) * .06;
-        vec2 bow = front * look.w + wind * gust * 1.1;
+        vec2 across = vec2(cos(spot.z), sin(spot.z)), front = vec2(-across.y, across.x);
+        vec2 flow = breeze(spot.xy);
+        // Fine ripples on top of the same gust moving the branches overhead.
+        float ripple = texture2D(uNoise, spot.xy * .09 - uTime * vec2(.0866, .05)).g - .5;
+        vec2 wind = flow * .42 + uWind * vec2(.866, .5) * (.52 * ripple + .06 * sin(uTime * 5. - spot.x * 7. - spot.y * 5.));
+        float gust = dot(wind, vec2(.866, .5));
+        vec2 bow = front * look.w + wind;
         vec3 objectNormal = normalize(vec3(bow.x * .18, 1., bow.y * .18));
         // The same broad light, dark and dry patches as on the ground (world/materials.ts)
         float broad = texture2D(uNoise, spot.xy * .017).b - .5, mid = texture2D(uNoise, spot.xy * .11 + .3).g - .5;
@@ -85,10 +89,10 @@ function material(eye: { value: THREE.Vector2 }, ring: (typeof RINGS)[number]) {
       .replace('#include <begin_vertex>', `
         #ifdef BLADES
           float up = position.y, tip = tall * (.5 + .75 * fract(luck * 7.31)), droop = .12 + .85 * fract(luck * 3.77) * fract(luck * 5.13);
-          vec2 root = spot.xy + across * blade.x + front * blade.y, over = ahead * droop + wind * gust * .9;
+          vec2 root = spot.xy + across * blade.x + front * blade.y, over = ahead * droop + wind * .9;
           // Thin as they are, blades stay about a pixel wide.
           vec3 transformed = vec3(root + flank * (position.x * (.0021 + .0014 * fract(luck * 9.7)) * (1. + away * .45)) + over * (tip * up * up), 0.).xzy;
-          transformed.y = tip * (up - .32 * droop * up * up) - .004;
+          transformed.y = tip * (up - .32 * min(1.5, dot(over, over)) * up * up) - .004;
           if (tall < .004) transformed = vec3(0., -9., 0.); // all corners in one point: nothing is drawn, whatever the width
           vUvk = vec4(0.); vLook = vec4(position.x, up, luck, gust); vKind = 0; vSeed = 0.;
         #else
@@ -115,7 +119,7 @@ function material(eye: { value: THREE.Vector2 }, ring: (typeof RINGS)[number]) {
         #endif`)
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        precision highp sampler2DArray; uniform sampler2DArray uLeaf; uniform vec3 uSunCol, uMean[${KINDS.length}]; uniform float uNight;
+        precision highp sampler2DArray; uniform sampler2DArray uLeaf; uniform vec3 uSunCol, uMean[${KINDS.length}]; uniform float uNight, uWetness;
         varying vec4 vUvk, vLook; flat varying int vKind; flat varying float vSeed; varying vec3 vSoil;
         #ifdef DRAWN
           vec3 luck3(float a, float b) { vec3 p = fract(vec3(a, b * 97., a + b * 41.) * vec3(.1031, .1030, .0973)); p += dot(p, p.yzx + 33.33); return fract((p.xxy + p.yzz) * p.zyx); }
@@ -161,7 +165,7 @@ function material(eye: { value: THREE.Vector2 }, ring: (typeof RINGS)[number]) {
         #endif
         // A slice of a strip becomes a tuft: its blades get shorter towards both sides, unevenly.
         float s = vLook.x, h = vLook.y, w = vLook.z * 40.;
-        if (kind < ${LAWNS}) h /= max(.02, sqrt(1. - s * s) * (.8 + .13 * sin(s * 5. + w) + .1 * sin(s * 13. + w * 1.7)));
+        if (kind < ${LAWNS}) h /= max(.02, sqrt(max(0., 1. - s * s)) * (.8 + .13 * sin(s * 5. + w) + .1 * sin(s * 13. + w * 1.7)));
         vec2 at = vec2(vUvk.x, vUvk.y + vUvk.z * min(h, 1.)), dx = dFdx(at), dy = dFdy(at);
         vec4 t = textureGrad(uLeaf, vec3(at, vUvk.w), dx * .8, dy * .8);
         if (h >= .995) t.a = 0.;
@@ -177,7 +181,9 @@ function material(eye: { value: THREE.Vector2 }, ring: (typeof RINGS)[number]) {
         #ifdef DRAWN
         }
         #endif
-        #endif`)
+        #endif
+        diffuseColor.rgb *= 1. - .18 * uWetness;`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = .95 - .32 * uWetness;')
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);') // the same light as on the ground, from both sides
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
         void RE_Direct_Lawn(const in IncidentLight l, const in vec3 P, const in vec3 N, const in vec3 V, const in vec3 C, const in PhysicalMaterial m, inout ReflectedLight r) {
@@ -186,7 +192,7 @@ function material(eye: { value: THREE.Vector2 }, ring: (typeof RINGS)[number]) {
         }
         #undef RE_Direct
         #define RE_Direct RE_Direct_Lawn`)
-      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nradiance *= .3 * vLook.y;')
+      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nradiance *= (.3 + .32 * uWetness) * vLook.y;')
   }
   m.customProgramCacheKey = () => (ring.blades ? 'lawn-blades' : ring.drawn ? 'lawn-drawn' : 'lawn')
   return m

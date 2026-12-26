@@ -1,6 +1,7 @@
 import * as THREE from 'three'
+import { BREEZE } from '../meshes/trees/wind'
 import { OPENINGS, ROOM_KINDS, SHOPS, open } from '../textures/openings'
-import { SURF_GLSL, surf } from '../textures/surfaces'
+import { SURF_GLSL, layer, surf } from '../textures/surfaces'
 import { LAMP_GLSL, env } from './materials'
 
 /**
@@ -10,6 +11,24 @@ import { LAMP_GLSL, env } from './materials'
 const pick = (k: keyof typeof ROOM_KINDS) => `${ROOM_KINDS[k][0]} + int(h1 * ${ROOM_KINDS[k][1]}. * .999)`
 /** How stained walls are here, 0..1, see upkeep.ts */
 export const grime = { value: 0.2 }
+// The free edge swings about its pins. Both sides use the same normal for
+// displacement, and opposite normals for lighting. See Pen.drape.
+const CLOTH = /* glsl */ `
+  vec3 drape = vec3(0.);
+  if (fa.x == 1. && fa.z >= 2.) {
+    float side = 1. - 2. * fa.w, drop = facade.z;
+    vec3 outDir = normal * side, along = vec3(outDir.z, 0., -outDir.x);
+    vec2 wind = breeze((modelMatrix * vec4(position, 1.)).xz);
+    float phase = facade.w + facade.x * 9. - uTime * 4.2;
+    float push = .28 * dot(wind, outDir.xz);
+    float flutter = length(wind) * .065;
+    float fold = facade.x * 21. + facade.w;
+    float angle = push + flutter * sin(phase) + .075 * sin(fold);
+    drape = outDir * (drop * sin(angle));
+    drape.y = drop * (1. - cos(angle));
+    float slope = drop * (9. * flutter * cos(phase) + 1.575 * cos(fold));
+    objectNormal = normalize(outDir * cos(angle) + vec3(0., sin(angle), 0.) - along * slope) * side;
+  }`
 const HEAD = /* glsl */ `
   ${SURF_GLSL}
   ${LAMP_GLSL}
@@ -24,14 +43,24 @@ const HEAD = /* glsl */ `
   vec2 gSide, gSideAt; float gDim; vec3 gFace; float gRough, gMetal, gSun, gGlass; vec2 gSlope, gSlopeUv; vec3 gGlow;
 
   /** Look into a box room through a point q (metres from the window centre) along t (metres sideways per metre deep). */
-  vec3 room(vec2 q, vec2 t, vec2 size, float deep, int which, vec2 dx, vec2 dy) {
-    vec2 far = (sign(t) * size * .5 - q) / (abs(t) + 1e-4) * step(1e-4, abs(t)) + (1. - step(1e-4, abs(t))) * 99.;
-    far = (size * .5 - q * sign(t)) / max(abs(t), vec2(1e-4));
+  vec3 room(vec2 q, vec2 t, vec2 size, float deep, int which, vec2 dx, vec2 dy, bool shop) {
+    vec2 far = (size * .5 - q * sign(t)) / max(abs(t), vec2(1e-4));
     float s = clamp(min(min(far.x, far.y), deep), 0., deep);
     vec2 h = q + t * s;
-    float F = deep * 1.25;
-    vec2 uv = .5 + h / size * F / (F + s);
-    return textureGrad(uRooms, vec3(clamp(uv, .004, .996), float(which)), dx / size, dy / size).rgb;
+    float F = deep * (shop ? .82 : 1.25);
+    vec2 scale = (F / (F + s)) / size;
+    vec2 uv = .5 + h * scale;
+    // On a side wall a step across the window changes depth, not lateral position.
+    // Project the pixel footprint onto that face before choosing a mip level.
+    vec2 ds = vec2(0.);
+    if (s < deep) {
+      if (far.x < far.y) ds.x = -sign(t.x) / max(.001, abs(t.x));
+      else ds.y = -sign(t.y) / max(.001, abs(t.y));
+    }
+    vec2 depthSlope = t - h / (F + s);
+    vec2 gx = (dx + depthSlope * dot(ds, dx)) * scale;
+    vec2 gy = (dy + depthSlope * dot(ds, dy)) * scale;
+    return textureGrad(uRooms, vec3(clamp(uv, .004, .996), float(which)), gx, gy).rgb;
   }
 
   /**
@@ -46,11 +75,13 @@ const HEAD = /* glsl */ `
     float k = floor(p.x / 7.3 + sin(floor(p.x / 29.)) * .3), h = 8. + 9. * hash1(vec2(k, 5.1)), tone = hash1(vec2(k, 8.7));
     vec3 wall = mix(vec3(.2, .1, .07), vec3(.46, .42, .35), smoothstep(.25, .8, tone)) * (uHorizon * .34 + uSunCol * .9 * max(0., -L.z) * (1. - uNight));
     vec2 c = vec2(fract(p.x / 2.43) - .5, fract(p.y / 3.3) - .5), w = fwidth(p) / vec2(2.43, 3.3);
-    float hole = smoothstep(.24 + w.x, .24 - w.x, abs(c.x)) * smoothstep(.31 + w.y, .31 - w.y, abs(c.y)) * clamp(1.4 - max(w.x, w.y) * 3., 0., 1.);
+    vec2 edge = vec2(.24, .31) - abs(c);
+    vec2 pane = smoothstep(-w - .002, w + .002, edge);
+    float hole = pane.x * pane.y * clamp(1.4 - max(w.x, w.y) * 3., 0., 1.);
     wall = mix(wall, vec3(.03, .035, .04) + uHorizon * .1, hole);
-    wall = mix(wall, mix(uHorizon * .22, uSunCol * .3 * max(L.y, 0.) + uHorizon * .12, .5), smoothstep(.5, -.5, p.y));
+    wall = mix(wall, mix(uHorizon * .22, uSunCol * .3 * max(L.y, 0.) + uHorizon * .12, .5), smoothstep(-.5, .5, -p.y));
     float soft = fwidth(p.y) + .3;
-    return mix(sky, wall, smoothstep(h + soft, h - soft, p.y) * smoothstep(90., 40., t));
+    return mix(sky, wall, smoothstep(-soft, soft, h - p.y) * (1. - smoothstep(40., 90., t)));
   }
 
   /** Paint one opening. q is the position from its centre, hs half its size, layer its picture. Returns false outside. */
@@ -82,6 +113,9 @@ const HEAD = /* glsl */ `
     vec2 in2 = hs - abs(s);
     gSun = L.z > 0. ? smoothstep(-.012 - w * .5, .012 + w * .5, min(in2.x, in2.y)) : 0.;
     vec2 uv = p / hs * .5 + .5;
+    // Walls count bays right to left. Standalone faces (sashes, oriels and
+    // projecting frame pieces) count from the left edge of the picture.
+    if (vA.x >= 8.) uv.x = 1. - uv.x;
     vec4 c = layer < ${OPENINGS} ? textureGrad(uOpen, vec3(uv, float(layer)), dx / (hs * 2.), dy / (hs * 2.)) : textureGrad(uShops, vec3(uv, float(layer - ${OPENINGS})), dx / (hs * 2.), dy / (hs * 2.));
     float frame = smoothstep(.25, .75, c.a);
     vec2 edge = hs - abs(p);
@@ -90,25 +124,28 @@ const HEAD = /* glsl */ `
     float h1 = hash1(vec2(id, 3.7)), h2 = hash1(vec2(id, 9.1)), h3 = hash1(vec2(id, 21.3));
     bool drawn = roomKind == 0 && fract(h1 * 7.31) > .5; // curtains and blinds hang right behind the glass
     int which = roomKind == 1 ? ${pick('office')} : roomKind == 2 ? ${ROOM_KINDS.shop[0]} + gTrade : drawn ? ${pick('drawn')} : ${pick('home')};
-    vec3 in3 = room(p, t, roomSize, drawn ? .5 : roomKind == 0 ? 3.6 : 5., which, dx, dy);
+    float deep = drawn ? .5 : roomKind == 0 ? 3.6 : roomKind == 2 ? min(3.2, roomSize.x * .55) : 5.;
+    vec3 in3 = room(p, t, roomSize, deep, which, dx, dy, roomKind == 2);
     float on = step(roomKind == 2 ? .12 : roomKind == 1 ? .38 : .5, h2);
-    float day = roomKind == 2 ? .19 : roomKind == 1 ? .13 : drawn ? .16 : .055;
+    float day = roomKind == 2 ? .26 : roomKind == 1 ? .13 : drawn ? .16 : .055;
     vec3 lamp = roomKind == 1 ? vec3(1., .95, .86) : mix(vec3(1., .72, .42), vec3(1., .86, .66), h3);
     // Two panes give back about a tenth of what is in front of them, nearly everything at a slant.
-    vec2 bend = (vec2(hash1(floor(uv * vec2(2., 3.)) + id), hash1(floor(uv.yx * vec2(3., 2.)) + id * 1.7)) - .5) * .05 + (texture2D(uNoise, p * .37 + id).rg - .5) * .07 * (roomKind == 1 ? .35 : 1.);
+    vec2 pane = floor(uv * vec2(2., 3.));
+    vec2 lean = vec2(hash1(pane + id), hash1(pane.yx + id * 1.7)) - .5;
+    vec4 fleck = textureGrad(uNoise, p * .37 + id, dx * .37, dy * .37) - .5;
+    vec2 bend = (lean * .035 + fleck.rg * .05) * (roomKind == 1 ? .35 : 1.);
     vec3 mir = normalize(vec3(-V.x + bend.x, -V.y + bend.y, max(V.z, .03)));
     float fres = .1 + .9 * pow(1. - clamp(V.z, 0., 1.), 5.);
     gGlass = 1. - frame;
-    gGlow += across(vFac, mir, L) * fres * gGlass;
+    // Dust catches on the lower seals, more on neglected streets. It cuts the
+    // reflected light as well as roughening the surface, never the frame.
+    float dust = close * (.3 + .7 * uGrime) * (1. - smoothstep(0., .14, min(edge.x, p.y + hs.y))) * (.6 + fleck.b);
+    gGlow += across(vFac, mir, L) * fres * gGlass * (1. - dust * .55);
     in3 *= 1. - fres;
     gGlow += in3 * (day * (1. - uNight) + lamp * uNight * (on * (roomKind == 0 ? .35 + .75 * h3 : .9) + .012)) * (1. - frame);
-    base = mix(vec3(.012), c.rgb * shade, frame);
-    gRough = mix(.045, .55, frame);
-    // Old panes are never quite flat, each leans its own way.
-    vec2 pane = floor(uv * vec2(2., 3.));
-    vec2 lean = vec2(hash1(pane + id), hash1(pane.yx + id * 1.7)) - .5;
-    vec2 wob = texture2D(uNoise, p * .37 + id).rg - .5;
-    gSlope = mix((lean * .035 + wob * .05) * (roomKind == 1 ? .35 : 1.), vec2(0.), frame);
+    base = mix(vec3(.012) + vec3(.09, .075, .054) * dust, c.rgb * shade, frame);
+    gRough = mix(.045 + dust * .42, .54 + fleck.a * .22, frame);
+    gSlope = mix(bend, fleck.rg * .07, frame);
     return true;
   }`
 
@@ -126,7 +163,12 @@ const PAINT = /* glsl */ `
     vec3 Vw = normalize(cameraPosition - vPos);
     vec3 V = vec3(dot(Vw, Tu), dot(Vw, Tv), dot(Vw, Nw)), L = vec3(dot(uSunDir, Tu), dot(uSunDir, Tv), dot(uSunDir, Nw));
     bool done = false, doorBay = false;
-    if (skin < -4.5 && skin > -5.5) {
+    if (skin < -4.5 && skin > -5.5 && sl == 2) {
+      // Opaque strips cut from a shop picture for the raised glazing bars.
+      base = texture(uShops, vec3(vFac / vLen.xy, vA.w - ${OPENINGS}. )).rgb;
+      gRough = .51;
+      done = true;
+    } else if (skin < -4.5 && skin > -5.5) {
       vec2 hs = vLen.xy * .5;
       done = opening(vFac - hs, hs, int(vA.w + .5), seed * 97., sl == 1 ? 0. : .05, V, L, w, 0, vLen.xy + 1.2, base);
       if (sl == 1) gRough = max(gRough, .74);
@@ -137,7 +179,7 @@ const PAINT = /* glsl */ `
       vec2 g = vec2(vFac.x / cell.x, (vFac.y - ground) / cell.y), id = floor(g);
       id = clamp(id, vec2(0.), vec2(bays, floors) - 1.);
       if (ground > .5 && vFac.y < ground) {
-        float back = vE.z > .5 ? vE.z * .002 : .13; // Shopfronts, as many as fit
+        // The glazing sits just behind the projecting joinery.
         vec4 a = openA(int(vB.w + .5));
         float n = max(1., floor(len / a.x + .4)), sw = len / n;
         float k = floor(vFac.x / sw);
@@ -146,7 +188,7 @@ const PAINT = /* glsl */ `
         int front = int(vB.w + .5), fixed_ = uShopTrade[clamp(front - ${OPENINGS}, 0, ${SHOPS - 1})];
         gTrade = fixed_ >= 0 ? fixed_ : (int(vA.y + .5) * 7 + int(k) * 5 + front * 3) % 12;
         if (uDry == 1 && gTrade == 10) gTrade = 4;
-        done = opening(vec2(vFac.x - (k + .5) * sw, vFac.y - hs.y - .02), hs, int(vB.w + .5), k + seed * 61., back * .7, V, L, w, 2, vec2(sw, ground), base);
+        done = opening(vec2(vFac.x - (k + .5) * sw, vFac.y - hs.y - .02), hs, int(vB.w + .5), k + seed * 61., .009, V, L, w, 2, vec2(sw, ground), base);
         if (!done && vFac.y > hs.y * 2.) tint *= .55;
       } else if (vE.y > .5 && id.y < .5 && abs(id.x - vE.y + 1.) < .5) {
         doorBay = true; float back = vE.z > .5 ? vE.z * .002 : .13;
@@ -192,8 +234,21 @@ const PAINT = /* glsl */ `
         } else if (skin < -6.5) {
           // Sun shines through canvas, which you see from below.
           gRough = .95;
-          if (sl == 1) base = mix(base, vec3(.78, .74, .64), smoothstep(-w, w, abs(fract(vFac.x * 2.6) - .5) * .385 - .096));
+          float seam = abs(fract(vFac.x * 2.6) - .5) * .385;
+          if (sl == 1 || sl == 3) base = mix(base, vec3(.78, .74, .64), mix(smoothstep(-w, w, seam - .096), .5, smoothstep(.06, .22, w)));
+          vec4 weave = texture2D(uNoise, vFac * vec2(1.3, .44) + seed) - .5;
+          base *= .98 + weave.r * .23 + weave.a * .24;
+          if (sl >= 2) base *= mix(.62, 1., smoothstep(.008 - w, .008 + w, vFac.y));
+          gSlope = weave.rg * .17;
           gGlow = base * max(0., -Nw.y) * .3 * (1. - uNight);
+        } else {
+          // Powder coat and paint share fine scratches, but not the same gloss.
+          vec2 grain = vFac + seed * vec2(9.3, 1.7);
+          vec4 marks = surfBump(grain, ${layer('metal-painted')});
+          float blemish = max(0., .70 - marks.z);
+          base *= 1. - blemish * .76;
+          gRough += marks.w * .29 + blemish * .27;
+          gSlope = marks.xy * .65;
         }
       } else {
         vec2 p = skin < -2.5 ? vPos.xz : vFac + vec2(seed * 37., 0.);
@@ -234,10 +289,13 @@ facade.onBeforeCompile = (s) => {
   Object.assign(s.uniforms, env, surf, open, { uGrime: grime })
   s.vertexShader = s.vertexShader
     .replace('#include <common>', `#include <common>
+      ${BREEZE}
       attribute vec4 facade, fa, fb, fe; varying vec2 vFac; varying vec3 vPos, vNw; varying float vHigh; flat varying vec4 vLen, vA, vB, vE;`)
+    .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + CLOTH)
     .replace('#include <begin_vertex>', `#include <begin_vertex>
-      vFac = facade.xy; vLen = vec4(facade.zw, 0., 0.); vA = fa; vB = fb; vE = fe; vHigh = position.y;
-      vPos = (modelMatrix * vec4(position, 1.)).xyz; vNw = mat3(modelMatrix) * normal;`)
+      transformed += drape;
+      vFac = facade.xy; vLen = vec4(facade.zw, 0., 0.); vA = fa; vB = fb; vE = fe; vHigh = transformed.y;
+      vPos = (modelMatrix * vec4(transformed, 1.)).xyz; vNw = mat3(modelMatrix) * objectNormal;`)
   s.fragmentShader = s.fragmentShader
     .replace('#include <common>', '#include <common>\n' + HEAD)
     .replace('#include <color_fragment>', PAINT)

@@ -6,9 +6,11 @@ import { landmarks, spot } from './stage.mjs'
 import { castFor } from './cast.mjs'
 import { Set as Stage, Thing, facing } from './director.mjs'
 import { find, library, load, models, suggest } from './load.mjs'
-import { NOISES, MOODS } from './sound.mjs'
+import { NOISES, MOODS, RATE } from './sound.mjs'
 import { SERVICES, online, captionDuration, ttsLines } from './voice.mjs'
-import { inspectRecording } from './recording.mjs'
+import { clipRange, inspectRecording } from './recording.mjs'
+import { effectsFor } from './effects.mjs'
+import { validateFinish } from './paint.mjs'
 
 const never = () => { throw new Error('not here') }
 /** Swallows whatever is done to it, so that scripts can style and animate what is not there */
@@ -31,7 +33,16 @@ export async function check(path) {
     warnings.push(`${sent} letters would go over the internet (${SERVICES[service].about}). Ask the user before you use --online-voices`)
   }
   const ids = film.shots.map((s) => s.id); ids.forEach((id, i) => { if (!/^[\w-]+$/.test(id ?? '')) errors.push(`shot ${i + 1} needs an id of letters, digits and dashes`); if (ids.indexOf(id) !== i) errors.push(`two shots are called "${id}"`) })
-  let cast = []; try { cast = castFor(film.people ? { code } : { code, lat, lon, month: (film.month ?? 6) - 1 }, film.characters) } catch (e) { errors.push(e.message) }
+  const n = film.castSlots
+  if (film.compass !== undefined && (typeof film.compass !== 'boolean' || (film.compass && film.studio))) errors.push('compass requires a mapped location and a boolean value')
+  if (film.foliage !== undefined && typeof film.foliage !== 'boolean') errors.push('foliage must be true or false')
+  for (const q of [film, ...film.shots]) {
+    if (q.lighting !== undefined && (!film.studio || !['studio', 'daylight'].includes(q.lighting))) errors.push(`${q.id ?? 'film'}: lighting needs a studio set and either 'studio' or 'daylight'`)
+    try { effectsFor(q.effects) } catch (e) { errors.push(`${q.id ?? 'film'}: ${e.message}`) }
+    if (q.exposure !== undefined && !(Number.isFinite(q.exposure) && q.exposure > 0)) errors.push(`${q.id ?? 'film'}: exposure must be a positive gain`)
+  }
+  if (n !== undefined && (!Number.isInteger(n) || n < 2 || n > 22 || (!film.studio && film.crowd !== 0))) errors.push('castSlots needs an integer from 2 to 22 and either a studio or crowd:0')
+  let cast = []; try { cast = castFor(film.people ? { code } : { code, lat, lon, month: (film.month ?? 6) - 1 }, film.characters, n && !errors.length ? [n, Math.min(n, 11), Math.min(n, 13)] : undefined) } catch (e) { errors.push(e.message) }
   const names = [...new globalThis.Set(cast.filter((m) => !m.character).map((m) => `${m.head}/${m.wear}`))], [W, H] = film.size ?? [1920, 1080]
   if (!Number.isFinite(film.fps ?? 24) || (film.fps ?? 24) <= 0) errors.push('fps must be a positive number')
   else if ((film.fps ?? 24) < 24) warnings.push(`${film.fps} fps may look choppy; use at least 24 fps`)
@@ -44,8 +55,12 @@ export async function check(path) {
     const cues = (s.say ?? []).map((l) => {
       const q = typeof l === 'string' ? { text: l } : l, c = { by: q.by, at: end + (q.wait ?? 0), long: captionDuration(q.show ?? q.text ?? '', film.voice?.rate) }
       if (q.audio !== undefined) {
-        try { c.long = inspectRecording(home, q.audio).duration ?? c.long } catch (e) { errors.push(`${s.id}: ${e.message}`) }
-      }
+        try {
+          const { duration } = inspectRecording(home, q.audio)
+          const [start, end] = clipRange(Math.round((duration ?? c.long) * RATE), RATE, q.trim)
+          c.long = (end - start) / RATE
+        } catch (e) { errors.push(`${s.id}: ${e.message}`) }
+      } else if (q.trim !== undefined) errors.push(`${s.id}: trim requires a local audio file`)
       if (q.by && !film.characters.some((k) => k.name === q.by)) errors.push(`${s.id}: a line is said by "${q.by}", who is not in characters`)
       const display = q.show ?? q.text ?? ''
       if (display.length > 95) once(warnings, `${s.id}: a caption of ${display.length} letters is hard to read; split "${display.slice(0, 40)}…"`)
@@ -61,11 +76,18 @@ export async function check(path) {
       const a = { name, actor: true, act: {}, p: { act: {}, y: 0 }, x: 0, z: 0, heading: 0, face: null, show: true }; S.actors.set(name, a); if (S.actors.size > 24) once(errors, `${s.id}: no more than 24 actors in one shot`); return a
     }
     S.put = (id, d = 0, q = 0, o = {}) => {
+      if (o.passengers !== undefined && (!Number.isInteger(o.passengers) || o.passengers < 0)) once(errors, `${s.id}: passengers must be a nonnegative integer`)
+      if (o.driver !== undefined && typeof o.driver !== 'boolean') once(errors, `${s.id}: driver must be true or false`)
+      if (o.cabinSeed !== undefined && !(Number.isFinite(o.cabinSeed) && o.cabinSeed >= 0 && o.cabinSeed < 1)) once(errors, `${s.id}: cabinSeed must be in [0,1)`)
+      if (o.idleSeed !== undefined && !(Number.isFinite(o.idleSeed) && o.idleSeed >= 0 && o.idleSeed < 1)) once(errors, `${s.id}: idleSeed must be in [0,1)`)
       const e = find(id); if (/^\.|\.gl(b|tf)$/.test(id) ? !near(id) : !e || e.kind === 'material') once(errors, `${s.id}: there is no "${id}".${suggest(models(), id)}`)
+      if (film.studio && film.foliage === false && ['tree','plant'].includes(e?.kind)) once(errors, `${s.id}: remove foliage:false to use ${id}`)
       const t = Object.assign(Object.create(Thing.prototype), { set: S, id: e?.id ?? id, scale: o.scale ?? 1, up: o.up ?? 0, show: true, heading: 0, x: 0, z: 0, v: 0, ground: 0, size: (e?.size ?? [1, 1, 1]).map((v) => v * (o.scale ?? 1)), group: dummy(), loaded: Promise.resolve(), moves: e?.moves || e?.kind === 'animal', play: () => t, do: 'stand', beast: e?.kind === 'animal' && !e.file }); S.things.push(t); return t.to(d, q, facing(o.turn, q, film.studio || ['vehicle', 'animal', 'boat'].includes(e?.kind)))
     }
     S.paint = (t, look = {}) => {
+      validateFinish(look)
       const m = look.material; if (m?.startsWith('tex:') ? !find(m) : m && !near(m)) once(errors, `${s.id}: there is no material "${m}".${m.startsWith('tex:') ? suggest(library('materials'), m.slice(4)) : ' Paths start from the folder of the film.'}`)
+      if (m && !m.startsWith('tex:') && !/\.(jpe?g|png|webp)$/i.test(m) && near(m) && !near(join(m, 'color.jpg'))) once(errors, `${s.id}: missing color.jpg inside ${m}`)
       for (const q of Object.values(look.sides ?? {})) { const f = q.picture ?? q; if (!near(f)) once(errors, `${s.id}: there is no picture ${f}`) }
       if (t.beast) once(errors, `${s.id}: ${t.id} cannot be painted; use an animal that comes from a file`); t.sides = Object.keys(look.sides ?? {}); return t
     }
@@ -73,13 +95,22 @@ export async function check(path) {
     S.tag = (kind, on, text, up = 2.05) => { if (!['bubble', 'label'].includes(kind)) once(errors, `${s.id}: a tag is a "bubble" or a "label", not "${kind}"`); const t = { on, up, text, show: 0, e: page(text) }; S.tags.push(t); return t }
     const safe = new Proxy(S, { get: (o, k) => { if (typeof k === 'string' && !(k in o) && !own.has(k) && k !== 'then') { own.add(k); if (/^[a-z]+$/.test(k) && Object.getOwnPropertyNames(Stage.prototype).some((m) => m.startsWith(k.slice(0, 3)))) once(warnings, `${s.id}: S.${k} is not there`) } return o[k] } }), own = new globalThis.Set()
     try {
+      S.effects = {}
       await film.setup?.(safe); await s.setup?.(safe)
       if (typeof s.frame !== 'function') throw new Error('needs frame(S, t, k)')
       const seesAny = [], where = []
       for (let i = -12; i <= Math.round(long * 12); i++) {
         const t = i / 12; s.frame(safe, t, Math.max(0, t / long)); const c = S.cam
+        effectsFor(S.effects)
+        const aperture = S.aperture ?? film.aperture ?? 0
+        if (!Number.isFinite(aperture) || aperture < 0) throw new Error(`aperture must be a nonnegative f-stop (${at(t)})`)
+        if (S.focus !== undefined && !(Number.isFinite(S.focus) && S.focus > 0)) throw new Error(`focus must be a positive distance in metres (${at(t)})`)
         if ([c.x, c.y, c.z, c.tx, c.ty, c.tz, c.fov].some((v) => !Number.isFinite(v))) throw new Error(`the camera is nowhere (${at(t)}); a number is missing`)
-        for (const q of S.things) q.step(1 / 12)
+        for (const q of S.things) {
+          q.step(1 / 12)
+          const model = S.library.get(q.id)
+          if (model?.file && model.kind === 'animal' && q.do !== 'stand') once(errors, `${s.id}: ${q.id} is an imported model. Remove .do = '${q.do}'; movement controls walking, and play(name) needs an available clip.`)
+        }
         for (const a of S.actors.values()) {
           if (a.seat) { a.x = a.seat.thing.x; a.z = a.seat.thing.z }
           if (![a.x, a.z].every(Number.isFinite)) throw new Error(`${a.name} is nowhere (${at(t)}); a number is missing`)
@@ -92,7 +123,18 @@ export async function check(path) {
         if (c.y < 0.12) once(warnings, `${s.id}: the camera is in the ground at ${t.toFixed(1)} s`); if (c.fov < 5 || c.fov > 90) once(warnings, `${s.id}: a lens of ${c.fov.toFixed(0)} degrees at ${t.toFixed(1)} s; 13 to 50 is usual`)
         const f = Math.hypot(c.tx - c.x, c.ty - c.y, c.tz - c.z) || 1, F = [(c.tx - c.x) / f, (c.ty - c.y) / f, (c.tz - c.z) / f], g = Math.hypot(F[0], F[2]) || 1e-6, R = [-F[2] / g, 0, F[0] / g], half = Math.tan((c.fov * Math.PI) / 360)
         const sees = (x, y, z) => { const v = [x - c.x, y - c.y, z - c.z], e = v[0] * F[0] + v[1] * F[1] + v[2] * F[2], r = v[0] * R[0] + v[2] * R[2], u = Math.sqrt(Math.max(0, v[0] ** 2 + v[1] ** 2 + v[2] ** 2 - e * e - r * r)); return e > 0.2 && Math.abs(r) < e * half * (W / H) * 1.05 && u < e * half * 1.4 }
-        const stars = [...S.actors.values()].filter((a) => a.show).map((a) => sees(a.x, 1.5, a.z)).concat(S.things.filter((q) => q.show && !q.held).map((q) => sees(q.x, q.middle, q.z))); if (stars.length) seesAny.push(stars.some(Boolean))
+        const stars = [...S.actors.values()].filter(a => a.show).map(a => sees(a.x, 1.5, a.z))
+        for (const q of S.things) if (q.show && !q.held) {
+          let visible = sees(q.x, q.middle, q.z)
+          // A portrait can fill the frame with the head of a long-necked
+          // animal while the centre of its body is below the picture.
+          if (!visible && S.library.get(q.id)?.kind === 'animal') {
+            const forward = .36 * q.size[2]
+            visible = sees(q.x + forward*Math.sin(q.heading), q.y + .83*q.size[1], q.z - forward*Math.cos(q.heading))
+          }
+          stars.push(visible)
+        }
+        if (stars.length) seesAny.push(stars.some(Boolean))
         for (const q of S.tags) if (q.show > 0.9 && q.on?.x !== undefined && !sees(q.on.x, q.up, q.on.z)) (q.lost = (q.lost ?? 0) + 1) > 6 && once(warnings, `${s.id}: "${q.text.slice(0, 30)}" belongs to something that is out of the picture at ${t.toFixed(1)} s`)
         // Is a side with a picture on it ever turned to the camera while the thing is in the picture?
         for (const q of S.things) for (const side of q.sides ?? []) { const h = q.heading + { front: 0, right: 90, back: 180, left: 270, top: 0 }[side] * (Math.PI / 180), dx = c.x - q.x, dz = c.z - q.z; q.seen ??= new globalThis.Set(); if (q.show && sees(q.x, q.middle, q.z) && (side === 'top' ? c.y > q.y + q.size[1] : (Math.sin(h) * dx - Math.cos(h) * dz) / (Math.hypot(dx, dz) || 1) > 0.35)) q.seen.add(side) }

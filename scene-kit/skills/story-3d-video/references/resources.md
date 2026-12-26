@@ -16,8 +16,9 @@
 
 ## Using the computer well
 
-- A browser with a street needs about 1.2 GB of memory and two processors. `kit resources` says how many may run; the kit keeps to it across all agents. Default to one worker. Check container and host headroom before raising `--jobs`.
-- Never start two renders, or a render and a scout, side by side. Several shots of one film already run at the same time.
+- A browser with a street needs about 1.2 GiB of memory and two processors. High-resolution shots, texture stacks and reflections can need substantially more. `kit resources` accounts for visible Linux cgroup v2 limits, including parent groups. Its JSON output reports effective headroom as `memoryFreeGB` and system-wide availability as `systemFreeGB` in GiB. Keep a safety margin for other processes and use one worker by default.
+- Never start two renders, or a render and a scout, side by side. Use one worker on a constrained machine.
+- For a small studio cast, set `castSlots` to the number of bodies including outfit changes (minimum 2). On a plant-free set, `foliage: false` skips the vegetation atlases. Add library furniture and vehicles in `setup` so the studio can finish loading their surface textures before rehearsal. These options preserve character texture resolution.
 - Do not start several helpers that each render. Helpers may write and check films; one of you renders.
 - Long work goes into the background, with a note of what is running. Do not start it again because it is quiet: look first (`kit resources`, `ls films/<name>/out`).
 - Slower than expected? Stop and look at `kit resources` instead of trying again. A second attempt on a full computer makes it worse.

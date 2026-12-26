@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { Form, move, type Look, type V3 } from './form'
 import { lerp, range, steps } from './curves'
 import { GLOSS, TRIM, tyre } from './wheel'
+import { CITY } from './bike-fit'
+import { rider } from './driver'
 
 export const PAINT: Look = { paint: true, rough: 0.4 }
 /** Metal of a bicycle that stands outside: the plating has gone dull and grey, or it would shine like a mirror. */
@@ -50,6 +52,17 @@ function saddle(k: Form, y: number, z: number, look: Look, wide = 0.21, long = 0
     if (springs) f.tube(range(25).map((i) => [0.058 + Math.cos(i * 1.05) * 0.013, y - 0.1 + i * 0.0025, z + 0.09 + Math.sin(i * 1.05) * 0.013] as Vec), 0.0028, CHROME, 40, 4)
   })
 }
+export function cycling(k: Form, y: number, z: number, x: number, seat: [number, number], pitch: number, grip: Vec, pivot: number) {
+  const bar = move(0, 0, pivot, Math.PI / 2)
+  rider(k, { seat, pitch, grip, foot: [x, y + .011, z], bar, cycle: true })
+  for (const side of [-1, 1]) {
+    const p = z - .17 * side
+    k.cycle([0, y, z], 'crank', () => k.rod([side * .065, y, z], [side * (x - .05), y, p], .01, CHROME, 8))
+    k.cycle([side * Math.PI / 2, 0, 0], 'shoe', () => k.box(.098, .022, .064, .005, RUBBER, side * x, y, p))
+  }
+  return bar
+}
+
 function pedals(k: Form, y: number, z: number, crank: number, a: number, x: number, look: Look, reflect = true) {
   for (const s of [1, -1]) {
     const cy = y + Math.cos(a) * crank * s, cz = z - Math.sin(a) * crank * s, X = s * (x + 0.012)
@@ -78,16 +91,17 @@ function about(p: Vec, d: THREE.Vector3, a: number) { const v = new THREE.Vector
 
 export interface CityBike { step: boolean; basket?: 'wicker' | 'crate'; child?: boolean; bags?: boolean; frame?: Look; saddle?: Look; steer?: number; wall?: Look; /** without wheels, pedals and stand, upright: src/people/bike.ts turns those itself */ ridden?: boolean }
 /** Where a rider touches a city bike, and where its wheels turn. */
-export const CITY = { r: 0.352, front: -0.57, back: 0.56, crank: [0.29, 0.13, 0.17], grip: [0.298, 1.077, -0.09], saddle: [1.02, 0.42] } as const
+export { CITY }
 export const cityWheel = (q: number) => { const k = new Form(q); spoked(k, CITY.r, 0.044, { rim: RIM }); return k }
 /** Cranks and pedals about their axle, the right one up. */
-export const cityCranks = (q: number) => { const k = new Form(q); pedals(k, 0, 0, CITY.crank[2], 0, 0.074, CHROME); return k }
+export const cityCranks = (q: number) => { const k = new Form(q); pedals(k, 0, 0, CITY.crank[2], 0, CITY.pedalX - .012 - .062, CHROME); return k }
 /** Dutch city bike. Front towards -z, wheels on the ground, leaning on its stand. */
-export function cityBike(q: number, o: CityBike): Form {
+export function cityBike(q: number, o: CityBike, rolling = false): Form {
   const k = new Form(q), R = 0.352, zf = -0.57, zr = 0.56, bb: Vec = [0, 0.29, 0.13], F = o.frame ?? PAINT, near = q >= 0.5
   const head0: Vec = [0, 0.645, -0.395], head1: Vec = [0, 0.86, -0.318], axis = new THREE.Vector3(0, head1[1] - head0[1], head1[2] - head0[2])
   const place = (y: number, z: number, fn: (f: Form) => void) => k.copies(fn, move(0, y, z))
-  if (!o.ridden) place(R, zr, (f) => spoked(f, R, 0.044, { wall: o.wall, rim: RIM }))
+  const wheel = (f: Form) => { spoked(f, R, .044, { wall: o.wall, rim: RIM }); if (rolling) f.wheel() }
+  if (!o.ridden) place(R, zr, wheel)
 
   // Frame
   k.rod(head0, head1, 0.019, F, 12)
@@ -104,8 +118,10 @@ export function cityBike(q: number, o: CityBike): Form {
   k.rod([-0.035, bb[1], bb[2]], [0.035, bb[1], bb[2]], 0.024, F, 12, 0.024, false)
 
   // Seat post, saddle, ring lock
-  k.rod([0, 0.84, 0.367], [0, 0.955, 0.412], 0.0125, CHROME, 10)
-  saddle(k, 1.02, 0.42, o.saddle ?? { color: 0x111112, rough: 0.6 }, 0.22)
+  // Retract the post for the shared ridden frame so shorter riders can reach bottom dead centre.
+  const [seatY, seatZ] = o.ridden || rolling ? CITY.riddenSeat : CITY.saddle
+  if (!o.ridden && !rolling) k.rod([0, 0.84, 0.367], [0, 0.955, 0.412], 0.0125, CHROME, 10)
+  saddle(k, seatY, seatZ, o.saddle ?? { color: 0x111112, rough: 0.6 }, 0.22, .26, !o.ridden && !rolling)
   if (near) k.add(new THREE.TorusGeometry(0.058, 0.0115, 6, 18, Math.PI * 1.35).rotateZ(-Math.PI * 0.175).rotateX(-0.42), GLOSS, move(0, 0.62, 0.45))
 
   // Chain case, cranks, rear guard with coat panels
@@ -117,7 +133,7 @@ export function cityBike(q: number, o: CityBike): Form {
   }
   case_(0.032, 0.022)
   k.rod([0.05, bb[1], bb[2]], [0.07, bb[1], bb[2]], 0.022, CHROME, 12, 0.02, false)
-  if (!o.ridden) pedals(k, bb[1], bb[2], 0.17, 1.9, 0.074, CHROME)
+  if (!o.ridden && !rolling) pedals(k, bb[1], bb[2], 0.17, 1.9, 0.074, CHROME)
   guard(k, R, zr, R + 0.022, 0.058, -1.35, 1.9, GLOSS, true)
   // White tail of the guard, as the law wants it
   guard(k, R, zr, R + 0.0235, 0.0585, 1.5, 1.9, { color: 0xe6e6e0, rough: 0.35 })
@@ -138,11 +154,11 @@ export function cityBike(q: number, o: CityBike): Form {
   // Tail lamp
   k.box(0.085, 0.036, 0.03, 0.01, GLOSS, 0, ry - 0.022, 0.945).box(0.075, 0.03, 0.012, 0.004, { color: 0x8c0a0c, rough: 0.2, fx: 'lens' }, 0, ry - 0.022, 0.962)
   // Stand
-  if (o.ridden) k.rod([-0.05, 0.31, 0.42], [-0.075, 0.33, 0.7], 0.009, CHROME, 7); else k.tube([[-0.045, 0.31, 0.4], [-0.1, 0.16, 0.44], [-0.155, 0.012, 0.46]], 0.009, CHROME, 8, 7).box(0.03, 0.012, 0.06, 0.004, RUBBER, -0.16, 0.008, 0.465)
+  if (o.ridden || rolling) k.rod([-0.05, 0.31, 0.42], [-0.075, 0.33, 0.7], 0.009, CHROME, 7); else k.tube([[-0.045, 0.31, 0.4], [-0.1, 0.16, 0.44], [-0.155, 0.012, 0.46]], 0.009, CHROME, 8, 7).box(0.03, 0.012, 0.06, 0.004, RUBBER, -0.16, 0.008, 0.465)
 
   // Everything that turns with the bars
   const s = new Form(q)
-  if (!o.ridden) s.copies((f) => spoked(f, R, 0.044, { wall: o.wall, rim: RIM }), move(0, R, zf))
+  if (!o.ridden) s.copies(wheel, move(0, R, zf))
   s.both((f) => { f.tube([[0.022, 0.64, -0.398], [0.036, 0.6, -0.413], [0.045, 0.5, -0.452], [0.05, R, zf]], 0.0105, F, 14, 8).rod([0.045, R, zf], [0.07, R, zf], 0.008, CHROME, 8, 0.008, false) })
   s.box(0.075, 0.03, 0.045, 0.01, F, 0, 0.632, -0.4, 0.35)
   guard(s, R, zf, R + 0.022, 0.058, -0.75, 1.75, GLOSS)
@@ -165,11 +181,12 @@ export function cityBike(q: number, o: CityBike): Form {
   // Bottle dynamo against the tyre
   if (near) s.lathe([[0.001, -0.03], [0.014, -0.028], [0.0145, 0.02], [0.008, 0.026], [0.009, 0.045], [0.001, 0.046]], CHROME, move(0.043, 0.6, -0.475, -0.25, 0, 0.12), 10)
   if (o.basket) carrier(s, o.basket, near)
-  k.include(s, about(head0, axis, o.steer ?? 0.3))
+  if (rolling) k.joint(cycling(k, bb[1], bb[2], CITY.pedalX, [seatY, seatZ], .23, [...CITY.grip], zf), () => k.include(s))
+  else k.include(s, about(head0, axis, o.steer ?? 0.3))
 
   if (o.child) childSeat(k, ry, near)
   if (o.bags) k.both((f) => { f.box(0.13, 0.3, 0.36, 0.03, { color: 0x243a4a, rough: 0.85, fx: 'cloth' }, 0.145, ry - 0.16, 0.68); f.box(0.138, 0.12, 0.37, 0.03, { color: 0x1c2f3d, rough: 0.85, fx: 'cloth' }, 0.146, ry - 0.05, 0.68); if (near) for (const z of [0.58, 0.78]) f.box(0.006, 0.12, 0.022, 0.002, LEATHER, 0.217, ry - 0.12, z) })
-  return o.ridden ? k : stand(k, o.child ? 0.05 : 0.075)
+  return o.ridden || rolling ? k : stand(k, o.child ? 0.05 : 0.075)
 }
 /** Lean on the stand and add a thin contact shadow. */
 function stand(k: Form, lean: number, w = 0.03, d = 1.1, z = 0) { const g = new Form(k.q); g.include(k, new THREE.Matrix4().makeRotationZ(lean)); g.ground(w, d, 0.16, 0.55, 0, z); return g }
@@ -210,10 +227,11 @@ function childSeat(k: Form, y: number, near: boolean) {
 }
 
 /** Racing bike. */
-export function roadBike(q: number): Form {
+export function roadBike(q: number, rolling = false): Form {
   const k = new Form(q), R = 0.336, zf = -0.585, zr = 0.41, bb: Vec = [0, 0.268, 0], near = q >= 0.5, X: Look = { color: 0x17181a, rough: 0.3 }
   const head0: Vec = [0, 0.7, -0.452], head1: Vec = [0, 0.835, -0.41], axis = new THREE.Vector3(0, head1[1] - head0[1], head1[2] - head0[2])
-  k.copies((f) => spoked(f, R, 0.027, { rim: X, spokes: 24, deep: 0.03, gauge: 0.001 }), move(0, R, zr))
+  const wheel = (n: number) => (f: Form) => { spoked(f, R, .027, { rim: X, spokes: n, deep: .03, gauge: .001 }); if (rolling) f.wheel() }
+  k.copies(wheel(24), move(0, R, zr))
   k.rod(head0, head1, 0.0215, PAINT, 12).rod([0, 0.822, -0.414], [0, 0.795, 0.168], 0.0155, PAINT, 12, 0.0145).rod([0, 0.725, -0.444], bb, 0.021, PAINT, 12, 0.023).rod(bb, [0, 0.815, 0.175], 0.0165, PAINT, 12)
   k.rod([0, 0.6, -0.33], [0, 0.42, -0.153], 0.0216, { color: 0xe9e9e4, rough: 0.35, enamel: true }, 12, 0.0222)
   k.both((f) => f.rod([0.014, 0.76, 0.16], [0.056, R, zr], 0.0065, PAINT, 8).rod([0.02, 0.266, 0.02], [0.056, R, zr], 0.008, PAINT, 8).box(0.008, 0.035, 0.035, 0.003, X, 0.06, R, zr))
@@ -225,7 +243,7 @@ export function roadBike(q: number): Form {
   if (near) for (const i of range(9)) k.add(new THREE.CylinderGeometry(0.022 + i * 0.0038, 0.022 + i * 0.0038, 0.0018, 20).rotateZ(Math.PI / 2).translate(0.05 - i * 0.0036, R, zr), { ...ALLOY, rough: 0.4 })
   chain(k, 0.044, [0.268, 0, 0.099], [R, zr, 0.036])
   if (near) k.box(0.012, 0.075, 0.026, 0.005, X, 0.052, R - 0.075, zr + 0.01, 0.25).add(new THREE.CylinderGeometry(0.02, 0.02, 0.006, 12).rotateZ(Math.PI / 2).translate(0.045, R - 0.062, zr + 0.02), X).add(new THREE.CylinderGeometry(0.02, 0.02, 0.006, 12).rotateZ(Math.PI / 2).translate(0.045, R - 0.115, zr + 0.006), X).box(0.03, 0.03, 0.04, 0.008, X, 0.055, R - 0.02, zr + 0.022)
-  pedals(k, 0.268, 0, 0.1725, 2.3, 0.066, X, false)
+  if (!rolling) pedals(k, 0.268, 0, 0.1725, 2.3, 0.066, X, false)
   // Bottle and cage
   k.add(new THREE.CylinderGeometry(0.036, 0.036, 0.15, 16).translate(0, 0.075, 0), { color: 0xd9dcdc, rough: 0.35 }, move(0, 0.37, -0.165, -0.775)).add(new THREE.CylinderGeometry(0.018, 0.034, 0.04, 14).translate(0, 0.17, 0), X, move(0, 0.37, -0.165, -0.775))
   if (near) for (const h of [0.02, 0.1]) k.add(new THREE.TorusGeometry(0.038, 0.003, 5, 16).rotateX(Math.PI / 2).translate(0, h, 0), X, move(0, 0.37, -0.165, -0.775))
@@ -233,7 +251,7 @@ export function roadBike(q: number): Form {
   k.box(0.055, 0.045, 0.02, 0.008, X, 0, 0.7, 0.21, -0.4).both((f) => f.box(0.008, 0.05, 0.012, 0.003, X, 0.024, 0.665, 0.21).box(0.008, 0.012, 0.045, 0.003, RUBBER, 0.017, 0.645, 0.215, -0.4))
 
   const s = new Form(q)
-  s.copies((f) => spoked(f, R, 0.027, { rim: X, spokes: 20, deep: 0.03, gauge: 0.001 }), move(0, R, zf))
+  s.copies(wheel(20), move(0, R, zf))
   s.both((f) => f.tube([[0.012, 0.7, -0.452], [0.034, 0.668, -0.465], [0.045, 0.55, -0.508], [0.05, R, zf]], 0.0115, PAINT, 14, 8))
   s.box(0.055, 0.04, 0.02, 0.008, X, 0, 0.7, -0.485, 0.2)
   s.rod([0, 0.835, -0.41], [0, 0.875, -0.397], 0.0185, X, 12, 0.018, false).rod([0, 0.858, -0.4], [0, 0.888, -0.5], 0.0145, X, 10)
@@ -244,15 +262,20 @@ export function roadBike(q: number): Form {
     s.tube([[e * 0.211, C[1] + 0.012, C[2] - 0.155], [e * 0.216, C[1] - 0.04, C[2] - 0.165], [e * 0.222, C[1] - 0.1, C[2] - 0.135]], 0.0055, X, 8, 6)
     if (near) s.tube([[e * 0.12, C[1] - 0.012, C[2] - 0.01], [e * 0.07, C[1] - 0.05, C[2] - 0.05], [e * 0.022, C[1] - 0.12, C[2] - 0.02], [e * 0.018, 0.71, -0.47]], 0.0024, CABLE, 14, 5)
   }
+  if (rolling) {
+    k.joint(cycling(k, bb[1], bb[2], .14, [1, .215], .98, [.17, .89, -.504], zf), () => k.include(s))
+    return k
+  }
   k.include(s, about(head0, axis, -0.2))
   return stand(k, 0.06, 0.02, 1.0, -0.08)
 }
 
 /** Public share bike: one thick step-through beam, closed guards, basket, lock on the back wheel. */
-export function shareBike(q: number): Form {
+export function shareBike(q: number, rolling = false): Form {
   const k = new Form(q), R = 0.33, zf = -0.56, zr = 0.53, bb: Vec = [0, 0.285, 0.1], near = q >= 0.5, WHITE: Look = { color: 0xf1f1ec, rough: 0.35, enamel: true }
   const head0: Vec = [0, 0.64, -0.4], head1: Vec = [0, 0.84, -0.33], axis = new THREE.Vector3(0, head1[1] - head0[1], head1[2] - head0[2])
-  k.copies((f) => spoked(f, R, 0.05, { rim: GLOSS, spokes: 28, hub: 0.045 }), move(0, R, zr))
+  const wheel = (f: Form) => { spoked(f, R, .05, { rim: GLOSS, spokes: 28, hub: .045 }); if (rolling) f.wheel() }
+  k.copies(wheel, move(0, R, zr))
   const beam = new THREE.CatmullRomCurve3([[0, 0.74, -0.365], [0, 0.6, -0.27], [0, 0.42, -0.11], [0, 0.36, 0.04], [0, 0.42, 0.17], [0, 0.56, 0.25]].map((p) => new THREE.Vector3(...p as Vec)), false, 'centripetal').getPoints(near ? 22 : 8)
   const oval: [number, number][] = range(12).map((i) => { const a = (i / 12) * Math.PI * 2; return [Math.cos(a) * 0.029, Math.sin(a) * 0.05] })
   k.sweep(beam, oval, PAINT, { round: true, up: [0, 1, 0.3] })
@@ -263,14 +286,14 @@ export function shareBike(q: number): Form {
   saddle(k, 1.02, 0.41, { color: 0x141415, rough: 0.7 }, 0.22, 0.27, false)
   // Closed chain cover, lock housing with a solar lid, guards
   k.box(0.045, 0.15, 0.3, 0.02, GLOSS, 0.055, 0.29, 0.14).rod([0.045, 0.31, 0.26], [0.05, R, zr], 0.034, GLOSS, 10).rod([0.05, 0.3, 0.1], [0.082, 0.3, 0.1], 0.03, WHITE, 14, 0.028, false)
-  pedals(k, bb[1], bb[2], 0.165, 2.2, 0.082, GLOSS)
+  if (!rolling) pedals(k, bb[1], bb[2], 0.165, 2.2, 0.082, GLOSS)
   guard(k, R, zr, R + 0.028, 0.075, -1.25, 1.75, PAINT, true)
   k.box(0.15, 0.17, 0.11, 0.03, GLOSS, 0, 0.72, 0.42, -0.45).box(0.1, 0.004, 0.07, 0.001, { color: 0x101a33, rough: 0.12 }, 0, 0.812, 0.455, -0.45).box(0.1, 0.07, 0.006, 0.002, WHITE, 0, 0.735, 0.49, -0.45)
   k.both((f) => { f.rod([0.068, R, zr], [0.036, R + Math.cos(1.45) * (R + 0.016), zr + Math.sin(1.45) * (R + 0.016)], 0.004, GLOSS, 5); const as = steps(-0.9, 0.7, near ? 8 : 3); f.skin([as.map((a) => [0.06, R + Math.cos(a) * 0.12, zr + Math.sin(a) * 0.12] as Vec), as.map((a) => [0.039, R + Math.cos(a) * (R + 0.02), zr + Math.sin(a) * (R + 0.02)] as Vec)], WHITE, { double: true }) })
-  k.tube([[-0.05, 0.31, 0.36], [-0.1, 0.17, 0.4], [-0.16, 0.012, 0.42]], 0.0105, GLOSS, 8, 7)
+  if (!rolling) k.tube([[-0.05, 0.31, 0.36], [-0.1, 0.17, 0.4], [-0.16, 0.012, 0.42]], 0.0105, GLOSS, 8, 7)
 
   const s = new Form(q)
-  s.copies((f) => spoked(f, R, 0.05, { rim: GLOSS, spokes: 28, hub: 0.045 }), move(0, R, zf))
+  s.copies(wheel, move(0, R, zf))
   s.both((f) => f.tube([[0.03, 0.655, -0.4], [0.052, 0.61, -0.42], [0.058, 0.5, -0.47], [0.06, R, zf]], 0.0145, PAINT, 14, 8))
   s.box(0.11, 0.045, 0.06, 0.016, PAINT, 0, 0.655, -0.4, 0.35)
   guard(s, R, zf, R + 0.028, 0.075, -0.7, 1.55, PAINT)
@@ -284,14 +307,18 @@ export function shareBike(q: number): Form {
   s.skin([b(0), b(1)], { color: 0x1c1d1f, rough: 0.55, fx: 'mesh' }, { double: true, closed: true }).tube([...b(1)], 0.008, GLOSS, near ? 40 : 14, 6, true).box(0.3, 0.012, 0.25, 0.003, TRIM, 0, y, z).box(0.27, 0.15, 0.006, 0.002, WHITE, 0, y + 0.13, z - 0.133, 0.2).box(0.17, 0.05, 0.008, 0.002, PAINT, 0, y + 0.13, z - 0.134, 0.2)
   s.box(0.05, 0.05, 0.05, 0.015, GLOSS, 0, 0.75, -0.44)
   lampFront(s, 0.75, -0.5, GLOSS)
+  if (rolling) {
+    k.joint(cycling(k, bb[1], bb[2], .156, [1.02, .41], .48, [.3, 1.055, -.13], zf), () => k.include(s))
+    return k
+  }
   k.include(s, about(head0, axis, 0.18))
   return stand(k, 0.07)
 }
 
 /** Two-wheeled cargo bike with a wooden box in front. */
-export function cargoBike(q: number): Form {
+export function cargoBike(q: number, rolling = false): Form {
   const k = new Form(q), R = 0.33, r = 0.25, zf = -1.32, zr = 0.62, bb: Vec = [0, 0.29, 0.2], near = q >= 0.5
-  k.copies((f) => spoked(f, R, 0.05, { rim: GLOSS }), move(0, R, zr))
+  k.copies((f) => { spoked(f, R, .05, { rim: GLOSS }); if (rolling) f.wheel() }, move(0, R, zr))
   k.rod(bb, [0, 0.8, 0.41], 0.0185, PAINT, 12).rod([0, 0.62, -0.17], [0, 0.88, -0.09], 0.023, PAINT, 12)
   // Long low beam under the box, rising to the front fork
   k.tube([[0, 0.7, -0.15], [0, 0.5, -0.12], [0, 0.3, -0.2], [0, 0.25, -0.5], [0, 0.27, -0.95], [0, 0.42, -1.12], [0, 0.6, -1.2]], 0.024, PAINT, near ? 40 : 14, 10).tube([[0, 0.66, -0.14], [0, 0.52, 0.02], [0, 0.4, 0.16]], 0.017, PAINT, 12, 10).rod([0, 0.27, -0.25], bb, 0.02, PAINT, 10)
@@ -300,19 +327,23 @@ export function cargoBike(q: number): Form {
   saddle(k, 1.02, 0.48, { color: 0x151515, rough: 0.6 }, 0.22)
   sprocket(k, 0.045, 0.29, 0.2, 0.09, GLOSS); chain(k, 0.045, [0.29, 0.2, 0.089], [R, zr, 0.036])
   k.box(0.012, 0.03, 0.42, 0.005, GLOSS, 0.058, 0.4, 0.4, -0.1)
-  pedals(k, bb[1], bb[2], 0.17, 2.0, 0.07, GLOSS)
+  if (!rolling) pedals(k, bb[1], bb[2], 0.17, 2.0, 0.07, GLOSS)
   guard(k, R, zr, R + 0.026, 0.068, -1.25, 1.85, GLOSS, true)
   const ry = 0.74
   k.both((f) => { f.tube([[0.03, ry - 0.02, 0.44], [0.075, ry, 0.5], [0.075, ry, 0.95], [0, ry, 1.0]], 0.0075, GLOSS, near ? 18 : 8, 6).rod([0.075, ry, 0.8], [0.066, R + 0.01, zr + 0.01], 0.0065, GLOSS, 6) })
   if (near) for (const z of [0.58, 0.74, 0.9]) k.rod([-0.075, ry, z], [0.075, ry, z], 0.005, GLOSS, 5)
   k.box(0.085, 0.034, 0.03, 0.01, { color: 0x8c0a0c, rough: 0.2, fx: 'lens' }, 0, ry - 0.03, 1.0)
   // Handlebar on its own column behind the box
-  k.rod([0, 0.88, -0.09], [0, 1.06, -0.035], 0.0135, CHROME, 10)
-  for (const f of [1, -1]) {
-    k.tube([[0, 1.06, -0.04], [f * 0.12, 1.08, -0.05], [f * 0.26, 1.1, 0.02], [f * 0.32, 1.09, 0.14]], 0.0115, GLOSS, near ? 18 : 8, 8).tube([[f * 0.29, 1.1, 0.07], [f * 0.32, 1.09, 0.14], [f * 0.33, 1.085, 0.18]], 0.0165, RUBBER, 6, 10)
-    if (near) k.tube([[f * 0.23, 1.09, -0.04], [f * 0.12, 1.0, -0.12], [f * 0.02, 0.8, -0.13], [0.02 * f, 0.6, -0.13]], 0.003, CABLE, 14, 5).tube([[f * 0.24, 1.08, -0.03], [f * 0.29, 1.065, 0.05], [f * 0.335, 1.06, 0.13]], 0.005, GLOSS, 8, 5)
+  const handle = () => {
+    k.rod([0, 0.88, -0.09], [0, 1.06, -0.035], 0.0135, CHROME, 10)
+    for (const f of [1, -1]) {
+      k.tube([[0, 1.06, -0.04], [f * 0.12, 1.08, -0.05], [f * 0.26, 1.1, 0.02], [f * 0.32, 1.09, 0.14]], 0.0115, GLOSS, near ? 18 : 8, 8).tube([[f * 0.29, 1.1, 0.07], [f * 0.32, 1.09, 0.14], [f * 0.33, 1.085, 0.18]], 0.0165, RUBBER, 6, 10)
+      if (near) k.tube([[f * 0.23, 1.09, -0.04], [f * 0.12, 1.0, -0.12], [f * 0.02, 0.8, -0.13], [0.02 * f, 0.6, -0.13]], 0.003, CABLE, 14, 5).tube([[f * 0.24, 1.08, -0.03], [f * 0.29, 1.065, 0.05], [f * 0.335, 1.06, 0.13]], 0.005, GLOSS, 8, 5)
+    }
+    k.ball(0.026, CHROME, 0.14, 1.115, -0.05, 1, 0.8, 1, 12)
   }
-  k.ball(0.026, CHROME, 0.14, 1.115, -0.05, 1, 0.8, 1, 12)
+  if (rolling) k.joint(cycling(k, bb[1], bb[2], .144, [1.02, .48], .28, [.32, 1.09, .14], -.09), handle)
+  else handle()
 
   // Box: four plywood walls that widen to the top, with a painted band, rim, bench and rain sheet strap
   const ply: Look = { surf: 'wood', color: 0xb98a55, rough: 0.55 }, y0 = 0.36, y1 = 0.86, B: [number, number, number][] = [[0.21, -0.95, -0.25], [0.31, -1.1, -0.2]]
@@ -328,13 +359,14 @@ export function cargoBike(q: number): Form {
   }
   k.box(0.41, 0.014, 0.69, 0.002, { ...ply, ao: 0.6 }, 0, y0 + 0.004, -0.6).box(0.5, 0.022, 0.2, 0.006, ply, 0, 0.61, -0.36).box(0.4, 0.03, 0.18, 0.012, { color: 0x3a4a5c, rough: 0.9, fx: 'cloth' }, 0, 0.635, -0.36)
   // Double stand under the box
-  k.both((f) => f.tube([[0.1, 0.27, -0.42], [0.17, 0.12, -0.4], [0.2, 0.012, -0.36]], 0.011, GLOSS, 8, 7).box(0.05, 0.01, 0.06, 0.003, RUBBER, 0.2, 0.006, -0.35))
+  if (!rolling) k.both((f) => f.tube([[0.1, 0.27, -0.42], [0.17, 0.12, -0.4], [0.2, 0.012, -0.36]], 0.011, GLOSS, 8, 7).box(0.05, 0.01, 0.06, 0.003, RUBBER, 0.2, 0.006, -0.35))
 
   const s = new Form(q), h0: Vec = [0, 0.47, -1.16], h1: Vec = [0, 0.66, -1.1]
-  s.copies((f) => spoked(f, r, 0.05, { rim: GLOSS, spokes: 24 }), move(0, r, zf))
+  s.copies((f) => { spoked(f, r, .05, { rim: GLOSS, spokes: 24 }); if (rolling) f.wheel() }, move(0, r, zf))
   s.both((f) => f.tube([[0.026, 0.5, -1.17], [0.052, 0.45, -1.2], [0.06, r, zf]], 0.0125, PAINT, 10, 8)).rod([0, 0.47, -1.165], [0, 0.64, -1.11], 0.026, PAINT, 12)
   guard(s, r, zf, r + 0.026, 0.068, -0.8, 1.35, GLOSS)
-  k.include(s, about(h0, new THREE.Vector3(0, h1[1] - h0[1], h1[2] - h0[2]), 0.12))
+  if (rolling) k.joint(move(0, r, zf, Math.PI / 2), () => k.include(s))
+  else k.include(s, about(h0, new THREE.Vector3(0, h1[1] - h0[1], h1[2] - h0[2]), 0.12))
   // Steering rod along the beam
   k.rod([0.045, 0.3, -0.2], [0.05, 0.3, -1.16], 0.0065, ALLOY, 6)
   lampFront(k, 0.76, -1.16, GLOSS)

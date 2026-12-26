@@ -55,6 +55,16 @@ export const pics = {
 const tile = M.skin as SurfaceMeta
 export const SHOE_PICS = ['run-top', 'run-out', 'run-in', 'run-rear', 'ride-top', 'ride-out', 'ride-in', 'ride-rear'] as const
 
+/** The studio cast uses the same full-resolution hand photographs as the
+ * first-person rig, with its own surface detail and wardrobe shaders. */
+export async function loadHandPhotos(gl: THREE.WebGLRenderer) {
+  if (pics.uHand.value) return
+  const hands = await Promise.all(['hand-back', 'hand-palm'].map(n => image(url(n))))
+  const stack = new Stack(1254, hands.length, { repeat: false })
+  stack.fill(gl, hands.map((img, layer) => ({ layer, img })))
+  pics.uHand.value = stack.color.texture
+}
+
 /** Decode and upload every picture of the body. Call once, before the first frame that shows it. */
 export async function loadBody(gl: THREE.WebGLRenderer) {
   if (pics.uSkin.value) return

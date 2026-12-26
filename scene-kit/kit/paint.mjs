@@ -2,6 +2,7 @@
 // with and without a UV layout, and on animated ones.
 //   { material: 'tex:metal-rusty' | './folder' | './picture.jpg', size: 1.5,  metres of one repeat
 //     blend: 'over' or 'multiply' to keep the colours below and add the grain only,
+//     finish: 'satin' | 'paper' | 'plaster' | 'rubber' | 'enamel' | 'steel' | 'brass',
 //     colour: 0x..., rough: 0..1, metal: 0..1, amount: 0..1, bump: 0..2, part: 'name or pattern', uv: true,
 //     all: true to paint the tyres, lights and seats of a vehicle too,
 //     sides: { front: './front.png', back, left, right, top } }                  seen from outside; a picture covers the side, { picture, width, x, y } is a sticker in metres
@@ -11,14 +12,39 @@ const pictures = new Map()
 /** Names of the parts of a model that can be painted on their own */
 export const parts = (thing) => { const out = new Set(); thing.group.traverse((o) => { if (o.isMesh) for (const m of [o.material].flat()) out.add(m.name || o.name || 'body') }); return [...out] }
 
-async function picture(url, colour) {
-  if (!pictures.has(url)) pictures.set(url, new three.TextureLoader().loadAsync(url).then((t) => { t.wrapS = t.wrapT = three.RepeatWrapping; t.anisotropy = 8; if (colour) t.colorSpace = three.SRGBColorSpace; return t }, () => { throw new Error(`There is no picture ${url.replace(/^\/film\//, './')}`) }))
-  return pictures.get(url)
+async function picture(url, colour = false, sticker = false) {
+  // A label and a repeating finish can use the same picture. Never let a label
+  // clamp somebody else's tile or interpret a data map as sRGB.
+  const key = `${colour}:${sticker}:${url}`
+  if (!pictures.has(key)) pictures.set(key, new three.TextureLoader().loadAsync(url).then((t) => {
+    t.wrapS = t.wrapT = sticker ? three.ClampToEdgeWrapping : three.RepeatWrapping
+    t.anisotropy = 8
+    if (colour) t.colorSpace = three.SRGBColorSpace
+    return t
+  }, () => { throw new Error(`There is no picture ${url.replace(/^\/film\//, './')}`) }))
+  return pictures.get(key)
 }
 const exists = async (url) => (await fetch(url, { method: 'HEAD' })).ok
 
 let layers = 0
+// Untinted, so the block colour remains the albedo or bare-metal reflectance.
+const finishes = {
+  paper: [.93, 0], plaster: [.87, 0], rubber: [.76, 0], satin: [.34, 0], enamel: [.21, 0],
+  steel: [.32, 1], brass: [.27, 1],
+}
+export function validateFinish(look) {
+  if (look.finish !== undefined && !Object.hasOwn(finishes, look.finish)) throw new Error(`Unknown finish: ${look.finish}`)
+  for (const [field, upper] of [['amount', 1], ['rough', 1], ['metal', 1], ['bump', 2]]) {
+    const value = look[field]
+    if (value !== undefined && (!Number.isFinite(value) || value < 0 || value > upper)) throw new Error(`${field} must be 0 to ${upper}`)
+  }
+  if (look.size !== undefined && !(Number.isFinite(look.size) && look.size > 0)) throw new Error('Material repeat size must be positive')
+  if (look.finish === undefined) return look
+  const [rough, metal] = finishes[look.finish]
+  return { ...look, rough: look.rough ?? rough, metal: look.metal ?? metal }
+}
 export async function cover(thing, look, library) {
+  look = validateFinish(look)
   three ??= await import('/three/build/three.module.js')
   if (thing.beast) throw new Error(`${thing.id} is one of the stage's own animals; only birds, cats, goats and squirrels are; all others can be painted`)
   const { material, colour, rough, metal, amount = 1, bump = 1, part, uv = false, sides, blend = 'over' } = look, U = { pAmount: { value: amount }, pBump: { value: bump }, pTint: { value: new three.Color(colour ?? 0xffffff) } }, D = []
@@ -29,7 +55,7 @@ export async function cover(thing, look, library) {
     if (!one) { if (await exists(`${base}/normal.jpg`)) { U.pNormal = { value: await picture(`${base}/normal.jpg`) }; D.push('P_NORMAL') } if (await exists(`${base}/rough.jpg`)) { U.pRough = { value: await picture(`${base}/rough.jpg`) }; D.push('P_ROUGH') } }
     size ??= own ? library.get(material)?.size?.[0] ?? 1 : 1
   }
-  if (sides) for (const k of SIDES) if (sides[k]) { const q = typeof sides[k] === 'string' ? { picture: sides[k] } : sides[k], t = await picture(`/film/${q.picture.replace(/^\.\//, '')}`, true); placed[k] = [q, t]; t.wrapS = t.wrapT = three.ClampToEdgeWrapping; U[`pS${k}`] = { value: t }; D.push(`P_${k.toUpperCase()}`) }
+  if (sides) for (const k of SIDES) if (sides[k]) { const q = typeof sides[k] === 'string' ? { picture: sides[k] } : sides[k], t = await picture(`/film/${q.picture.replace(/^\.\//, '')}`, true, true); placed[k] = [q, t]; U[`pS${k}`] = { value: t }; D.push(`P_${k.toUpperCase()}`) }
   if (!material && !sides && colour !== undefined) D.push('P_FLAT')
   if (rough !== undefined) { U.pRoughIs = { value: rough }; D.push('P_ROUGHIS') }
   if (metal !== undefined) { U.pMetalIs = { value: metal }; D.push('P_METALIS') }
@@ -64,7 +90,7 @@ export async function cover(thing, look, library) {
 const define = (D) => D.map((d) => `#define ${d}\n`).join('')
 /** Puts the pieces in; every coat of paint has names of its own, so that one can go over another. */
 const put = (code, pieces, layer) => pieces.reduce((c, [at, piece]) => c.replace(at, () => piece.replace(/\b(p[A-Z]\w*|P_[A-Z]+)\b/g, `$1_${layer}`)), code)
-const vertex = (D) => [['#include <common>', `#include <common>\n${define(D)}uniform mat4 pObject; varying vec3 pAt, pOut;\n#ifdef P_UV\nvarying vec2 pUv;\n#endif`], ['#include <begin_vertex>', '#include <begin_vertex>\npAt = (pObject * vec4(position, 1.)).xyz; pOut = normalize(mat3(pObject) * normal);\n#ifdef P_UV\npUv = uv;\n#endif']]
+const vertex = (D) => [['#include <common>', `#include <common>\n${define(D)}uniform mat4 pObject; varying vec3 pAt, pOut;\n#ifdef P_UV\nvarying vec2 pUv;\n#endif`], ['#include <begin_vertex>', '#include <begin_vertex>\npAt = (pObject * vec4(position, 1.)).xyz; pOut = normalize(transpose(inverse(mat3(pObject))) * normal);\n#ifdef P_UV\npUv = uv;\n#endif']]
 const fragment = (D) => [['#include <common>', `#include <common>\n${define(D)}uniform float pAmount, pBump, pSize, pRoughIs, pMetalIs; uniform vec3 pTint, pLow, pSpan; uniform vec4 pFfront, pFback, pFright, pFleft, pFtop; uniform sampler2D pMap, pNormal, pRough, pSfront, pSback, pSright, pSleft, pStop; varying vec3 pAt, pOut;
 #ifdef P_UV
 varying vec2 pUv;
@@ -95,18 +121,20 @@ void pSide(inout vec4 c, sampler2D t, vec4 fit, vec2 at, float facing) { at = (a
   #else
   diffuseColor.rgb = mix(diffuseColor.rgb, pAll(pMap, pw).rgb * pTint, solid);
   #endif
+  #if !defined(P_METALIS) && !defined(P_MULTIPLY)
   metalnessFactor = mix(metalnessFactor, 0., solid);
+  #endif
   #endif
   #ifdef P_FLAT
   diffuseColor.rgb = mix(diffuseColor.rgb, pTint, solid);
   #endif
-  #ifdef P_ROUGH
-  roughnessFactor = mix(roughnessFactor, clamp(pAll(pRough, pw).g, .04, 1.), solid);
-  #elif defined(P_MAP)
-  roughnessFactor = mix(roughnessFactor, .8, solid);
-  #endif
+  // Blend a partial coat only once. An albedo-only detail layer preserves the finish.
   #ifdef P_ROUGHIS
   roughnessFactor = mix(roughnessFactor, pRoughIs, solid);
+  #elif defined(P_ROUGH)
+  roughnessFactor = mix(roughnessFactor, clamp(pAll(pRough, pw).g, .04, 1.), solid);
+  #elif defined(P_MAP) && !defined(P_MULTIPLY)
+  roughnessFactor = mix(roughnessFactor, .8, solid);
   #endif
   #ifdef P_METALIS
   metalnessFactor = mix(metalnessFactor, pMetalIs, solid);
@@ -120,7 +148,7 @@ void pSide(inout vec4 c, sampler2D t, vec4 fit, vec2 at, float facing) { at = (a
   normal = normalize(mix(normal, pBend(normal, eye, q.zy, (texture2D(pNormal, q.zy).xyz * 2. - 1.) * soft) * pw.x + pBend(normal, eye, q.xz, (texture2D(pNormal, q.xz).xyz * 2. - 1.) * soft) * pw.y + pBend(normal, eye, q.xy, (texture2D(pNormal, q.xy).xyz * 2. - 1.) * soft) * pw.z, solid));
   #endif
   #endif
-  vec3 at = clamp((pAt - pLow) / pSpan, 0., 1.); vec4 over = vec4(0.);
+  vec3 at = clamp((pAt - pLow) / max(pSpan, vec3(.00001)), 0., 1.); vec4 over = vec4(0.);
   #ifdef P_FRONT
   pSide(over, pSfront, pFfront, vec2(1. - at.x, at.y), -pn.z);
   #endif

@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import { SURF_GLSL, surf } from '../../textures/surfaces'
 import { env } from '../../world/materials'
 import { baked } from './bake'
-import { WALL_AT, WALL_COUNT, leaf } from './pictures'
+import { BREEZE } from './wind'
+import { WALL_AT, WALL_COUNT, leaf, matOf } from './pictures'
 
 /**
  * One material for everything that grows. The `mat` attribute says what a triangle shows: leaves (below 64), bark (64 to
@@ -10,16 +11,19 @@ import { WALL_AT, WALL_COUNT, leaf } from './pictures'
  * `sway`: phase 0..1, then metres of movement: lean of the whole plant, branch, flutter.
  */
 const WIND = /* glsl */ `
-  uniform float uTime; attribute vec4 sway; attribute float mat; flat varying float vMat; varying vec2 vLuv; flat varying vec4 vFar; flat varying vec3 vAcross;
+  ${BREEZE}
+  attribute vec4 sway; attribute float mat; flat varying float vMat; varying vec2 vLuv; flat varying vec4 vFar; flat varying vec3 vAcross;
   vec3 windBlow(vec3 p) {
-    vec3 o = modelMatrix[3].xyz; mat4 k = modelViewMatrix;
+    mat4 root = modelMatrix, k = modelViewMatrix;
     #ifdef USE_INSTANCING
-      o += instanceMatrix[3].xyz; k = k * instanceMatrix;
+      root = root * instanceMatrix; k = k * instanceMatrix;
     #endif
     vFar = vec4(0.); vAcross = vec3(1., 0., 0.);
-    float ph = o.x * .21 + o.z * .17;
-    float gust = .6 + .4 * sin(uTime * .41 - ph * .5) * sin(uTime * .23 + ph * .3);
-    vec2 lean = sway.y * gust * vec2(.55 + .7 * sin(uTime * .87 + ph), .5 * sin(uTime * 1.07 + ph * 1.7));
+    // Transform the breeze back to the plant's axes. Each copy has a different heading and scale.
+    vec2 o = root[3].xz, flow = breeze(o);
+    vec2 lean = sway.y * vec2(dot(flow, normalize(root[0].xz)), dot(flow, normalize(root[2].xz)));
+    float ph = -dot(o, vec2(.21, .17));
+    float gust = .24 * uWind + .76 * length(flow);
     if (mat > 255.5) {
       // Towards the viewer, or towards the sun while its shadow is drawn, as the tree itself sees it
       vec3 d = projectionMatrix[2][3] < -.5 ? -k[3].xyz * mat3(k) : vec3(k[0].z, k[1].z, k[2].z);
@@ -35,10 +39,12 @@ const WIND = /* glsl */ `
       if (fract(mat) > .1) return vec3(0.); // only there for the shadow
     #endif
     p.xz += lean;
-    float a = uTime * 1.55 + sway.x * 6.28 + ph;
+    // A fork and its shoots bend together where their wood meets.
+    float a = uTime * 1.55 + dot(mat3(root) * p, vec3(-.57, .65, -.36)) + ph;
     p += sway.z * gust * vec3(sin(a), .55 * sin(a * 1.31 + 1.), cos(a * .83 + 2.));
-    float f = uTime * 5.3 + sway.x * 40.;
-    p += sway.w * (.3 + .7 * gust) * vec3(sin(f), sin(f * 1.27 + 1.), cos(f * .91));
+    // Short, irregular reversals at the tips. The phase stays the same along a leaf.
+    float f = uTime * (5.1 + 2.8 * sway.x) + sway.x * 40. + ph;
+    p += sway.w * gust * vec3(sin(f), .72 * sin(f * 1.27 + 1.), cos(f * .91));
     return p;
   }`
 
@@ -74,7 +80,7 @@ foliage.onBeforeCompile = (s) => {
       #endif`)
   s.fragmentShader = s.fragmentShader
     .replace('#include <common>', `#include <common>\n${SURF_GLSL}\n${BAKED}
-      uniform sampler2DArray uLeaf; uniform vec2 uWall[${WALL_COUNT}]; uniform float uNight; uniform vec3 uSunCol, uSunDir; uniform sampler2D uNoise;
+      uniform sampler2DArray uLeaf; uniform vec2 uWall[${WALL_COUNT}]; uniform float uNight, uWetness; uniform vec3 uSunCol, uSunDir; uniform sampler2D uNoise, uBarkDetail;
       flat varying float vMat; varying vec4 vTint; varying vec2 vLuv; flat varying float vPhase; flat varying vec3 vAcross;
       float gLeaf, gGloss, gGreen, gAo; vec3 gFacet;
       const float FELT[7] = float[7](1., .28, .5, 1., .9, 1., .55); // how rough each bark is, in the order of WALLS
@@ -107,7 +113,10 @@ foliage.onBeforeCompile = (s) => {
         diffuseColor.rgb = mix(vec3(grey), diffuseColor.rgb, mix(.98, mix(.66, .88, upper), gGreen)) * mix(1.14, 1., upper) * (1. + v.r * .6);
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.42, 1.1, .6), gGreen * clamp(v.g * 2.4 + .1, 0., 1.));
         gFacet = normalize(gFacet + v * 2.4);
-        gGloss = mix(.12, dot(t.rgb, vec3(.6)) + .16, upper);
+        // A wet film catches the sky on exposed upper faces; deeper leaves are sheltered.
+        float wet = uWetness * gAo * (.18 + .82 * upper);
+        gGloss = mix(.12, dot(t.rgb, vec3(.6)) + .16, upper) + wet * .33;
+        diffuseColor.rgb *= 1. - wet * .12;
       } else if (vMat < 127.5) {
         int w = int(vMat - 63.5); vec2 k = uWall[w]; float L = vMat - 64. + ${WALL_AT}.;
         vec4 t = textureGrad(uLeaf, vec3(vLuv * k, L), lx * k, ly * k);
@@ -131,15 +140,29 @@ foliage.onBeforeCompile = (s) => {
         vec2 n = m.rg * 2. - 1.;
         gFacet = normalize(vAcross * n.x + up * n.y + cross(vAcross, up) * sqrt(max(.02, 1. - dot(n, n))));
         gAo *= m.b; gGloss = .1;
+      }
+      // Relief, broken lichen and darker fissures follow the grain around a limb.
+      bool trunk = (vMat > 64.5 && vMat < 127.5) || vMat == ${matOf('bark')}.;
+      vec2 grainSlope = vec2(0.);
+      if (trunk) {
+        vec2 scale = vec2(vMat < 127.5 ? uWall[int(vMat - 63.5)].x : uSurfA[${matOf('bark') - 128}].x, 1.53);
+        vec4 grain = textureGrad(uBarkDetail, vLuv * scale + vPhase, lx * scale, ly * scale);
+        float strength = 1. - smoothstep(3., 12., length(vViewPosition));
+        float moss = grain.b * (.6 + .4 * gAo);
+        diffuseColor.rgb *= mix(1., grain.a * 1.07, strength) * (1. - uWetness * (.29 - .17 * grain.b));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.29, .32, .18), moss * .52);
+        grainSlope = (grain.rg * 2. - 1.) * (.46 * strength);
       }`)
-    .replace('#include <roughnessmap_fragment>', `float roughnessFactor = gLeaf > .5 ? .62 : vMat > 254.5 ? .55 : vMat > 67.5 && vMat < 68.5 ? .62 : .93;`)
+    .replace('#include <roughnessmap_fragment>', `float roughnessFactor = gLeaf > .5 ? .62 - .18 * uWetness * gAo : vMat > 254.5 ? .55 : vMat > 67.5 && vMat < 68.5 ? .62 : .93;
+      if (trunk) roughnessFactor -= .24 * uWetness;`)
     .replace('#include <normal_fragment_maps>', `
       if (gLeaf > .5) normal = vMat > 255.5 ? gFacet : normalize(vNormal); // crown normals: the same from both sides
       else if (vMat < 127.5) {
         vec3 r1 = cross(py, normal), r2 = cross(normal, px);
         float det = dot(px, r1);
         normal = normalize(abs(det) * normal - sign(det) * (kd.x * r1 + kd.y * r2) * .02 * FELT[int(vMat - 63.5)]);
-      } else if (vMat < 254.5) normal = surfBend(normal, -vViewPosition, vLuv, kb.xy);`)
+        normal = surfBend(normal, -vViewPosition, vLuv, grainSlope);
+      } else if (vMat < 254.5) normal = surfBend(normal, -vViewPosition, vLuv, kb.xy + grainSlope);`)
     .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
       void RE_Direct_Plant(const in IncidentLight l, const in vec3 P, const in vec3 N, const in vec3 V, const in vec3 C, const in PhysicalMaterial m, inout ReflectedLight r) {
         if (gLeaf < .5) { RE_Direct_Physical(l, P, N, V, C, m, r); return; }
@@ -163,7 +186,7 @@ foliage.onBeforeCompile = (s) => {
         radiance *= gAo * mix(.25, .6, gGloss);
       } else { irradiance *= vTint.a; radiance *= vTint.a * .8; }`)
 }
-foliage.customProgramCacheKey = () => 'plants-2'
+foliage.customProgramCacheKey = () => 'plants-3'
 
 /** Sun shadows with holes between the leaves and the same movement: set as customDepthMaterial. */
 export const foliageDepth = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide })
@@ -178,4 +201,4 @@ foliageDepth.onBeforeCompile = (s) => {
       if (vMat < 63.5) { if (texture(uLeaf, vec3(vLuv, vMat)).a < .5 || texture2D(uNoise, vLuv * .9 + vMat * .37).g < .4) discard; } // more light gets through than one card can show
       else if (vMat > 255.5) { vec4 m; if (farView(vFar.z < .5 ? vFar.x : vFar.y, vLuv, floor(vMat - 255.9), farLod(vLuv), m).a < .4) discard; }`)
 }
-foliageDepth.customProgramCacheKey = () => 'plants-depth-2'
+foliageDepth.customProgramCacheKey = () => 'plants-depth-3'

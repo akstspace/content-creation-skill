@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { aggregate } from '../textures/aggregate'
 import { SURF_GLSL, surf } from '../textures/surfaces'
 
 // The world is drawn into a linear HDR buffer and tone-mapped afterwards (src/render.ts), so fog blends in linear light.
@@ -8,14 +9,25 @@ THREE.ShaderChunk.opaque_fragment += `
 #endif`
 THREE.ShaderChunk.fog_fragment = ''
 
-// Three turns a few shadow samples by a random angle per pixel, which leaves a dotted pattern on paving and car paint.
-// Nine taps in a fixed grid, each already smoothed by the hardware, give an even edge.
+// Rotate a fixed grid by atan(1/2): the nine bilinear taps project to nine distinct positions
+// along either atlas axis. No screen-space noise, and the centre keeps thin contacts visible.
 {
-  const chunk = THREE.ShaderChunk.shadowmap_pars_fragment, from = chunk.indexOf('float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;'), to = chunk.indexOf(') * 0.2;', from)
-  if (from > 0 && to > 0) THREE.ShaderChunk.shadowmap_pars_fragment = chunk.slice(0, from) + `
-    #define SHADOW_TAP(x, y) texture(shadowMap, vec3(shadowCoord.xy + vec2(x, y) * radius, shadowCoord.z))
-    shadow = SHADOW_TAP(0., 0.) * .16 + (SHADOW_TAP(1., 0.) + SHADOW_TAP(-1., 0.) + SHADOW_TAP(0., 1.) + SHADOW_TAP(0., -1.)) * .12
-      + (SHADOW_TAP(1., 1.) + SHADOW_TAP(-1., 1.) + SHADOW_TAP(1., -1.) + SHADOW_TAP(-1., -1.)) * .09;` + chunk.slice(to + ') * 0.2;'.length)
+  const chunk = THREE.ShaderChunk.shadowmap_pars_fragment
+  const pcf = chunk.indexOf('float getShadow( sampler2DShadow')
+  const from = chunk.indexOf('float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;', pcf)
+  const end = ') * 0.2;', to = chunk.indexOf(end, from)
+  if (pcf >= 0 && from > pcf && to > from && to < chunk.indexOf('return mix(', pcf)) {
+    THREE.ShaderChunk.shadowmap_pars_fragment = chunk.slice(0, from) + `
+      shadow = texture(shadowMap, shadowCoord.xyz);
+      if (shadowRadius > 0.0) {
+        vec2 stepUV = radius * 0.4472135955;
+        #define SHADOW_TAP(x, y) texture(shadowMap, vec3(shadowCoord.xy + vec2(x, y) * stepUV, shadowCoord.z))
+        shadow = shadow * .20
+          + (SHADOW_TAP(2., 1.) + SHADOW_TAP(-2., -1.) + SHADOW_TAP(-1., 2.) + SHADOW_TAP(1., -2.)) * .12
+          + (SHADOW_TAP(1., 3.) + SHADOW_TAP(-1., -3.) + SHADOW_TAP(3., -1.) + SHADOW_TAP(-3., 1.)) * .08;
+        #undef SHADOW_TAP
+      }` + chunk.slice(to + end.length)
+  }
 }
 
 /** Street lamps the ground and the walls know about */
@@ -36,6 +48,8 @@ export const LAMP_GLSL = /* glsl */ `
 /** Uniforms shared by every world material; the sky writes them once per frame. */
 export const env = {
   uTime: { value: 0 },
+  uWind: { value: 1 },
+  uWetness: { value: 0 },
   uNight: { value: 0 },
   uSunDir: { value: new THREE.Vector3(0.4, 0.6, 0.3) },
   uSunCol: { value: new THREE.Color(1, 0.9, 0.75) },
@@ -50,9 +64,11 @@ export const env = {
 
 /** Tileable value noise with three octaves; mipmaps make fine detail fade out by itself with distance. */
 function noiseTexture() {
+  let seed = 8117
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
   const N = 256, d = new Uint8Array(N * N * 4)
   const layer = (cells: number) => {
-    const g = Float32Array.from({ length: cells * cells }, () => Math.random())
+    const g = Float32Array.from({ length: cells * cells }, () => random())
     return (x: number, y: number) => {
       const fx = (x / N) * cells, fy = (y / N) * cells, i = Math.floor(fx), j = Math.floor(fy)
       const s = (t: number) => t * t * (3 - 2 * t), u = s(fx - i), v = s(fy - j)
@@ -65,7 +81,7 @@ function noiseTexture() {
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const o = (x + y * N) * 4
     ch.forEach(([a, b, c], k) => { d[o + k] = 255 * (a(x, y) * 0.4 + b(x, y) * 0.32 + c(x, y) * 0.28) })
-    d[o + 3] = 255 * (0.35 * Math.random() + 0.65 * fine(x, y)) // speckle only, so tiling it never shows
+    d[o + 3] = 255 * (0.35 * random() + 0.65 * fine(x, y)) // speckle only, so tiling it never shows
   }
   const t = new THREE.DataTexture(d, N, N)
   t.wrapS = t.wrapT = THREE.RepeatWrapping
@@ -86,6 +102,20 @@ function patch<M extends THREE.Material>(m: M, key: string, fn: (s: Shader) => v
 }
 
 /* ---------------------------------------------------------------- ground */
+
+const chips = new THREE.DataTexture(aggregate(), 512, 512)
+chips.wrapS = chips.wrapT = THREE.RepeatWrapping
+chips.minFilter = THREE.LinearMipmapLinearFilter
+chips.magFilter = THREE.LinearFilter
+chips.generateMipmaps = true
+chips.anisotropy = 8
+chips.needsUpdate = true
+
+/** A separate view reflected about the carriageway, independent of the lower canal surface. */
+export const pavement = {
+  uChips: { value: chips }, uMirror: { value: null as THREE.Texture | null },
+  uMirrorM: { value: new THREE.Matrix4() }, uHasMirror: { value: 0 }, uRoadMirrorY: { value: 0 },
+}
 
 const GROUND_FRAG = /* glsl */ `
   vec2 wp = vGw.xz;
@@ -112,7 +142,7 @@ const GROUND_FRAG = /* glsl */ `
     if (kind <= 1) {
       // Oil, tar seams and polish in the wheel tracks
       float stain = smoothstep(.12, .3, texture2D(uNoise, wp * .023 + .7).r - .5 + grain * .1);
-      float track = smoothstep(.55, .1, abs(abs(vGuv.y) - .85));
+      float track = 1. - smoothstep(.1, .55, abs(abs(vGuv.y) - .85));
       g *= (1. + broad * .24 + mid * .1) * (1. - stain * .22) * (1. - track * .08);
       gRough -= stain * .22 + track * .07;
     } else if (kind == 4) {
@@ -132,6 +162,25 @@ const GROUND_FRAG = /* glsl */ `
     g *= 1. + grain * .22 + mid * .15 + broad * .15;
     gRough = .82;
   }
+  // Mineral grains are locked to world metres even where two road strips overlap.
+  // Mipmaps remove subpixel glints before they can crawl during a tracking shot.
+  bool paved = kind == -2 || (kind >= 0 && kind <= 3) || kind == 6 || kind == 17 || kind >= 27;
+  float pool = 0., damp = 0.;
+  vec2 grit = vec2(0.);
+  if (paved) {
+    vec4 chip = texture2D(uChips, wp / .512);
+    float coarse = kind <= 1 ? 1. : .45;
+    grit = (chip.rg - .5) * coarse;
+    g *= 1. + (chip.b - .5) * .83 * coarse;
+    gRough += (.39 - chip.a) * .32 * coarse;
+    // Local lows fill first. They join as the road gets wetter, leaving dry islands.
+    float basin = mid * .93 + broad * .62 + grain * .19 + (.5 - chip.b) * .13;
+    damp = uWetness * smoothstep(-.48, .04, basin + uWetness * .38);
+    pool = smoothstep(.29, .39, basin + uWetness * .34) * damp;
+    g *= 1. - damp * .39;
+    gRough = mix(gRough, .34 - .17 * pool, damp);
+    gSlope *= 1. - damp * .53 - pool * .4;
+  }
   diffuseColor.rgb = g;
 `
 
@@ -139,18 +188,41 @@ function groundMaterial(low = false) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, depthTest: false, depthWrite: false })
   // Anything painted on top of water closes the hole again, so bridges are solid. What lies low shows only through its own hole.
   Object.assign(m, low ? { stencilWrite: true, stencilRef: 2, stencilFunc: THREE.EqualStencilFunc } : { stencilWrite: true, stencilRef: 0, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp })
-  return patch(m, 'ground', (s) => {
-    Object.assign(s.uniforms, surf)
+  return patch(m, 'ground-wet-v2', (s) => {
+    Object.assign(s.uniforms, surf, pavement)
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float kind; attribute vec2 guv; flat varying float vKind; varying vec2 vGuv; varying vec3 vGw;')
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0., 1., 0.);')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKind = kind; vGuv = guv; vGw = (modelMatrix * vec4(position, 1.)).xyz;')
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\n${SURF_GLSL}\n${LAMP_GLSL}\nuniform sampler2D uNoise; flat varying float vKind; varying vec2 vGuv; varying vec3 vGw;`)
+      .replace('#include <common>', `#include <common>\n${SURF_GLSL}\n${LAMP_GLSL}\nuniform sampler2D uNoise, uChips, uMirror; uniform mat4 uMirrorM; uniform float uWetness, uHasMirror, uRoadMirrorY; flat varying float vKind; varying vec2 vGuv; varying vec3 vGw;`)
       .replace('#include <color_fragment>', GROUND_FRAG)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(gRough, .08, 1.);')
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize((viewMatrix * vec4(0., cameraPosition.y < 0. ? -1. : 1., 0., 0.)).xyz); vec3 nonPerturbedNormal = normal;')
-      .replace('#include <normal_fragment_maps>', 'normal = surfBend(normal, -vViewPosition, vGuv, gSlope * clamp(1.4 - w * 9., 0., 1.));')
+      .replace('#include <normal_fragment_maps>', 'normal = surfBend(normal, -vViewPosition, vGuv, gSlope * clamp(1.4 - w * 9., 0., 1.)); normal = surfBend(normal, -vViewPosition, wp, grit * (.54 - .49 * pool));')
+      .replace('#include <opaque_fragment>', `
+        // Keep the wet material's environment specular outside the carriageway plane.
+        if (damp > .001 && uHasMirror > .5 && abs(vGw.y - uRoadMirrorY) < .005) {
+          vec4 proj = uMirrorM * vec4(vGw, 1.);
+          if (proj.w > .001) {
+            vec2 bend = (gSlope + grit) * (.024 - .021 * pool) + vec2(mid, grain) * .006;
+            vec2 uv = proj.xy / proj.w + bend;
+            // Leave room for the coarser of the two mip levels used by trilinear filtering.
+            float lod = 2.9 - pool * 2.45;
+            vec2 inset = .5 * exp2(ceil(lod)) / vec2(textureSize(uMirror, 0));
+            vec2 edge = min(uv, 1. - uv) - inset;
+            float coverage = smoothstep(0., .035, min(edge.x, edge.y));
+            if (coverage > 0.) {
+              vec3 reflection = textureLod(uMirror, uv, lod).rgb;
+              vec3 V = normalize(cameraPosition - vGw);
+              float fresnel = .022 + .978 * pow(1. - clamp(V.y, 0., 1.), 5.);
+              float amount = damp * (.24 + .68 * pool);
+              vec3 base = outgoingLight - amount * reflectedLight.indirectSpecular;
+              outgoingLight = mix(outgoingLight, mix(base, reflection, amount * fresnel), coverage);
+            }
+          }
+        }
+        #include <opaque_fragment>`)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse += lampLight(vGw, vec3(0., 1., 0.)) * BRDF_Lambert(material.diffuseColor);')
       // Walls on both sides hide part of the sky. The mirror camera sits below the water and sees the undersides of bridges.
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= cameraPosition.y < 0. ? .35 : .74;')
@@ -177,7 +249,7 @@ export const kerb = patch(new THREE.MeshStandardMaterial({ vertexColors: true, r
     .replace('#include <common>', '#include <common>\nattribute vec4 kerb; varying vec2 vK; flat varying vec2 vKi; varying vec3 vGw; varying float vDeep;')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvK = kerb.xy; vKi = kerb.zw; vGw = (modelMatrix * vec4(position, 1.)).xyz; vDeep = -position.y;')
   s.fragmentShader = s.fragmentShader
-    .replace('#include <common>', `#include <common>\n${SURF_GLSL}\n${LAMP_GLSL}\nuniform sampler2D uNoise; varying vec2 vK; flat varying vec2 vKi; varying vec3 vGw; varying float vDeep;`)
+    .replace('#include <common>', `#include <common>\n${SURF_GLSL}\n${LAMP_GLSL}\nuniform sampler2D uNoise; uniform float uWetness; varying vec2 vK; flat varying vec2 vKi; varying vec3 vGw; varying float vDeep;`)
     .replace('#include <color_fragment>', `
       float paintKind = floor(vKi.y / 16. + .001), len = vKi.y - paintKind * 16., at = vK.x / len, id = floor(at);
       int kl = int(vKi.x + .5); vec2 kp = vec2(vK.x + id * 3.7, vK.y + id * 1.3);
@@ -195,7 +267,9 @@ export const kerb = patch(new THREE.MeshStandardMaterial({ vertexColors: true, r
       g *= 1. - .6 * smoothstep(.007 + w, .002, joint) * clamp(1.3 - w * 25., 0., 1.);
       // Splashes and dust gather where the stone meets the gutter; feet and tyres polish and darken the edge.
       g *= mix(1., .52, smoothstep(.045, .125, vDeep) * (.7 + .3 * wear)) * (.9 + .2 * wear);
-      diffuseColor.rgb = g;`)
+      float damp = uWetness * (.45 + .55 * smoothstep(.02, .11, vDeep));
+      rough = mix(rough, .38, damp);
+      diffuseColor.rgb = g * (1. - .35 * damp);`)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;')
     .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse += lampLight(vGw, normalize((vec4(normal, 0.) * viewMatrix).xyz)) * BRDF_Lambert(material.diffuseColor);')
     .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= .74;')

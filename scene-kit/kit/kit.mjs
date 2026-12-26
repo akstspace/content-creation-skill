@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { FACTS, castFor, faults } from './cast.mjs'
+import { hasAnimalRig } from './animal-rig.mjs'
 import { character, characters, find, library, models, search, suggest } from './load.mjs'
 import { mayStart, resources } from './resources.mjs'
 import { HERE, KIT, LIB, STAGE, landmarks } from './stage.mjs'
@@ -42,7 +43,9 @@ Films
   new <name>                 films/<name>/film.mjs    --template story|dialogue|product|explainer
   check <film.mjs>           finds mistakes in a second, without rendering
   motion <video.mp4>         inspect motion and holds    --cuts 2,5.5 --strips folder
+                             --exact-cuts for frame-aligned edits   --crop width:height:left:top
   sheet <film.mjs>           three stills of every shot; look at it before going on
+  frames <film.mjs>          inspect one shot as full-size PNGs   --only shot --at 0,7-12,42
   draft <film.mjs>           small and fast, with sound      render <film.mjs>   the real one
                              --only shot,shot   --vertical   --square   --jobs 3
                              --online-voices (only after the user has said yes: the words of the film leave this computer)
@@ -53,7 +56,8 @@ const [cmd = 'help', ...rest] = process.argv.slice(2), opts = {}, words = [], FL
 for (let i = 0; i < rest.length; i++) { const a = rest[i]; if (!a.startsWith('--')) { words.push(a); continue } const [k, v] = a.slice(2).split(/=(.*)/s); opts[k] = v ?? (FLAGS.includes(k) || rest[i + 1] === undefined || rest[i + 1].startsWith('--') ? true : rest[++i]) }
 const say = (data, text) => console.log(opts.json ? JSON.stringify(data, null, 1) : text), stop = (t) => { throw new Error(t) }, need = (t) => words[0] ?? stop(t)
 const metres = (q) => (q.tall ? `${q.tall} m tall` : q.size?.length === 3 ? `${q.size.map((v) => (v < 0.1 ? v.toFixed(2) : v.toFixed(1))).join(' x ')} m` : q.size ? `${q.size[0]} m a repeat` : 'own units, give tall')
-const line = (q) => `${q.id.padEnd(34)} ${q.name}${q.where ? ` (${q.where.join(', ')})` : ''} · ${q.kind}${q.moves || (q.kind === 'animal' && !q.file) ? ', walks' : ''} · ${metres(q)}`
+const moves = q => q.moves || (q.kind === 'animal' && (!q.file || hasAnimalRig(q.id)))
+const line = (q) => `${q.id.padEnd(34)} ${q.name}${q.where ? ` (${q.where.join(', ')})` : ''} · ${q.kind}${moves(q) ? ', walks' : ''} · ${metres(q)}`
 const known = (id) => find(id) ?? stop(`There is no "${id}".${suggest([...models(), ...library('materials')], id)}`)
 const film = () => need('Name a film file, such as films/story/film.mjs')
 
@@ -62,7 +66,7 @@ function filtered() {
   let l = models()
   if (opts.kind) { l = l.filter((q) => q.kind === opts.kind); if (!l.length) stop('kind is animal, vehicle, boat, tree, plant, street, model or landmark') }
   if (opts.where) l = search(l.filter((q) => q.where).map((q) => ({ id: q.id, name: q.where.join(' '), q })), opts.where, 500).map((r) => r.q)
-  if (opts.moves) l = l.filter((q) => q.moves || (q.kind === 'animal' && !q.file))
+  if (opts.moves) l = l.filter(moves)
   return l
 }
 
@@ -140,10 +144,20 @@ const DO = {
     const f = resolve('films', name, 'film.mjs'); if (existsSync(f)) stop(`${f} exists already`); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, readFileSync(from, 'utf8').replaceAll('FILM_NAME', name)); say({ file: f }, `${f}\nNext: kit check ${join('films', name, 'film.mjs')}, then kit sheet`)
   },
   async check() { const { check } = await import('./check.mjs'), r = await check(film()); say(r, [...r.errors.map((e) => `WRONG  ${e}`), ...r.warnings.map((e) => `look   ${e}`), r.errors.length ? `${r.errors.length} to put right` : `Fine to render, about ${r.seconds} s of film`].join('\n')); if (r.errors.length) process.exitCode = 1 },
-  resources() { const r = resources(); say(r, [`${r.memoryFreeGB} GB of memory and ${r.diskFreeGB} GB of disk are free, load ${r.load} with ${r.processors} processors`, `browsers of the kit: ${r.browsersRunning} at work, at most ${r.browsersAtMost} at once, ${r.jobs} now`, ...r.stop.map((s) => `STOP   ${s}`), ...r.slow.map((s) => `note   ${s}`), r.stop.length ? 'Do not render now. Tell the user.' : 'Fine to render'].join('\n')) },
+  resources() {
+    const r = resources(), system = r.systemFreeGB > r.memoryFreeGB ? ` (${r.systemFreeGB} GiB system-wide)` : ''
+    say(r, [`${r.memoryFreeGB} GiB memory available${system}, ${r.diskFreeGB} GiB disk free, load ${r.load} with ${r.processors} processors`,
+      `browsers of the kit: ${r.browsersRunning} at work, at most ${r.browsersAtMost} at once, ${r.stop.length ? 0 : r.jobs} now`,
+      ...r.stop.map((s) => `STOP   ${s}`), ...r.slow.map((s) => `note   ${s}`), r.stop.length ? 'Do not render now. Tell the user.' : 'Fine to render'].join('\n'))
+  },
   async motion() {
     const child = spawn(process.execPath, [join(HERE, 'motion-review.mjs'), ...rest], { stdio: 'inherit' })
     process.exitCode = await new Promise((ok, no) => { child.once('error', no); child.once('close', code => ok(code ?? 1)) })
+  },
+  frames() {
+    if (typeof opts.at !== 'string') stop('Choose frames with --at 0,7-12,42')
+    if (opts['online-voices']) stop('Frame inspection uses local audio only')
+    return run('--frames', '--at', opts.at)
   },
   sheet: () => run('--sheet'), draft: () => run('--draft'), render: () => run(),
   async doctor() {
@@ -158,5 +172,5 @@ async function run(...more) {
   const f = film(), { check } = await import('./check.mjs'), r = await check(f); for (const e of r.errors) console.error(`WRONG  ${e}`); if (r.errors.length && !opts.force) { console.error('Nothing was rendered. Put these right first.'); process.exitCode = 1; return } for (const e of r.warnings) console.error(`look   ${e}`)
   const p = spawn(process.execPath, [join(HERE, 'render.mjs'), f, ...more, ...['only', 'jobs'].flatMap((k) => (opts[k] ? [`--${k}`, String(opts[k])] : [])), ...['vertical', 'square', 'keep', 'force', 'online-voices'].flatMap((k) => (opts[k] ? [`--${k}`] : []))], { stdio: 'inherit' }); process.exitCode = await new Promise((ok) => p.on('close', ok))
 }
-try { if (['scout', 'views', 'texture', 'character'].includes(cmd)) mayStart(process.cwd(), opts.force)
+try { if (['scout', 'views', 'texture'].includes(cmd) || (cmd === 'character' && ['sheet', 'faces'].includes(words[0]))) mayStart(process.cwd(), opts.force)
   if (!DO[cmd]) stop(`There is no command "${cmd}".\n\n${HELP}`); await DO[cmd]() } catch (e) { console.error(opts.json ? JSON.stringify({ error: e.message }) : e.message); process.exitCode = 1 }

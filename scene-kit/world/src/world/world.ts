@@ -57,7 +57,7 @@ export class World {
   readonly roads = new Roads()
   readonly status: WorldStatus = { ready: 0, loading: 0, buildings: 0, detail: 'off', error: '' }
   /** Several builders side by side fill the view sooner; each keeps to itself. */
-  private workers = Array.from({ length: Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 3)) }, () => ({ worker: new OsmWorker(), busy: 0 }))
+  private workers: { worker: Worker; busy: number }[]
   private chunks = new Map<string, Chunk>()
   private details = new Map<string, Detail>()
   private detailBusy = false
@@ -78,6 +78,8 @@ export class World {
   ground = 0
 
   constructor(readonly frame: Frame, tileUrl: string, public range: number, private near: number, readonly country: Country, atlas: Atlas) {
+    const count = tileUrl ? Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 3)) : 0
+    this.workers = Array.from({ length: count }, () => ({ worker: new OsmWorker(), busy: 0 }))
     const left = drivesOnLeft(frame.origin), iso = isoAt(frame.origin.lat, frame.origin.lon)
     open.uDry.value = dryAt(iso) ? 1 : 0
     grime.value = upkeepAt(iso, country.code, frame.origin.lat, frame.origin.lon).walls

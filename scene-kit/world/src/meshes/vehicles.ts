@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { VehicleId } from './ids'
 import type { Proto } from './kit'
 import type { Form, Look } from './vehicles/form'
+import { FX } from './vehicles/form'
 import { car, carFar, track, type CarSpec } from './vehicles/car'
 import { CARS, carSpec, shares, type CarId } from './vehicles/cars'
 import { bikeFar, cargoBike, cityBike, roadBike, shareBike, type CityBike } from './vehicles/bike'
@@ -33,16 +34,37 @@ function parts(id: VehicleId, variant: number): Parts {
   if (id in COACHES) { const s = COACHES[id as CoachId](); return { near: () => coach(s).done(), mid: () => coach(s, 0.38).done(), midAt: 18, far: () => coachFar(s).done(), swap: 60, cull: 400 } }
   const bike = (near: (q: number) => Form, far: () => Form, midAt = 9, swap = 28, cull = 130): Parts => ({ near: () => near(1).done(), mid: () => near(0.4).done(), midAt, far: () => far().done(), swap, cull })
   const dutch = DUTCH[variant % DUTCH.length]
+  // Parked bikes lean on stands with a preset steering angle. Only build an upright
+  // copy for the director, cached per model and detail level, including studio clones.
+  const ridden = (build: (q: number, rolling: boolean) => Form, far: () => Form, midAt = 9, swap = 28, cull = 130): Parts => {
+    const level = (parked: Form, q: number) => {
+      const g = parked.done()
+      let road: THREE.BufferGeometry | undefined, studio: THREE.BufferGeometry | undefined
+      g.userData.upright = (source: THREE.BufferGeometry) => {
+        road ??= build(q, true).done()
+        if (source.index?.count === g.index?.count) return road
+        // The studio has swept away the soft contact shadows on the parked copy.
+        if (!studio) {
+          const keep: number[] = [], idx = road.index!
+          for (let i = 0; i < idx.count; i += 3) if (road.attributes.surf.getX(idx.getX(i)) !== FX.shadow) keep.push(idx.getX(i), idx.getX(i + 1), idx.getX(i + 2))
+          studio = road.clone().setIndex(keep)
+        }
+        return studio
+      }
+      return g
+    }
+    return { near: () => level(build(1, false), 1), mid: () => level(build(.4, false), .4), far: () => level(far(), .25), midAt, swap, cull }
+  }
   switch (id) {
-    case 'bike-dutch': return bike((q) => cityBike(q, dutch), () => bikeFar('city', dutch))
-    case 'bike-road': return bike(roadBike, () => bikeFar('road'))
-    case 'bike-share': return bike(shareBike, () => bikeFar('share'))
-    case 'bike-cargo': return bike(cargoBike, () => bikeFar('cargo'))
-    case 'scooter': return bike((q) => (variant % 2 ? modernScooter(q, variant >> 1) : scooter(q, variant >> 1)), () => motorFar('scooter'), 10, 30, 160)
-    case 'motorbike': return bike((q) => motorbike(q, variant), () => motorFar('motorbike'), 10, 30, 160)
+    case 'bike-dutch': return ridden((q, roll) => cityBike(q, dutch, roll), () => bikeFar('city', dutch))
+    case 'bike-road': return ridden(roadBike, () => bikeFar('road'))
+    case 'bike-share': return ridden(shareBike, () => bikeFar('share'))
+    case 'bike-cargo': return ridden(cargoBike, () => bikeFar('cargo'))
+    case 'scooter': return ridden((q, roll) => (variant % 2 ? modernScooter : scooter)(q, variant >> 1, roll), () => motorFar('scooter'), 10, 30, 160)
+    case 'motorbike': return ridden((q, roll) => motorbike(q, variant, roll), () => motorFar('motorbike'), 10, 30, 160)
     case 'tuktuk-in': return bike((q) => autoIn(q, variant), () => tukFar('in', variant), 13, 40, 240)
     case 'tuktuk-th': return bike((q) => tukThai(q, variant), () => tukFar('th', variant), 13, 40, 240)
-    case 'rickshaw-in': return bike((q) => rickshaw(q, variant), () => rickshawFar(variant), 10, 34, 200)
+    case 'rickshaw-in': return ridden((q, roll) => rickshaw(q, variant, roll), () => rickshawFar(variant), 10, 34, 200)
     case 'truck-box': return bike((q) => boxTruck(q, variant), () => truckFar(variant), 16, 55, 400)
   }
   throw new Error(`No mesh for ${id}`)

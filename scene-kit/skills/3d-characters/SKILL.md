@@ -29,6 +29,7 @@ Characters are looked for next to the film, in the folders above it, then in the
 3. **Make them readable from 20 metres**: one strong colour nobody else in the film wears, one shape (scarf, cap, coat), one accessory at most. In a cast, no two share a colour or an outline.
    There are few uniforms (`man-worker`, `man-suit`, `man-coat`; no nurse, police or cook). Say the trade with a plain top in its colour, with what they hold or stand beside, the place, a label and the first line.
 4. **Render the sheet and look at it.** Skin and hair believable under the light? Hat and hair not fighting? Then leave the file alone.
+   Check front, three-quarter and profile views with the final `kin`, outfit and height. Look for a gap at the hair tie, a second ear or eyebrow, a dark strip under the chin, or a collar cutting into the neck. For a speaking close-up, check a blink, a head turn and the widest mouth opening in motion. See [shot review](../story-3d-video/references/shot-review.md).
 5. **For a story**, what they want, their flaw and how they talk go into the story, not here: skill story-3d-video, `references/series.md`.
 6. Use `say: [{ by: 'mara', text: '...' }]` for timed captions. Speech defaults to off. Follow Voices in story-3d-video before adding an approved `edge` or `elevenlabs` field to the character’s `voice`.
 

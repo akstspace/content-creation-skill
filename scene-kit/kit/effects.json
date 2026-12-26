@@ -1,0 +1,10 @@
+{
+  "temperature": [0, -1, 1], "tint": [0, -1, 1], "saturation": [1.08, 0, 2],
+  "contrast": [1.1, 0, 2], "shadows": [0, -1, 1], "highlights": [0, -1, 1],
+  "grain": [0.105, 0, 1], "grainSeed": [0, 0, 1], "grainRate": [0, 0, 60],
+  "ao": [1, 0, 2], "aoRadius": [1, 0.2, 3], "shadowSoftness": [1, 0, 3],
+  "skinScatter": [1, 0, 2], "rim": [1, 0, 2], "caustics": [1, 0, 2],
+  "fogDensity": [0.0016, 0, 0.25], "fogHeight": [20, 0.1, 500], "fogBase": [0, -5000, 5000],
+  "reflections": [0.6, 0, 1],
+  "volume": [1, 0, 2], "bloom": [1, 0, 2], "bloomThreshold": [1.5, 0.1, 12]
+}

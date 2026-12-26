@@ -73,10 +73,29 @@ export async function launch() {
     return b
   } catch (e) { leave(); throw e }
 }
+// WebGL can reject an individual material while the rest of the scene,
+// including the encoder, continues normally. Record the first failure, even
+// if the renderer later selects a working variant with a different sky.
+const shaderErrors = new WeakMap()
+export function watchShaders(page, name) {
+  page.on('console', message => {
+    if (message.type() !== 'error' || shaderErrors.has(page)) return
+    const text = message.text()
+    if (/THREE\.WebGLProgram: Shader Error|VALIDATE_STATUS false/.test(text)) {
+      shaderErrors.set(page, new Error(`${name}: shader compilation failed. ${text.slice(0, 1500)}`))
+    }
+  })
+}
+export function checkShaders(page) {
+  const error = shaderErrors.get(page)
+  if (error) throw error
+}
+
 /** A page with the world at `place`, landed and with its people. `month` 1 to 12 decides what they wear. */
-export async function open(browser, base, { place = STUDIO, size: [width, height], map, month = 6, name = '', film = false }) {
+export async function open(browser, base, { place = STUDIO, size: [width, height], map, month = 6, name = '', film = false, studio = false, foliage = true, cast, range, quality = 'high' }) {
   place = spot(place)
   const p = await browser.newPage({ viewport: { width, height } }), tell = (t) => console.error(name ? `[${name}] ${t}` : t)
+  if (film) watchShaders(p, name || 'film')
   p.on('pageerror', (e) => tell(e.message)); p.on('console', (m) => m.type() === 'error' && !/503/.test(m.text()) && tell(m.text().slice(0, 1500)))
   // The same luck and the same month every time, so that a frame can be made again, also next year.
   await p.addInitScript((month) => {
@@ -84,14 +103,16 @@ export async function open(browser, base, { place = STUDIO, size: [width, height
     const then = new Date(2026, month - 1, 15).getTime(); globalThis.Date = class extends Date { constructor(...v) { v.length ? super(...v) : super(then) } }
   }, month)
   await p.route(/openfreemap\.org|interpreter/, (r) => mapped(r, map))
-  await p.goto(`${base}/?debug&quality=high${film ? '&film' : ''}#${place},run`, { timeout: 60000 })
+  await p.goto(`${base}/?debug&quality=${quality}&range=${range ?? ''}${film ? '&film' : ''}${studio ? '&studio' : ''}${studio && foliage === false ? '&noPlants' : ''}${film && cast ? `&cast=${cast}` : ''}#${place},run`, { timeout: 60000 })
   if (film) {
     // Let map and cast loading advance without queuing expensive GPU draws.
     await p.waitForFunction('window.gt', null, { timeout: 60000 })
-    await p.waitForFunction(() => {
-      gt.step(1 / 30, false)
+    await p.waitForFunction((studio) => {
+      // The studio lands without a map update; loading time must not advance
+      // the animation clock or give the cast a different number of steps.
+      if (!studio && !gt.landed) gt.prepareMap()
       return gt.landed && gt.crowd.ready
-    }, null, { polling: 25, timeout: 120000 })
+    }, studio, { polling: 25, timeout: 120000 })
     p.setDefaultTimeout(120000)
   } else await p.waitForFunction('window.gt?.landed && gt.crowd.ready', null, { timeout: 60000 })
   return p

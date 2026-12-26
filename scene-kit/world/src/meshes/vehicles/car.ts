@@ -3,7 +3,7 @@ import { Form, move, type Look, type P, type Tri, type V3 } from './form'
 import { blob, bump, fillet, fold, lerp, range, sd, smax, smin, smooth, steps, type Fn } from './curves'
 import { cabin, fittings } from './fittings'
 import { headlamp, taillamp, type Guide, type LampStyle, type TailStyle } from './lamps'
-import { STRIP, carve, dish, inArea, etch, even, groove, hit, seam, shell, sink, split, type Area, type Cut, type Field } from './shell'
+import { STRIP, carve, dish, inArea, etch, even, groove, hit, refinePanel, seam, shell, sink, split, type Area, type Cut, type Field } from './shell'
 import { ALLOY, CHROME, DARK, GLOSS, TRIM, carWheel, type Rim } from './wheel'
 
 type Poly = [number, number, number?][]
@@ -62,7 +62,7 @@ export interface CarSpec {
   /** Which plates it carries: ordinary ones, those of taxis and lorries, or of small and electric cars */ plates?: 'trade' | 'light'
   handles: [number, number][]; /** bar: pull handle over a hollow; flap: old flat one; flush: level with the door */ handle?: 'bar' | 'flap' | 'flush'
   mirror: [number, number]; mirrorStyle?: 'round' | 'box' | 'stalk'
-  seats: number[]; rhd?: boolean
+  seats: number[]; rhd?: boolean; taxi?: boolean
   handleLook?: Look; mirrorLook?: Look
   flap?: boolean; rails?: boolean; fin?: boolean; aerial?: boolean; exhaust?: number; seatLook?: Look
   /** Lip over the rear window, metres long */ spoiler?: number
@@ -164,6 +164,7 @@ export function carForm(s: CarSpec, q: number): Form {
   /** Apply a cut only to triangles that pass a test, so a flat outline does not also hit the other side of the car. */
   const only = (test: (p: P) => boolean, fn: (T: Tri[]) => Tri[]) => { const a: Tri[] = [], b: Tri[] = []; for (const t of T) (test(t[0]) || test(t[1]) || test(t[2]) ? a : b).push(t); if (a.length) for (const t of fn(a)) b.push(t); T = b }
   const line = (T0: Tri[], f: Cut, skip?: (p: P) => boolean) => (near ? seam(T0, even(f), F, skip) : T0)
+  const sideLine = (t: Tri[], f: Cut, skip?: (p: P) => boolean) => line(refinePanel(t, f, F), f, skip)
   /** On the middle version a shut line is a strip that lies on the panel. */
   const ribbon = (pts: P[], skip?: (p: P) => boolean) => {
     const out: Tri[] = []
@@ -236,7 +237,7 @@ export function carForm(s: CarSpec, q: number): Form {
       only((p) => p.z > ar && beside(p) && p.b > x1 && Math.abs(p.y - yr) < 0.15, (t) => line(t, (p) => p.y - yr))
     }
   }
-  if (near && s.flap !== false) { const z0 = ar + 0.02, y0 = s.frame.belt - 0.15; only((p) => p.x > inner && Math.abs(p.z - z0) < 0.25 && Math.abs(p.y - y0) < 0.25, (t) => line(t, (p) => ((p.z - z0) ** 4 + (p.y - y0) ** 4) ** 0.25 - 0.072)) }
+  if (near && s.flap !== false) { const z0 = ar + 0.02, y0 = s.frame.belt - 0.15; only((p) => p.x > inner && Math.abs(p.z - z0) < 0.25 && Math.abs(p.y - y0) < 0.25, (t) => sideLine(t, (p) => ((p.z - z0) ** 4 + (p.y - y0) ** 4) ** 0.25 - 0.072)) }
   if (s.skirt) {
     const [x, y] = s.skirt, d = blob(half([[x + 0.05, s.sill - 0.3, 0], [x, y]]), 0.05)
     only((p) => p.z > ar + gap && p.nz > 0.1 && p.y < y + 0.1, (t) => { const [a, b] = split(t, (p) => d(p.x, p.y), F); right.sheet(a, TRIM); return b })
@@ -257,7 +258,7 @@ export function carForm(s: CarSpec, q: number): Form {
   const doorLines = s.doors.map((d) => fillet(d, 0.05, true, near ? 5 : 1)), doors = doorLines.map(sd), glass = s.dlo.length ? blob(s.dlo, 0.035) : null
   // Two doors share the line between them.
   const shared = (i: number) => (i ? (p: P) => Math.abs(doors[i - 1](p.z, p.y)) < STRIP * 1.2 : undefined)
-  if (near) doors.forEach((d, i) => only((p) => p.x > inner && p.nx > 0.1, (t) => line(t, (p) => d(p.z, p.y), shared(i))))
+  if (near) doors.forEach((d, i) => only((p) => p.x > inner && p.nx > 0.1, (t) => sideLine(t, (p) => d(p.z, p.y), shared(i))))
   if (near) for (const g of s.gaps ?? []) T = line(T, g)
   if (!near) {
     for (const l of doorLines) ribbon([...l, l[0]].map(([z, y]) => on.side(z, y)), (p) => p.y < s.sill + 0.02 || (!!glass && glass(p.z, p.y) < 0.02))

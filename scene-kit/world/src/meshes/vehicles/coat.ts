@@ -1,14 +1,41 @@
 import * as THREE from 'three'
 import { SURF_GLSL, surf } from '../../textures/surfaces'
 import { env } from '../../world/materials'
+import { driverMap, otherFaces } from './driver'
 import { PRINT_GLSL, prints } from './prints'
+
+// Traffic clones coat and supplies its own program cache key. A material define
+// switches both variants, leaving the ordinary shader free of cube samplers.
+const vehicles = new Set<THREE.MeshPhysicalMaterial>()
+class VehicleMaterial extends THREE.MeshPhysicalMaterial {
+  constructor(options?: THREE.MeshPhysicalMaterialParameters) {
+    super(options)
+    vehicles.add(this)
+    this.addEventListener('dispose', () => vehicles.delete(this))
+  }
+}
+
+export const vehicleProbe = {
+  uVehicleCube: { value: null as THREE.CubeTexture | null },
+  uVehicleProbe: { value: new THREE.Vector4(0, 0, 0, 0) },
+}
+
+export function enableVehicleProbe(enabled: boolean) {
+  for (const material of vehicles) {
+    const defines: Record<string, unknown> = material.defines ??= {}
+    if (enabled === ('VEHICLE_PROBE' in defines)) continue
+    if (enabled) defines.VEHICLE_PROBE = 1
+    else delete defines.VEHICLE_PROBE
+    material.needsUpdate = true
+  }
+}
 
 /**
  * The one material of all vehicles and boats: clear-coated paint in the instance colour, glass one can see through,
  * lamp lenses, tyres, plates, cloth, and everything `solid` can do. It is in the transparent queue because of the glass,
  * but writes depth, so the parts sort themselves; Form puts the glass last.
  */
-export const coat = new THREE.MeshPhysicalMaterial({ vertexColors: true, clearcoat: 1, clearcoatRoughness: 0.03, transparent: true, depthWrite: true, premultipliedAlpha: true })
+export const coat = new VehicleMaterial({ vertexColors: true, clearcoat: 1, clearcoatRoughness: 0.03, transparent: true, depthWrite: true, premultipliedAlpha: true })
 /** How much of a street the reflections pretend to see near the horizon, 0 for open land or water. */
 export const town = { value: 0.92 }
 
@@ -18,6 +45,11 @@ export const town = { value: 0.92 }
  * walks past. Gives the light and how much of the sky it hides.
  */
 const STREET = /* glsl */ `
+  #ifdef MOVING
+    flat varying vec2 vTravel;
+    flat varying float vPerson;
+    uniform sampler2D uDriver, uFaceB, uFaceC;
+  #endif
   float hash1(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
   /** Share of a repeating gap a..b at p, blurred over w */
   float gaps(float p, float a, float b, float w) { float f = fract(p), m = (a + b) * .5, h = (b - a) * .5; return mix(smoothstep(h + w, h - w, abs(f - m)), b - a, smoothstep(.25, .8, w)); }
@@ -26,11 +58,17 @@ const STREET = /* glsl */ `
     bool afloat = vPose.z < -.5;
     float day = 1. - uNight, side = d.x < 0. ? -1. : 1., wide = afloat ? 17. : side > 0. ? 6.5 : 12.5, t = (wide - vOp.x * side) / max(abs(d.x), 2e-3);
     vec2 h = vec2(vOp.z + d.z * t, max(vOp.y, .02) + d.y * t);
+    #ifdef MOVING
+      h.x -= vTravel.x;
+    #endif
     vec3 amb = uHorizon * .42 + uZenith * .12;
     float haze = 1. - exp(-t * .009), soft = min(rough * t * .7, 6.);
     vec2 w = min(fwidth(h) + soft, 40.);
     // Where the line of sight meets the height of the crowns; derivatives are taken before any branch.
     vec2 g = vOp.xz + d.xz * ((6.2 - vOp.y) / max(d.y, .04)), gw = min(fwidth(g) + rough * 9., 30.);
+    #ifdef MOVING
+      g.y -= vTravel.x;
+    #endif
     // House fronts: every one with its own height, colour and rows of windows
     float id = floor(h.x / 6.4 + vPose.w * 9.) + side * 57., a = hash1(id), b = hash1(id + 3.7), top = (afloat ? 9. : 8.) + 7.5 * b;
     vec3 wall = a < .4 ? mix(vec3(.17, .075, .05), vec3(.1, .05, .042), b) : a < .75 ? mix(vec3(.42, .37, .29), vec3(.3, .28, .25), b) : mix(vec3(.12, .115, .11), vec3(.5, .49, .46), b);
@@ -65,7 +103,8 @@ const LOOK = /* glsl */ `
   vec3 cb = vColor.rgb; vec2 kp = kitUv(); vec4 kb = vec4(0.);
   float cRough = vSurf.y, cMetal = vSurf.z, cCoat = 0., cCoatR = .03, cAlpha = 1., cGlow = vSurf.w, cSeed = vPose.w, cShade = vShade; vec2 slope = vec2(0.), wavy = vec2(0.);
   float cw = max(length(fwidth(kp)), 1e-5), gapAt = 0., gapTilt = 0.;
-  vec4 grit = texture2D(uNoise, kp * 1.7 + cSeed);
+  // Tyre grime travels with the rubber. Three full repeats close the seam at the bead chart's ends.
+  vec4 grit = texture2D(uNoise, (fx == -6 ? vColor.rg * vec2(3., .8) : kp * 1.7) + cSeed);
   bool paint = vSurf.w < -.5;
   if (fx >= 0) {
     // A quarter on top of the layer turns the grain by 90 degrees where the surface faces up.
@@ -83,7 +122,7 @@ const LOOK = /* glsl */ `
     cb *= 1. - .34 * smoothstep(.35, .8, dot(cb, vec3(.21, .72, .07)));
     float near = 1. - smoothstep(.0006, .0035, cw);
     vec2 cell = floor(kp * 1100.), r2 = fract(sin(vec2(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)))) * 43758.5453) - .5;
-    if (fx < 0) { slope = r2 * .16 * met * near; cCoat = 1.; wavy = (texture2D(uNoise, kp * 5.5).rg - .5) * .012; }
+    if (fx < 0) { slope = r2 * .16 * met * near; cCoat = 1.; cCoatR = own ? .14 : .197; wavy = (texture2D(uNoise, kp * 5.5).rg - .5) * .012; }
     cb *= 1. + r2.x * .22 * met * near;
     if (vSurf.z > 1.5) {
       // Shut line: a dark slot, and panel edges that roll into it. Farther away it fades instead of breaking up into dots.
@@ -98,8 +137,11 @@ const LOOK = /* glsl */ `
     float film = (smoothstep(.42, .14, vOp.y) * .22 + dirt * .62) * (.3 + .9 * grit.g + .5 * (grit.a - .5)) + smoothstep(.5, .72, run) * (1. - up) * .045 * smoothstep(1.3, .5, vOp.y) + up * up * (.02 + grit.r * grit.g * .12);
     film = clamp(film * soil, 0., .8);
     cb = mix(cb, vec3(.19, .168, .14), film); cMetal *= 1. - film; cCoatR += film * .5 + grit.b * .012; cCoat *= (1. - min(1., film * 1.3));
-  } else if (fx == -2) { cAlpha = vSurf.z; cMetal = 0.; cCoat = 1.; cCoatR = .02; cRough = .04; float dust = grit.g * grit.r * .1 * cSeed; cAlpha += dust; cb = mix(cb, vec3(.3, .28, .25), min(1., dust * 4.)); wavy = (texture2D(uNoise, kp * 1.3).rg - .5) * .005; }
-  else if (fx == -3) {
+  } else if (fx == -2) {
+    float dust = grit.g * grit.r * .1 * cSeed;
+    cAlpha = saturate(vSurf.z + dust); cMetal = 0.; cCoat = 1.; cCoatR = .105 + dust; cRough = .04;
+    cb = mix(cb, vec3(.3, .28, .25), min(1., dust * 4.)); wavy = (texture2D(uNoise, kp * 1.3).rg - .5) * .005;
+  } else if (fx == -3) {
     // Lens: a smooth cover over a field of small prisms.
     vec2 c = fract(kp * 130.) - .5; float show = 1. - smoothstep(.0015, .006, cw);
     slope = sign(c) * step(abs(c.yx), abs(c)) * .4 * show; cCoat = 1.; cCoatR = .02;
@@ -128,8 +170,18 @@ const LOOK = /* glsl */ `
     cb += raised * .024; cRough -= raised * .22;
     // Dust sits on the wall and in the grooves; the tread itself is polished by the road.
     cb = mix(cb, vec3(.14, .125, .105), (smoothstep(.2, 0., vOp.y) * .12 + (1. - tread) * (.05 + .2 * cSeed) * grit.r + tread * .14 * grit.r) * (.4 + grit.g));
+    // The road cuts off the bounce light at the contact patch.
+    cShade *= mix(.66, 1., smoothstep(0., .055, vOp.y));
+    cb *= 1. + .15 * (1. - uTown) * smoothstep(.015,.08,vOp.y);
   } else if (fx == -7) { vec4 c = texture2D(uPrint, plateAt(vColor.rg, vColor.b, cSeed)); cb = c.rgb * .82; cRough = .35; cCoat = .5; cb = mix(cb, vec3(.19, .17, .14), grit.g * grit.r * .4 * cSeed); }
-  else if (fx == -8) cAlpha = smoothstep(0., 1., vColor.r) * vSurf.y;
+  else if (fx == -8) {
+    // A broad pool of indirect occlusion under the body, tight patches at
+    // the tyres. Both follow the footprint without rotating with the tread.
+    vec2 sq = vColor.rg * vColor.rg;
+    float falloff = mix(dot(sq,sq), sq.x + sq.y, vSurf.z);
+    cAlpha = (1. - smoothstep(.015, 1., falloff)) * vSurf.y * mix(mix(.68, .94, uTown), 1., vSurf.z);
+    if (cAlpha < .002) discard;
+  }
   else if (fx == -9) { float s = abs(fract((kp.x + kp.y) * 55.) - .5); cb *= mix(.75, .55 + s, 1. - smoothstep(.003, .012, cw)); }
   else if (fx == -10) { cCoat = .6; cMetal = 0.; }
   else if (fx == -11) { vec4 c = texture2D(uPrint, vColor.rg); if (c.a < .03) discard; cAlpha = c.a; cb = c.rgb / c.a; }
@@ -138,12 +190,41 @@ const LOOK = /* glsl */ `
     float show = 1. - smoothstep(.002, .008, cw), v = kp.x * 95.;
     slope = vec2(sin(v * 6.2832) * .32 * show, step(.93, fract(kp.y * 19.)) * .2 * show); cMetal = .75; cRough = mix(.35, .16, show); cCoat = 1.; cCoatR = .02;
   }
+  #ifdef MOVING
+    if (vPerson >= 0.) {
+      float tone = .65 + .55 * fract(vPerson * 7.59);
+      if (fx == -14) {
+        vec4 portrait = vPerson < .333 ? texture2D(uDriver, vColor.rg) : vPerson < .667 ? texture2D(uFaceB, vColor.rg) : texture2D(uFaceC, vColor.rg);
+        cb = portrait.rgb * mix(1., tone, portrait.a);
+      } else if (fx == -5 && cRough < .89) {
+        float pick = fract(vPerson * 5.23);
+        cb *= pick < .2 ? vec3(3.2, .53, .42) : pick < .4 ? vec3(.55, 1.65, 1.) : pick < .6 ? vec3(4.5, 3.1, 1.8) : pick < .8 ? vec3(.42, .4, .45) : vec3(.8, 1.3, 2.2);
+      } else if (fx == -1 && cb.r > .25) cb *= tone;
+    }
+  #endif
+  if (uWetness > 0. && (paint || fx == -2 || fx == -6)) {
+    // Fine rain beads break up the reflected sky. Resolve only those wider than a pixel.
+    float wet = uWetness * (fx == -6 ? 1. : smoothstep(-.2, .3, vOn.y));
+    if (fx == -6) { cb *= 1. - .34 * wet; cRough = mix(cRough, max(.48, cRough - .22), wet); }
+    else {
+      vec2 tile = kp * vec2(135., 112.);
+      vec2 droplet = fract(tile) - .5;
+      float size = hash1(dot(floor(tile), vec2(7.93, 42.57)));
+      float bead = smoothstep(.15, .8, size) * (1. - smoothstep(.21, .31, length(droplet))) * (1. - smoothstep(.001, .004, cw));
+      wavy += droplet * bead * wet * 1.6;
+      cCoatR = mix(cCoatR, .095, wet * .7);
+      cCoat = mix(cCoat, 1., wet);
+    }
+  }
   diffuseColor = vec4(cb, cAlpha);`
 
-coat.onBeforeCompile = (s) => {
-  Object.assign(s.uniforms, env, surf, { uTown: town, uPrint: prints })
+coat.onBeforeCompile = (s, gl) => {
+  // Worst vehicle variant: surfaces (2), noise, print, portraits (3), DFG and sky.
+  const lights = s.numSunLightShadows + s.numDirLightShadows + s.numPointLightShadows + s.numSpotLightShadows + s.numSpotLightMaps + s.numLightProbeGrids + (s.numRectAreaLights ? 2 : 0)
+  const probe = s.defines?.VEHICLE_PROBE && 9 + lights < gl.capabilities.maxTextures
+  Object.assign(s.uniforms, env, surf, vehicleProbe, { uTown: town, uPrint: prints, uDriver: driverMap, uFaceB: otherFaces[0], uFaceC: otherFaces[1] })
   s.vertexShader = s.vertexShader
-    .replace('#include <common>', `#include <common>\nuniform vec3 uSunDir; attribute vec4 surf; attribute float shade; varying vec4 vSurf; varying vec3 vOp, vOn, vPaint; varying float vShade;
+    .replace('#include <common>', `#include <common>\nuniform vec3 uSunDir; uniform float uTown; attribute vec4 surf; attribute float shade; varying vec4 vSurf; varying vec3 vOp, vOn, vPaint; varying float vShade;
       // Direction of its own z axis in the world, its height, and a number that stays with it
       flat varying vec4 vPose;`)
     .replace('#include <color_vertex>', `vColor = vec4(color.rgb, 1.); vPaint = vec3(1.); vPose = vec4(0., 1., 0., .3);
@@ -151,17 +232,20 @@ coat.onBeforeCompile = (s) => {
         vPaint = instanceColor.rgb;
       #endif
       #ifdef USE_INSTANCING
-        vPose = vec4(normalize(instanceMatrix[2].xz), instanceMatrix[3].y, fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453));
+        vPose = vec4(normalize((modelMatrix * instanceMatrix[2]).xz), instanceMatrix[3].y, fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453));
       #endif`)
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurf = surf; vShade = shade; vOp = position; vOn = normal;')
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+      if (surf.x == -8. && uTown == 0.) transformed.y = .00025 + .00075 * surf.z;
+      vSurf = surf; vShade = shade; vOp = transformed; vOn = objectNormal;`)
     // Near the edge of its own shade a smooth panel would catch shadow from its neighbours: dots all over the paint.
     .replace('#include <shadowmap_vertex>', `#include <shadowmap_vertex>
       #if defined(USE_SHADOWMAP) && NUM_SUN_LIGHT_SHADOWS > 0
-        vSunShadowWorldPosition.xyz += uSunDir * .055 + shadowWorldNormal * .06 * (1. - abs(dot(shadowWorldNormal, uSunDir)));
+        vSunShadowWorldPosition.xyz += mix(.12, 1., uTown) * (uSunDir * .055 + shadowWorldNormal * .06 * (1. - abs(dot(shadowWorldNormal, uSunDir))));
       #endif`)
   s.fragmentShader = s.fragmentShader
-    .replace('#include <common>', `#include <common>\n${SURF_GLSL}\n${PRINT_GLSL}\nuniform float uNight, uTown; uniform vec3 uHorizon, uZenith, uSunDir, uSunCol; uniform sampler2D uNoise; varying vec4 vSurf; varying vec3 vOp, vOn, vPaint; varying float vShade; flat varying vec4 vPose;
+    .replace('#include <common>', `#include <common>\n${SURF_GLSL}\n${PRINT_GLSL}\nuniform float uNight, uTown, uWetness; uniform vec3 uHorizon, uZenith, uSunDir, uSunCol; uniform sampler2D uNoise; varying vec4 vSurf; varying vec3 vOp, vOn, vPaint; varying float vShade; flat varying vec4 vPose;
       vec2 kitUv() { vec3 a = abs(vOn); return a.y > a.x && a.y > a.z ? vOp.xz : a.x > a.z ? vOp.zy : vOp.xy; }
+      ${probe ? 'uniform samplerCube uVehicleCube; uniform vec4 uVehicleProbe;' : ''}
       ${STREET}`)
     // The usual shadow filter turns its pattern from pixel to pixel, which shows as a weave on anything this smooth.
     .replace('#include <shadowmap_pars_fragment>', THREE.ShaderChunk.shadowmap_pars_fragment.replace('float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;', 'float phi = .7;'))
@@ -173,29 +257,68 @@ coat.onBeforeCompile = (s) => {
     .replace('#include <clearcoat_normal_fragment_maps>', 'if (dot(wavy, wavy) > 0.) clearcoatNormal = surfBend(clearcoatNormal, -vViewPosition, kp, wavy);\nif (gapTilt != 0.) clearcoatNormal = surfBend(clearcoatNormal, -vViewPosition, vec2(gapAt, 0.), vec2(gapTilt, 0.));')
     .replace('#include <emissivemap_fragment>', `
       #ifdef MOVING
-        if (fx == -10) totalEmissiveRadiance += cb.r > cb.g * 2.5 ? cb * (.5 + uNight * 2.2 + vBrake * 9.) : cb.b > cb.r * .6 ? cb * (1.5 + uNight * 14.) : vec3(0.);
-        else if (fx == -3 || fx == -12) totalEmissiveRadiance += cb.r > cb.g * 2.5 ? cb * (uNight * 1.6 + vBrake * 7.) : cb.b > cb.r * .6 ? cb * uNight * 12. : vec3(0.);
+        float vBrake = vTravel.y;
+        float lowBeam = max(uNight, .38 * uWetness);
+        if (vBrake >= 0. && fx == -10) totalEmissiveRadiance += cb.r > cb.g * 7. ? cb * (.5 + lowBeam * 2.2 + vBrake * 9.) : cb.b > cb.r * .6 ? cb * (1.5 + uNight * 14.) : vec3(0.);
+        else if (vBrake >= 0. && fx == -15) totalEmissiveRadiance += vec3(.9, .95, 1.) * lowBeam * 9.;
+        else if (vBrake >= 0. && (fx == -3 || fx == -12)) {
+          if (cb.r > cb.g * 7. && vOp.z > 0.) totalEmissiveRadiance += cb * (lowBeam * 1.6 + vBrake * 7.);
+          if (cb.b > cb.r * .6 && vOp.z < 0.) totalEmissiveRadiance += cb * lowBeam * 12.;
+        }
       #endif
       if (cGlow > 0.) totalEmissiveRadiance += cb * (cGlow > 1. ? cGlow : cGlow * uNight * 6.);`)
     .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
-material.clearcoat = cCoat; material.clearcoatF0 = vec3(.045); material.clearcoatRoughness = min(max(cCoatR, .045) + geometryRoughness, 1.);
+      // Keep Three's dielectric F0 and geometry filtering for the outer interface.
+      material.clearcoat = cCoat; material.clearcoatRoughness = min(max(cCoatR, .045) + geometryRoughness, 1.);
       // Under lacquer the pigment itself has no shine; only the flakes do.
       if (paint && fx < 0) { material.specularColor *= .15; material.specularF90 = .08 + metalnessFactor * .4; material.specularColorBlended = mix(material.specularColor, diffuseColor.rgb, metalnessFactor); }`)
-    .replace('#include <lights_fragment_maps>', `
+    // During the cold lighting pass there is no environment map yet. Keep
+    // the street reflection inside Three's own indirect-specular branch,
+    // which is also where envMapIntensity becomes available.
+    .replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps
+      .replace('radiance += iblRadiance;', `
       bool glossy = cCoat > 0.;
-      vec4 seen = street(transformDirectionByInverseViewMatrix(reflect(-geometryViewDir, glossy ? geometryClearcoatNormal : geometryNormal), viewMatrix), (glossy ? material.clearcoatRoughness : material.roughness) - .04);
-      seen.rgb *= envMapIntensity; seen.a *= uTown * (1. - .85 * smoothstep(.25, .65, glossy ? 0. : material.roughness));
-      ` + THREE.ShaderChunk.lights_fragment_maps
-      .replace('radiance += iblRadiance;', 'radiance += mix(iblRadiance, seen.rgb, seen.a);')
-      .replace('clearcoatRadiance += getIBLRadiance( geometryViewDir, geometryClearcoatNormal, material.clearcoatRoughness );', 'clearcoatRadiance += mix(getIBLRadiance(geometryViewDir, geometryClearcoatNormal, material.clearcoatRoughness), seen.rgb, seen.a);'))
+      vec3 panelRay = transformDirectionByInverseViewMatrix(reflect(-geometryViewDir, glossy ? geometryClearcoatNormal : geometryNormal), viewMatrix);
+      vec4 seen = vec4(0.);
+      if (uTown > 0.) {
+        seen = street(panelRay, (glossy ? material.clearcoatRoughness : material.roughness) - .04);
+        seen.rgb *= envMapIntensity; seen.a *= uTown;
+      }
+      // The flakes under glossy lacquer mustn't mirror the same crisp windows twice.
+      float baseStreet = seen.a * (1. - .85 * smoothstep(.25, .65, material.roughness));
+      radiance += mix(iblRadiance, seen.rgb, baseStreet);`)
+      .replace('clearcoatRadiance += getIBLRadiance( geometryViewDir, geometryClearcoatNormal, material.clearcoatRoughness );', `
+      clearcoatRadiance += mix(getIBLRadiance(geometryViewDir, geometryClearcoatNormal, material.clearcoatRoughness), seen.rgb, seen.a);
+      ${probe ? `if (uVehicleProbe.w > 0. && glossy && (paint || fx == -2)) {
+        vec3 panelAt = cameraPosition - vViewPosition * mat3(viewMatrix);
+        float weight = uVehicleProbe.w * (1. - smoothstep(4., 16., distance(panelAt, uVehicleProbe.xyz)));
+        if (weight > 0.) {
+          // A blank sweep in the cube must not erase the light panels in the
+          // prefiltered studio. Retain the local scene on mirrors and metal.
+          weight *= mix(fx == -2 ? .54 : .72, 1., uTown);
+          float level = log2(1. + 128. * pow2(material.clearcoatRoughness));
+          clearcoatRadiance = mix(clearcoatRadiance, textureLod(uVehicleCube, panelRay, level).rgb, weight);
+        }
+      }` : ''}`))
     // Houses hide the lower part of the sky, so sides get less of it than tops.
     .replace('#include <aomap_fragment>', `float open_ = mix(1., mix(.68, 1., smoothstep(-.35, .85, transformNormalByInverseViewMatrix(geometryNormal, viewMatrix).y)), uTown);
       reflectedLight.indirectDiffuse *= cShade * open_; reflectedLight.indirectSpecular *= cShade * cShade; clearcoatSpecularIndirect *= cShade;
       if (paint) { float cut = smoothstep(0., .75, cShade); reflectedLight.directDiffuse *= cut; reflectedLight.directSpecular *= cut; clearcoatSpecularDirect *= cut; }`)
-    .replace('#include <opaque_fragment>', `#include <opaque_fragment>
+    .replace('#include <opaque_fragment>', `${THREE.ShaderChunk.opaque_fragment.split('#ifdef USE_FOG')[0]}
       if (fx == -8) gl_FragColor.rgb = vec3(0.);
       if (fx == -11) gl_FragColor.rgb *= cAlpha;
-      if (fx == -2) { float f = 1. - saturate(dot(geometryNormal, geometryViewDir)); f *= f; gl_FragColor.a = mix(cAlpha, 1., f * f * f * .9); gl_FragColor.rgb = (totalDiffuse * cAlpha + (clearcoatSpecularDirect + clearcoatSpecularIndirect) * 1.6); }`)
+      if (fx == -2) {
+        // Premultiplied glass: GGX already includes Fresnel. Only the remaining light
+        // can pass through the pane or scatter in its tint and dust.
+        float through = 1. - Fcc.r;
+        gl_FragColor.a = 1. - through * (1. - cAlpha);
+        gl_FragColor.rgb = totalDiffuse * (through * cAlpha) + clearcoatSpecularDirect + clearcoatSpecularIndirect;
+      }
+      // The shared renderer moves fog into opaque_fragment. Apply it here,
+      // after premultiplication, so the background is attenuated only once.
+      #ifdef USE_FOG
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor * gl_FragColor.a, smoothstep(fogNear, fogFar, vFogDepth));
+      #endif`)
     .replace('#include <premultiplied_alpha_fragment>', '')
 }
 coat.customProgramCacheKey = () => 'coat'

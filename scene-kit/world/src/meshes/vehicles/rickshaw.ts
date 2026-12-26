@@ -1,26 +1,40 @@
 import * as THREE from 'three'
 import { range, steps } from './curves'
-import { spoked } from './bike'
+import { cycling, spoked } from './bike'
+import { passenger } from './driver'
 import { Form, move, type Look, type V3 } from './form'
 import { CHROME, TRIM } from './wheel'
 
 const enamel = (color: number): Look => ({ color, rough: 0.4, enamel: true })
 const STEEL: Look = { color: 0x8d9092, rough: 0.35, metal: 0.8 }, SEAT: Look = { color: 0x8c1a22, rough: 0.55 }, WOOD: Look = { surf: 'wood', color: 0x7a5534, rough: 0.7 }
 /** Cycle rickshaw: the front half of a bicycle before a bench for two under a folding hood. */
-export function rickshaw(q: number, variant = 0): Form {
+export function rickshaw(q: number, variant = 0, rolling = false): Form {
   const k = new Form(q), near = q >= 0.5, R = 0.345, zf = -1.02, zr = 0.62, xr = 0.42, FRAME = enamel([0x17663a, 0x8c1c1c, 0x1c4d8c][variant % 3]), HOOD: Look = { fx: 'cloth', color: [0x1f5f9c, 0xc23a26, 0x2b7a45][variant % 3], rough: 0.75 }, TRIMMING = enamel(0xe0b020), n = near ? 14 : 6
-  const wheel = (f: Form) => spoked(f, R, 0.04, { spokes: 32 })
+  const wheel = (f: Form) => { spoked(f, R, .04, { spokes: 32 }); if (rolling) f.wheel() }
   k.copies(wheel, move(0, R, zf), move(xr, R, zr), move(-xr, R, zr)).rod([-xr, R, zr], [xr, R, zr], 0.016, STEEL, 8)
   const bar = (a: V3, b: V3, r = 0.016, l = FRAME) => k.rod(a, b, r, l, 10)
   // Frame, fork, bars with a bell and a lamp bracket, saddle, pedals, chain
   bar([0, 0.8, -0.8], [0, 0.78, -0.26]); bar([0, 0.72, -0.82], [0, 0.29, -0.4]); bar([0, 0.29, -0.4], [0, 0.88, -0.24]); bar([0, 0.29, -0.4], [0, 0.42, 0.3]); bar([0, 0.78, -0.26], [0, 0.62, 0.2])
   bar([0, 0.68, -0.83], [0, 0.98, -0.76], 0.018)
-  k.both((f) => {
+  const fork = () => k.both((f) => {
     f.tube([[0.02, 0.68, -0.83], [0.05, 0.62, -0.86], [0.05, R, zf]], 0.011, CHROME, 10, 8).tube([[0, 1.0, -0.755], [0.15, 1.04, -0.75], [0.27, 1.02, -0.6], [0.28, 1.0, -0.5]], 0.011, CHROME, 14, 7).rod([0.279, 1.004, -0.52], [0.28, 0.995, -0.41], 0.016, { color: 0x151516, rough: 0.8 }, 8, 0.016, false)
     f.rod([0.05, R + 0.01, zf], [0.03, 0.78, -0.82], 0.005, CHROME, 5)
   })
   k.box(0.2, 0.06, 0.26, 0.028, { color: 0x3a2416, rough: 0.55 }, 0, 0.93, -0.22, 0.05).ball(0.03, CHROME, 0.1, 1.06, -0.74, 1, 0.8, 1, 12)
-  for (const s of [1, -1]) k.rod([s * 0.06, 0.29, -0.4], [s * 0.085, 0.29 + s * 0.15, -0.4 - s * 0.07], 0.009, STEEL, 6).box(0.09, 0.022, 0.06, 0.006, TRIM, s * 0.14, 0.29 + s * 0.15, -0.4 - s * 0.07)
+  if (rolling) {
+    k.joint(cycling(k, .29, -.4, .14, [.96, -.22], .17, [.2795, .9995, -.465], zf), fork)
+    // Outer pedal rails with an amber reflector just below the shoe. Match the
+    // tread height and phase of the rubber blocks made by cycling().
+    for (const side of [-1, 1]) k.cycle([side * Math.PI / 2, 0, 0], 'shoe', () => {
+      const z = -.4 - .17 * side
+      k.box(.017, .024, .085, .004, STEEL, side * .196, .289, z)
+      k.box(.004, .011, .055, .002, TRIMMING, side * .205, .289, z)
+    })
+    for (const x of [-.187, .187]) passenger(k, x, .82, .575, 1.69, 'taxi', .481)
+  } else {
+    fork()
+    for (const s of [1, -1]) k.rod([s * 0.06, 0.29, -0.4], [s * 0.085, 0.29 + s * 0.15, -0.4 - s * 0.07], 0.009, STEEL, 6).box(0.09, 0.022, 0.06, 0.006, TRIM, s * 0.14, 0.29 + s * 0.15, -0.4 - s * 0.07)
+  }
   k.add(new THREE.TorusGeometry(0.095, 0.005, 5, near ? 30 : 12).rotateY(Math.PI / 2).translate(0.045, 0.29, -0.4), STEEL).rod([0.045, 0.385, -0.4], [0.045, 0.4, zr], 0.004, TRIM, 4).rod([0.045, 0.195, -0.4], [0.045, 0.3, zr], 0.004, TRIM, 4)
   // Mudguards
   const guard = (x: number, z: number, a0: number, a1: number) => k.skin(steps(a0, a1, near ? 14 : 6).map((a) => [-0.035, 0, 0.035].map((e) => [x + e, R + Math.cos(a) * (R + (e ? 0.02 : 0.028)), z + Math.sin(a) * (R + (e ? 0.02 : 0.028))] as V3)), FRAME, { double: true })

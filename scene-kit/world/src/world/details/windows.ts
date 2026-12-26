@@ -230,10 +230,9 @@ export function laundry(t: Site, a: number, b: number, y: number, o: number, k: 
   pen.box(line, a, b, y, y + 0.008, o - 0.004, o + 0.004, F.Front | F.Bottom)
   let s = a + 0.08
   for (let i = 0; s < b - 0.3 && i < 12; i++) {
-    const q = (k * 53 + i * 0.618) % 1, w = 0.28 + q * 0.5, h = 0.4 + ((q * 7) % 1) * 0.55, e = Math.min(b - 0.05, s + w), c = cloth(CLOTH[Math.floor(q * 991) % CLOTH.length]), sway = ((q * 13) % 1 - 0.5) * 0.1
-    pen.sheet(c, [s + 0.02, y - h, o + sway, e - 0.02, y - h - 0.03 * q, o + sway * 0.6, e, y, o, s, y, o])
-    // A lengthwise fold catches the light
-    if (q > 0.5) pen.sheet(dim(c, 0.9), [s + w * 0.4, y - h * 0.98, o + sway + 0.03, s + w * 0.6, y - h * 0.98, o + sway + 0.03, s + w * 0.56, y, o + 0.012, s + w * 0.44, y, o + 0.012])
+    const q = (k * 53 + i * 0.618) % 1, w = 0.28 + q * 0.5, h = 0.4 + ((q * 7) % 1) * 0.55, e = Math.min(b - 0.05, s + w), c = cloth(CLOTH[Math.floor(q * 991) % CLOTH.length])
+    pen.drape(c, s, e, y, o, y < 7 && t.grade > 1 ? 5 : 3,
+      (u) => h + 0.035 * (q - 0.5) * u + 0.018 * Math.sin(Math.PI * u))
     s = e + 0.05 + ((q * 5) % 1) * 0.2
   }
 }

@@ -3,6 +3,7 @@ import type { CarSpec, Rays } from './car'
 import { lerp, smooth, steps, type XY } from './curves'
 import { Form, move, type Look, type P, type Tri, type V3 } from './form'
 import { plateLook, plateSize, printPlane, rightHandDrive, stamp, word, type PlateKind, type Print } from './prints'
+import { driver, passenger } from './driver'
 import { hit } from './shell'
 import { CHROME, DARK, GLOSS, TRIM } from './wheel'
 
@@ -161,11 +162,18 @@ export function cabin(k: Form, s: CarSpec, on: Rays, near: boolean) {
     k.box(0.16, 0.2, 0.62, 0.03, DASH, 0, belt - 0.42, s.seats[0] - 0.02).rod([0, belt - 0.33, s.seats[0] - 0.24], [0, belt - 0.24, s.seats[0] - 0.22], 0.016, TRIM, 8, 0.021, false)
   }
   const wheel = move(x, belt - 0.05, d0 + 0.53, 0.42), RIM: Look = { color: 0x1d1d1f, rough: 0.5, ao: 0.9 }
-  k.add(new THREE.TorusGeometry(0.182, 0.0155, near ? 7 : 3, near ? 30 : 10), RIM, wheel)
-  if (near) k.boxAt(0.13, 0.1, 0.05, 0.02, RIM, wheel).boxAt(0.35, 0.03, 0.016, 0.006, RIM, wheel).boxAt(0.03, 0.17, 0.016, 0.006, RIM, wheel.clone().multiply(move(0, -0.09, 0)))
+  k.joint(wheel, () => {
+    k.add(new THREE.TorusGeometry(0.182, 0.0155, near ? 7 : 3, near ? 30 : 10), RIM, wheel)
+    if (near) k.boxAt(0.13, 0.1, 0.05, 0.02, RIM, wheel).boxAt(0.35, 0.03, 0.016, 0.006, RIM, wheel).boxAt(0.03, 0.17, 0.016, 0.006, RIM, wheel.clone().multiply(move(0, -0.09, 0)))
+  })
+  driver(k, x, belt - 0.35, s.seats[0], hit(on.F, [x, belt, s.seats[0]], [0, 1, 0]).y, wheel, 0.182)
   s.seats.forEach((z, row) => {
     const h = belt - 0.38, last = row === s.seats.length - 1 && row > 0
     for (const sx of last && s.seats.length === 2 ? [-0.235 * W, 0, 0.235 * W] : [-0.205 * W, 0.205 * W]) {
+      if (row || Math.sign(sx) !== Math.sign(x)) {
+        const ceiling = hit(on.F, [sx, belt, z + 0.09], [0, 1, 0]).y
+        passenger(k, sx, h + 0.03, z, ceiling, !row ? 'front' : !sx ? 'middle' : s.taxi ? 'taxi' : 'window')
+      }
       const wide = 0.5 * Math.min(1, W / 1.75) * (row ? 0.88 : 1)
       const pad = (w: number, d: number, e: number, m: THREE.Matrix4, l = seat) => k.add(pillow(w, d, e, near ? (row ? 7 : 9) : 5), l, m)
       if (near || !row) pad(wide, 0.18, 0.54, move(sx, h - 0.06, z))

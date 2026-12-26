@@ -204,6 +204,39 @@ function along(f: Cut, p: P): [number, number, number] {
 export const even = (f: Cut): Cut => (p) => { const v = f(p); return Math.abs(v) > 0.08 ? v : v / Math.max(0.12, Math.hypot(...along(f, p)) || 1) }
 /** Half the width of the strip in which the shader draws a shut line, metres; the slot itself is thinner. */
 export const STRIP = 0.0062
+/** A coarse edge can cross a rounded panel twice, or bridge the whole corner.
+ * Bisect where linear interpolation misses the outline. Decide per edge and
+ * share midpoints so adjacent faces get the same cuts. */
+export function refinePanel(T: Tri[], f: Cut, F: Field): Tri[] {
+  const values = new Map<P, number>(), mids = new Map<P, Map<P, P>>(), out: Tri[] = []
+  const at = (p: P) => { let v = values.get(p); if (v === undefined) values.set(p, (v = f(p))); return v }
+  const visit = (tri: Tri, depth: number) => {
+    if (!depth) { out.push(tri); return }
+    let longest = 2 * STRIP, edge = -1
+    for (let i = 0; i < 3; i++) {
+      const a = tri[i], b = tri[(i + 1) % 3], length = Math.hypot(a.z - b.z, a.y - b.y)
+      if (length <= longest || Math.abs(at(a)) + Math.abs(at(b)) > length + 2 * STRIP) continue
+      const mid = f({ ...a, z: (a.z + b.z) / 2, y: (a.y + b.y) / 2 })
+      if (Math.abs(mid - (at(a) + at(b)) / 2) > STRIP / 6) { longest = length; edge = i }
+    }
+    if (edge < 0) { out.push(tri); return }
+    const a = tri[edge], b = tri[(edge + 1) % 3], c = tri[(edge + 2) % 3]
+    let m = mids.get(a)?.get(b) ?? mids.get(b)?.get(a)
+    if (!m) {
+      m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2, nx: 0, ny: 0, nz: 0, a: (a.a + b.a) / 2, b: (a.b + b.b) / 2 }
+      if (a.t !== undefined && b.t !== undefined) m.t = (a.t + b.t) / 2
+      if (a.s !== undefined || b.s !== undefined) m.s = ((a.s ?? 1) + (b.s ?? 1)) / 2
+      if (a.d || b.d) m.d = ((a.d ?? 0) + (b.d ?? 0)) / 2
+      settle(F, m)
+      if (!mids.has(a)) mids.set(a, new Map())
+      mids.get(a)!.set(b, m)
+    }
+    visit([a, m, c], depth - 1)
+    visit([m, b, c], depth - 1)
+  }
+  for (const tri of T) visit(tri, 12)
+  return out
+}
 /** A shut line along f = 0. It lies in a strip of its own, so that the shader can draw slot and rolled edges finer than any triangle. */
 export function seam(T: Tri[], f: Cut, F: Field, /** triangles to leave alone, where another line has been cut in the same place */ skip?: (p: P) => boolean): Tri[] {
   const val = new Map<P, number>(), at = (p: P) => { let v = val.get(p); if (v === undefined) val.set(p, (v = f(p))); return v }

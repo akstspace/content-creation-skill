@@ -129,16 +129,16 @@ export class Pen {
    * A piece of a picture on a surface of its own: a shutter, a carved frame, the front of an oriel. Four corners s, y, o, u, v each, counter-
    * clockwise from the lower left as seen from the side it faces; u and v are shares of the picture, which would be w by h metres as a whole.
    */
-  patch(layer: number, w: number, h: number, q: number[], seed: number) {
+  patch(layer: number, w: number, h: number, q: number[], seed: number, opaqueShop = false) {
     const { out, sx, sz, nx, nz } = this, as = q[5] - q[0], ay = q[6] - q[1], ao = q[7] - q[2], bs = q[15] - q[0], by = q[16] - q[1], bo = q[17] - q[2]
     const N = ay * bo - ao * by, M = ao * bs - as * bo, O = as * by - ay * bs, l = Math.hypot(N, M, O) || 1, X = (sx * N + nx * O) / l, Z = (sz * N + nz * O) / l, i = out.count
     // Surface 1 tells the shader that the picture lies on top: not set back, no shadow along its edge.
-    for (let k = 0; k < 20; k += 5) { out.vert(this.X(q[k], q[k + 2]), q[k + 1], this.Z(q[k], q[k + 2]), X, M / l, Z, DARK); out.meta(q[k + 3] * w, q[k + 4] * h, w, h, Skin.Opening, seed, 1, layer) }
+    for (let k = 0; k < 20; k += 5) { out.vert(this.X(q[k], q[k + 2]), q[k + 1], this.Z(q[k], q[k + 2]), X, M / l, Z, DARK); out.meta(q[k + 3] * w, q[k + 4] * h, w, h, Skin.Opening, seed, opaqueShop ? 2 : 1, layer) }
     this.quad4(i)
   }
   /** The same standing upright, from s0, o0 to s1, o1. */
-  part(layer: number, w: number, h: number, u0: number, u1: number, v0: number, v1: number, s0: number, o0: number, s1: number, o1: number, y0: number, y1: number, seed: number) {
-    this.patch(layer, w, h, [s0, y0, o0, u0, v0, s1, y0, o1, u1, v0, s1, y1, o1, u1, v1, s0, y1, o0, u0, v1], seed)
+  part(layer: number, w: number, h: number, u0: number, u1: number, v0: number, v1: number, s0: number, o0: number, s1: number, o1: number, y0: number, y1: number, seed: number, opaqueShop = false) {
+    this.patch(layer, w, h, [s0, y0, o0, u0, v0, s1, y0, o1, u1, v0, s1, y1, o1, u1, v1, s0, y1, o0, u0, v1], seed, opaqueShop)
   }
   /** Row of bricks standing on end: a flat piece of wall with its pattern turned by a quarter. */
   soldiers(p: Paint, s0: number, s1: number, y0: number, y1: number, o: number, f: number = F.Front | F.Bottom) {
@@ -310,6 +310,28 @@ export class Pen {
     for (let i = pts.length - 3; i >= 0; i -= 3) r.push(pts[i], pts[i + 1], pts[i + 2])
     // Start at the same corner, so stripes meet.
     this.face(p, [...r.slice(-6), ...r.slice(0, -6)], u)
+  }
+  /**
+   * Canvas pinned along a level bar. Both sides use the same vertices in opposite order,
+   * with the same grain and phase. Store the height above the hem in v and the hanging
+   * length below the pins in z so the vertex shader can move the free edge only.
+   */
+  drape(p: Paint, a: number, b: number, y: number, o: number, columns: number, edge: (u: number) => number) {
+    const { out, nx, nz } = this
+    const phase = (a * 0.71 + y * 1.53 + this.seed * 13) % (Math.PI * 2)
+    for (const side of [1, -1]) {
+      for (let j = 0; j <= columns; j++) {
+        const u = j / columns, s = a + (b - a) * u, h = edge(u), i = out.count
+        for (const drop of [h, 0]) {
+          out.vert(this.X(s, o), y - drop, this.Z(s, o), nx * side, 0, nz * side, p.c)
+          out.meta(s - a, h - drop, drop, phase, Skin.Cloth, this.seed, p.l + 2, side < 0 ? 1 : 0)
+        }
+        if (j) {
+          if (side > 0) out.i.push(i - 2, i, i + 1, i - 2, i + 1, i - 1)
+          else out.i.push(i - 2, i + 1, i, i - 2, i - 1, i + 1)
+        }
+      }
+    }
   }
   /** Round bar or pipe between two world points. */
   rod(p: Paint, ax: number, ay: number, az: number, bx: number, by: number, bz: number, r: number, sides = 6, r1 = r, caps = false) {

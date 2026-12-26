@@ -58,7 +58,7 @@ export const CLOTHES: Record<string, ClothSpec> = {
   robe: made('man-kurta', { flat: [2, 0], make: [0, 0, 1, 1] }, (b) => { hang(b, 0.2, 1.05, [5, 0.01]); for (const a of b.arms) a.forEach((r, i) => { const k = 1 + 0.35 * smooth(i / (a.length - 1), 0.2, 1); r[3] *= k; r[4] *= k }) }),
   dhoti: made('man-casual', { flat: [0, 1], make: [0, 0, 0, 1] }, (b) => hang(b, 0.17, 1.02, [7, 0.009])),
   coat: made('man-coat', { grey: [true, false] }),
-  'coat-f': made('woman-trench', { grey: [true, false] }),
+  'coat-f': made('woman-trench', { grey: [true, false], mendSleeve: true }),
   'dress-f': made('woman-dress', { grey: [true, false] }),
   abaya: made('woman-hijab', { flat: [2, 0], make: [0, 0, 0, 1] }, (b) => hang(b, 0.07, 1.2, [6, 0.012])),
   modest: made('woman-hijab', { grey: [true, false] }),
@@ -102,6 +102,8 @@ export function compose({ head, wear, girth = 1, stole, mask, face = 0 }: Who): 
     O.hair = H.hair; O.tone = H.tone; O.lock = H.lock; O.eye = H.eye; O.tall = O.face[1]
   }
   if (spec.paint?.shave) shave(O)
+  if (spec.paint?.shave || spec.skull) O.bareScalp = true
+  O.portrait = spec.pic
   return O
 }
 
@@ -111,8 +113,15 @@ function kin(b: Dyed, seed: number, skull?: string): Dyed {
   const o = structuredClone(b), [ex, , brow, eye, nose, mouth, chin, neck] = b.face
   if (skull) {
     // From the brow up the bare skull of somebody else, under the cloth that always covers it.
-    const s = BODIES[skull], up = brow - 0.004, dy = up - s.face[2], dz = (read(b.head, up, 5) + read(b.head, up, 3) - read(s.head, s.face[2], 5) - read(s.head, s.face[2], 3)) / 2
-    o.head = [...s.head.filter((r) => r[0] + dy > up + 0.004).map((r) => [r[0] + dy, r[1], r[2] + dz, r[3] + dz, r[4], r[5] + dz, r[6]]), ...o.head.filter((r) => r[0] < up)]
+    // Match the depth as well as the centre at the join. The source hat
+    // previously left a 10 mm step running across the exposed forehead.
+    const s = BODIES[skull], up = brow - .004, dy = up - s.face[2]
+    const df = read(b.head, up, 2) - read(s.head, s.face[2], 2), db = read(b.head, up, 5) - read(s.head, s.face[2], 5)
+    const vault = s.head.filter(r => r[0] + dy > up).map(r => {
+      const k = smooth(r[0], s.face[2], s.face[2] + .045), dz = mix(df, (df + db) / 2, k)
+      return [r[0] + dy, mix(read(b.head, up, 1), r[1], k), r[2] + dz, r[3] + dz, r[4], r[5] + mix(db, dz, k), mix(read(b.head, up, 6), r[6], k)]
+    })
+    o.head = [...vault, ...o.head.filter(r => r[0] <= up)]
     o.face[1] = s.face[1] + dy; o.tall = o.face[1]; delete o.brim
   }
   if (!seed) return o

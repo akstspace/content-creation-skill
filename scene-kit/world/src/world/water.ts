@@ -1,10 +1,13 @@
 import * as THREE from 'three'
+import { fx } from '../effects/controls'
+import { CAUSTICS } from '../effects/caustics'
 import algaeUrl from '../textures/water/algae.webp?inline'
 import foamUrl from '../textures/water/foam.webp?inline'
 import { texture } from '../textures/load'
 import { SURF_GLSL, layer, surf } from '../textures/surfaces'
 import { setBoatPlace } from '../meshes/boats/skin'
-import { env } from './materials'
+import { env, pavement, ground, groundLow, lowDepth, groundDepth } from './materials'
+import { STEP } from './kerbs'
 import type { Wet } from './types'
 
 /** Height of the water surface. */
@@ -41,22 +44,20 @@ const painter = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMa
   uniforms: { uA: { value: bands[0].map((w) => w.v) }, uB: { value: bands[1].map((w) => w.v) } },
   vertexShader: 'out vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
   // xy = slope, w = slope squared: compared with the square of the filtered slope it tells how much fine detail a mipmap lost.
-  // z = height in A. In B it is how much the surface gathers light, for the bright net it throws on walls.
+  // z = height in A, unused in B.
   fragmentShader: /* glsl */ `
     uniform vec4 uA[${COUNT}], uB[${COUNT}]; in vec2 vUv;
     layout(location = 0) out vec4 a; layout(location = 1) out vec4 b;
     void main() {
-      vec2 s = vec2(0.), t = vec2(0.); float h = 0.; vec3 bend = vec3(0.);
+      vec2 s = vec2(0.), t = vec2(0.); float h = 0.;
       for (int i = 0; i < ${COUNT}; i++) {
         vec4 w = uA[i]; float n = length(w.xy), p = dot(w.xy, vUv) * ${tau} + w.w;
         s += w.xy / n * w.z * cos(p); h += w.z * ${TILE_A}. / (${tau} * n) * sin(p);
         w = uB[i]; n = length(w.xy); p = dot(w.xy, vUv) * ${tau} + w.w;
-        vec2 d = w.xy / n; float k = n * ${tau / TILE_B};
-        t += d * w.z * cos(p); bend -= vec3(d * d, d.x * d.y) * w.z * k / (1. + k * k * .01) * sin(p);
+        t += w.xy / n * w.z * cos(p);
       }
-      bend *= .2;
       a = vec4(s, h, dot(s, s));
-      b = vec4(t, min(.4 / (abs((1. + bend.x) * (1. + bend.y) - bend.z * bend.z) + .1), 3.2), dot(t, t));
+      b = vec4(t, 0., dot(t, t));
     }`,
 }))
 painter.frustumCulled = false
@@ -92,6 +93,7 @@ export const ripples = {
 /* --------------------------------------------------------------- shared shading */
 
 const own = {
+  uCaustics: fx.uCaustics,
   uWaveA: { value: sea.textures[0] }, uWaveB: { value: sea.textures[1] },
   uFoam: { value: texture(foamUrl, { srgb: false, repeat: true }) },
   uAlgae: { value: texture(algaeUrl, { repeat: true }) },
@@ -161,6 +163,21 @@ const WAVES = /* glsl */ `
       (a.z + c.z * .72) * amp.x * .7, dot(lost, vec4(amp.xx * amp.xx, amp.yy * amp.yy)) * .5);
   }`
 
+const FOCUS = /* glsl */ `
+  ${CAUSTICS}
+  uniform float uCaustics, uCloud;
+  float daylightFocus() {
+    return uCaustics * (1. - uNight) * smoothstep(.03, .38, uSunDir.y);
+  }
+  float submergedFocus(vec2 surface, vec3 viewRay, float depth) {
+    if (daylightFocus() <= 0.) return 0.;
+    // Trace the view to the receiver, then trace sunlight back to its entry point.
+    vec3 ray = refract(-uSunDir, vec3(0., 1., 0.), .75);
+    float path = depth / max(-ray.y, .65);
+    vec2 bed = surface + viewRay.xz * depth / max(-viewRay.y, .55);
+    return daylightFocus() * causticLight(bed - ray.xz * path, uTime, path) * exp(-1.65 * uCloud * path);
+  }`
+
 /** What falls on the water: sun through the shadow map, and the sky. */
 const LIGHT = /* glsl */ `
   #include <common>
@@ -202,7 +219,7 @@ const uniforms = () => ({ ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights)
 export const water = new THREE.ShaderMaterial({
   uniforms: uniforms(), lights: true, side: THREE.DoubleSide, vertexShader: VERTEX,
   fragmentShader: /* glsl */ `
-    ${LIGHT} ${WAVES}
+    ${LIGHT} ${WAVES} ${FOCUS}
     uniform sampler2D uFoam, uMirror, uMirrorZ; uniform mat4 uMirrorM; uniform float uHasMirror, uMirrorPx, uRain;
     uniform vec3 uMurk; uniform vec4 uRings[${RINGS}], uWakes[${WAKES}]; uniform float uBulk[${WAKES}];
 
@@ -302,9 +319,8 @@ export const water = new THREE.ShaderMaterial({
       float silt = texture2D(uNoise, p * .013 + .2).b + .5 * texture2D(uNoise, (p - V.xz / max(V.y, .3) * .4) * .061).r - .75;
       vec3 murk = uMurk * (1. + silt * vec3(1.1, .8, .5));
       // Sunlight is bundled by the waves on its way down, which shows as faint moving light inside cloudy water.
-      vec2 deep = p - V.xz / max(V.y, .3) * .35 + s * .5;
-      float beam = texture2D(uWaveB, deep / 2.6, 1.6).z * .95 + texture2D(uWaveB, turn(deep, vec2(.6, .8)) / 4.1, 1.6).z * .95;
-      vec3 body = murk * (sky + sun * uSunDir.y * .32 * mix(1., beam, .3));
+      float beam = submergedFocus(vW.xz, refract(-V, N, .75), .55 / (.55 + uCloud));
+      vec3 body = murk * (sky + sun * uSunDir.y * .32 * (1. + .48 * beam));
       // Thin crests let the sun shine through.
       body += murk * sun * .5 * clamp(dot(s, normalize(uSunDir.xz + 1e-4)) * 3.5, 0., .6);
 
@@ -356,22 +372,25 @@ export const lap = new THREE.ShaderMaterial({
   uniforms: uniforms(), lights: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: VERTEX, defines: { HAS_LAP: '' },
   polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
   fragmentShader: /* glsl */ `
-    ${LIGHT} ${WAVES} ${SURF_GLSL}
-    uniform sampler2D uFoam; uniform vec3 uMurk; uniform float uLitter, uCloud; varying vec2 vUv;
+    ${LIGHT} ${WAVES} ${FOCUS} ${SURF_GLSL}
+    uniform sampler2D uFoam; uniform vec3 uMurk; uniform float uLitter; varying vec2 vUv;
     void main() {
       vec3 to = cameraPosition - vW; float dist = length(to); vec3 V = to / dist;
       vec2 p = vW.xz - uFlow * uTime * .3; vec2 amp = windy(p); vec4 w = waves(p, amp, 0.);
       bool bank = vUv.y > 1.5; float v = bank ? vUv.y - 2. : vUv.y, wide = bank ? 1.6 : .95, d = v * wide;
       // The water climbs the wall and falls back.
       float push = w.z * 9. + .05 * sin(uTime * 1.3 + vUv.x * 1.7) * (.3 + uRough);
-      vec3 lit = skylight() + sunlight() * uSunDir.y * .32;
+      vec3 directSun = sunlight() * uSunDir.y * .32;
+      vec3 lit = skylight() + directSun;
       float fres = .02 + .98 * pow(1. - max(dot(normalize(vec3(-w.x, 1., -w.y)), V), .02), 5.);
 
       // Bottom: bricks going down into the murk, or mud and pebbles.
       vec2 bent = vec2(vUv.x, -d * (bank ? 1. : 3.)) + w.xy * .7;
       vec3 bed = bank ? surfColor(bent, ${layer('earth')}) * vec3(.2, .19, .135) : surfColor(bent, ${layer('quay')}) * vec3(.4, .5, .3);
       float clear = exp(-d * (bank ? 2.1 : 9.) * uCloud) * (1. - smoothstep(.75, 1., v));
-      vec4 o = vec4(mix(uMurk, bed, .8) * lit, clear * (1. - fres) * .85);
+      vec3 into = refract(-V, normalize(vec3(-w.x, 1., -w.y)), .75);
+      float net = submergedFocus(vW.xz, into, max(d, 0.) * (bank ? 1. : 3.));
+      vec4 o = vec4(mix(uMurk, bed, .8) * (lit + directSun * net), clear * (1. - fres) * .85);
 
       // Foam gathers against the shore in some places and not in others, stretched along it.
       float here = texture2D(uNoise, vec2(vUv.x * .021, .31)).r * .7 + texture2D(uNoise, vec2(vUv.x * .13 - uTime * .004, .77)).g * .3;
@@ -418,7 +437,8 @@ quay.onBeforeCompile = (s) => {
       vSurf = surf; vOp = position; vOn = normal; vWp = (modelMatrix * vec4(position, 1.)).xyz;`)
   s.fragmentShader = s.fragmentShader
     .replace('#include <common>', `#include <common>\n${SURF_GLSL} ${WAVES}
-      uniform sampler2D uAlgae; uniform vec3 uSunDir; varying vec4 vSurf; varying vec3 vOp, vOn, vWp;`)
+      uniform sampler2D uAlgae; uniform vec3 uSunDir; uniform float uNight; varying vec4 vSurf; varying vec3 vOp, vOn, vWp;
+      ${FOCUS}`)
     .replace('#include <color_fragment>', `#include <color_fragment>
       vec3 qa = abs(vOn); int ql = int(vSurf.x + .5); bool stone = ql == ${layer('quay')} || ql == ${layer('limestone')} || ql == ${layer('concrete')}, mud = ql == ${layer('earth')}, plant = vSurf.w > .4 && vSurf.w < .6;
       vec2 qp = qa.y > .75 || (qa.y > .3 && !stone && !mud) ? vOp.xz : vSurf.w >= 1. ? vec2(vSurf.w, vOp.y) : qa.x > qa.z ? vOp.zy : vOp.xy;
@@ -451,14 +471,15 @@ quay.onBeforeCompile = (s) => {
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (vSurf.x > -.5) normal = surfBend(normal, -vViewPosition, qp, qb.xy);')
     .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
       #if NUM_SUN_LIGHTS > 0
-      {
+      if (daylightFocus() > 0.) {
         // The sun thrown up from the water: find the spot on the surface it came from and take the light gathered there.
-        vec3 up = vec3(uSunDir.x, -uSunDir.y, uSunDir.z), wn = normalize(vOn); float flat1 = length(uSunDir.xz);
-        vec2 from = vWp.xz + uSunDir.xz / max(uSunDir.y, .12) * max(hi, 0.);
-        float net = texture2D(uWaveB, (from - uFlow * uTime) / 2.1).z * .7 + texture2D(uWaveB, turn(from, vec2(.6, .8)) / 3.3).z * .6;
+        vec3 up = vec3(uSunDir.x, -uSunDir.y, uSunDir.z), wn = normalize(vOn);
+        float height = max(vWp.y - (${LEVEL}), 0.);
+        float path = height / max(uSunDir.y, .12);
+        float net = causticLight(vWp.xz + uSunDir.xz * path, uTime, path);
         float face = max(dot(up, wn), 0.), back = min(.26 + 6.2 * pow(1. - uSunDir.y, 5.), .85);
-        vec3 here = mix(directLight.color, sunLights[0].color * .5, smoothstep(.5, .9, -wn.y));
-        reflectedLight.directDiffuse += BRDF_Lambert(material.diffuseColor) * here * face * back * mix(.6, net * net * 1.5, smoothstep(0., .25, hi)) * exp(-max(hi, 0.) * .35);
+        float fade = smoothstep(0., .12, hi) * exp(-path * .48) * (1. - smoothstep(1.4, 2.8, height));
+        reflectedLight.directDiffuse += BRDF_Lambert(material.diffuseColor) * directLight.color * face * back * net * daylightFocus() * fade;
       }
       #endif`)
 }
@@ -471,11 +492,14 @@ quay.customProgramCacheKey = () => 'quay'
  * it by world position, so it stays put.
  */
 export class Mirror {
+  private static drawing = false
+  private static readonly receivers = new Set<THREE.Object3D>()
+  private disposed = false
   /** Scenery further away than this is left out. */
   far = 900
   private readonly rt: THREE.WebGLRenderTarget
   private readonly cam = new THREE.PerspectiveCamera()
-  private readonly was: boolean[] = []
+  private readonly hidden: { visible: boolean }[] = []
   private readonly plane = new THREE.Plane()
   private readonly clip = new THREE.Vector4()
   private readonly q = new THREE.Vector4()
@@ -484,17 +508,28 @@ export class Mirror {
   private readonly up = new THREE.Vector3(0, 1, 0)
 
   /** Half the screen in each direction is plenty; `samples` smooths edges. */
-  constructor(width = 960, height = 540, samples = 4) {
-    const depthTexture = new THREE.DepthTexture(width, height, THREE.UnsignedInt248Type)
-    depthTexture.format = THREE.DepthStencilFormat
-    depthTexture.minFilter = depthTexture.magFilter = THREE.NearestFilter
+  constructor(width = 960, height = 540, samples = 4, private road = false, private surface?: {
+    receiver: THREE.Object3D; level: number
+    uMirror: { value: THREE.Texture | null }; uMirrorM: { value: THREE.Matrix4 }; uHasMirror: { value: number }
+  }) {
+    width = Math.max(1, width); height = Math.max(1, height)
+    if (surface) Mirror.receivers.add(surface.receiver)
+    const depthTexture = road || surface ? null : new THREE.DepthTexture(width, height, THREE.UnsignedInt248Type)
+    if (depthTexture) {
+      depthTexture.format = THREE.DepthStencilFormat
+      depthTexture.minFilter = depthTexture.magFilter = THREE.NearestFilter
+    }
     this.rt = new THREE.WebGLRenderTarget(width, height, {
       type: THREE.HalfFloatType, samples, stencilBuffer: true, depthTexture, generateMipmaps: true,
       minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter,
     })
     this.cam.matrixAutoUpdate = false
   }
-  setSize(width: number, height: number) { this.rt.setSize(width, height) }
+  setSize(width: number, height: number) { this.rt.setSize(Math.max(1, width), Math.max(1, height)) }
+
+  private hide(item: { visible: boolean }) {
+    if (item.visible) { this.hidden.push(item); item.visible = false }
+  }
 
   /**
    * Draw the mirror picture. `hide` lists what should not appear in it, above all the ground painted before the water
@@ -502,56 +537,93 @@ export class Mirror {
    * water in it.
    */
   update(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, hide: THREE.Object3D[]) {
-    if (!inView) return
-    inView = false
+    if (this.disposed || Mirror.drawing || gl.getRenderTarget() === this.rt) return
+    const level = this.surface?.level ?? (this.road ? -STEP : LEVEL)
+    const view = this.surface ?? (this.road ? pavement : own)
+    view.uHasMirror.value = 0
+    if (view === own && !inView) return
     const { cam, eye, at, clip, q } = this
-    camera.updateMatrixWorld()
+    camera.updateWorldMatrix(true, false)
     eye.setFromMatrixPosition(camera.matrixWorld)
-    if (eye.y <= LEVEL + 0.05) { own.uHasMirror.value = 0; return }
+    if (eye.y <= level + (this.surface ? 0.001 : 0.05)) return
     // Turn the camera over about the water plane. `lookAt` keeps it a proper rotation, so triangles keep their winding.
     camera.getWorldDirection(at).add(eye)
-    eye.y = 2 * LEVEL - eye.y; at.y = 2 * LEVEL - at.y
+    eye.y = 2 * level - eye.y; at.y = 2 * level - at.y
     this.up.set(0, 1, 0).transformDirection(camera.matrixWorld)
     this.up.y *= -1
     cam.position.copy(eye); cam.up.copy(this.up); cam.lookAt(at)
     cam.updateMatrix(); cam.updateMatrixWorld(true)
     cam.near = camera.near; cam.far = Math.min(camera.far, this.far)
+    cam.layers.mask = camera.layers.mask
     // A little wider than the screen: waves also show what lies just outside the frame.
-    cam.fov = 2 * Math.atan(Math.tan((camera.getEffectiveFOV() * Math.PI) / 360) * 1.16) * (180 / Math.PI)
+    const margin = this.surface ? 1 : 1.16
+    cam.fov = 2 * Math.atan(Math.tan((camera.getEffectiveFOV() * Math.PI) / 360) * margin) * (180 / Math.PI)
     cam.aspect = camera.aspect
     cam.updateProjectionMatrix()
     const P = cam.projectionMatrix.elements
+    // lookAt reverses camera-right. Mirror the horizontal lens shift too, including tiled views.
+    const src = camera.projectionMatrix.elements
+    P[0] = src[0] / margin; P[5] = src[5] / margin
+    P[8] = -src[8] / margin; P[9] = src[9] / margin
 
     // Tilt the near plane into the water surface, so nothing below it shows.
-    this.plane.normal.set(0, 1, 0); this.plane.constant = -(LEVEL + 0.004)
+    this.plane.normal.set(0, 1, 0); this.plane.constant = -(level + 0.004)
     this.plane.applyMatrix4(cam.matrixWorldInverse)
     const n = this.plane.normal
     clip.set(n.x, n.y, n.z, this.plane.constant)
     q.set((Math.sign(clip.x) + P[8]) / P[0], (Math.sign(clip.y) + P[9]) / P[5], -1, (1 + P[10]) / P[14])
-    clip.multiplyScalar(2 / clip.dot(q))
+    const span = clip.dot(q)
+    if (!(span > 1e-6)) return // The reflected frustum never reaches the visible half-space.
+    clip.multiplyScalar(2 / span)
     P[2] = clip.x; P[6] = clip.y; P[10] = clip.z + 1; P[14] = clip.w
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert()
 
-    own.uMirrorM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse)
-    own.uMirrorPx.value = (this.rt.height * P[5]) / 2
+    view.uMirrorM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse)
+    if (this.road) pavement.uRoadMirrorY.value = level
+    else if (!this.surface) own.uMirrorPx.value = (this.rt.height * P[5]) / 2
 
     const target = gl.getRenderTarget(), { autoUpdate, needsUpdate } = gl.shadowMap, xr = gl.xr.enabled
-    for (let i = 0; i < hide.length; i++) { this.was[i] = hide[i].visible; hide[i].visible = false }
-    water.visible = lap.visible = false
-    gl.shadowMap.autoUpdate = gl.shadowMap.needsUpdate = gl.xr.enabled = false
-    // The picture must not be read while it is being drawn.
-    own.uMirror.value = own.uMirrorZ.value = null
-    gl.setRenderTarget(this.rt)
-    gl.state.buffers.depth.setMask(true)
-    if (!gl.autoClear) gl.clear()
-    gl.render(scene, cam)
-    gl.setRenderTarget(target)
-    gl.shadowMap.autoUpdate = autoUpdate; gl.shadowMap.needsUpdate = needsUpdate; gl.xr.enabled = xr
-    water.visible = lap.visible = true
-    for (let i = 0; i < hide.length; i++) hide[i].visible = this.was[i]
-    own.uMirror.value = this.rt.texture; own.uMirrorZ.value = this.rt.depthTexture
-    own.uHasMirror.value = 1
+    const face = gl.getActiveCubeFace(), mip = gl.getActiveMipmapLevel()
+    const roadEnabled = pavement.uHasMirror.value, roadTexture = pavement.uMirror.value
+    Mirror.drawing = true
+    try {
+      for (const item of hide) this.hide(item)
+      for (const receiver of Mirror.receivers) this.hide(receiver)
+      this.hide(water); this.hide(lap)
+      if (this.road) {
+        this.hide(ground); this.hide(groundLow); this.hide(lowDepth); this.hide(groundDepth)
+      }
+      // Roads may appear in another reflection; never sample a previous pass through them.
+      pavement.uHasMirror.value = 0; pavement.uMirror.value = null
+      view.uMirror.value = null
+      if (view === own) own.uMirrorZ.value = null
+      gl.shadowMap.autoUpdate = gl.shadowMap.needsUpdate = gl.xr.enabled = false
+      gl.setRenderTarget(this.rt)
+      gl.state.buffers.depth.setMask(true)
+      if (!gl.autoClear || !gl.autoClearColor || !gl.autoClearDepth || !gl.autoClearStencil) gl.clear()
+      gl.render(scene, cam)
+    } finally {
+      gl.shadowMap.autoUpdate = autoUpdate; gl.shadowMap.needsUpdate = needsUpdate; gl.xr.enabled = xr
+      if (!this.road) { pavement.uHasMirror.value = roadEnabled; pavement.uMirror.value = roadTexture }
+      for (const item of this.hidden) item.visible = true
+      this.hidden.length = 0
+      Mirror.drawing = false
+      gl.setRenderTarget(target, face, mip)
+    }
+    view.uMirror.value = this.rt.texture
+    if (view === own) { own.uMirrorZ.value = this.rt.depthTexture; inView = false }
+    view.uHasMirror.value = 1
   }
 
-  dispose() { own.uHasMirror.value = 0; own.uMirror.value = own.uMirrorZ.value = null; this.rt.depthTexture?.dispose(); this.rt.dispose() }
+  dispose() {
+    if (this.disposed) return
+    this.disposed = true
+    if (this.surface) Mirror.receivers.delete(this.surface.receiver)
+    const view = this.surface ?? (this.road ? pavement : own)
+    if (view.uMirror.value === this.rt.texture) {
+      view.uHasMirror.value = 0; view.uMirror.value = null
+      if (view === own) own.uMirrorZ.value = null
+    }
+    this.rt.dispose()
+  }
 }

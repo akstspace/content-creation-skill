@@ -9,6 +9,8 @@ export interface Rig {
   /** Bill or nose to tail, height of the back, metres */ long: number; high: number
   /** Metres from the root of the wing to its tip, 0 for those that never fly */ span: number
   kind: 'bird' | 'swimmer' | 'beast'
+  /** Flexible tail carried upright at a walk, curved alongside the haunches at rest. */
+  curlTail?: boolean
 }
 export interface Made { flesh: Flesh; rig: Rig }
 
@@ -25,10 +27,11 @@ export function net(ctrl: V3[][], nu: number, nv: number): V3[][] {
 const grow = (k: number, rows: Ring[]) => rows.map((r) => r.map((v, i) => (i < 6 ? v! * k : v)) as unknown as Ring), wide3 = (k: number, rows: V3[][]) => rows.map((r) => r.map(([x, y, z]) => [x * k, y * k, z * k] as V3))
 
 /** Quills side by side, each overlapping the next one a little: `from` and `to` run along the roots and the tips. */
-function quills(f: Flesh, root: [V3, V3], tip: [V3, V3], n: number, w: number, up: V3, bone: number | Hold, paint: (d: Dab, i: number) => void, bend = 0, lift = 0.0012) {
+function quills(f: Flesh, root: [V3, V3], tip: [V3, V3], n: number, w: number, up: V3, bone: number | Hold, paint: (d: Dab, i: number) => void, bend = 0, lift = 0.0012, taper = 0) {
   const m = f.q < 0.5 ? Math.max(1, Math.round(n / 3)) : n, wide = f.q < 0.5 ? (w * n) / m : w
   for (let i = 0; i < m; i++) {
-    const t = m > 1 ? i / (m - 1) : 0.5, a = mix(root[0], root[1], t), b = mix(tip[0], tip[1], t), o = lift * i
+    const t = m > 1 ? i / (m - 1) : 0.5, a = mix(root[0], root[1], t), edge = Math.abs(2 * t - 1), o = lift * i
+    const b = mix(mix(tip[0], tip[1], t), a, m > 2 ? taper * edge ** 1.5 : 0)
     f.blade([a[0] + up[0] * o, a[1] + up[1] * o, a[2] + up[2] * o], [b[0] + up[0] * o, b[1] + up[1] * o, b[2] + up[2] * o], wide, up, bone, (d) => { d.cover = vane; d.size = wide; paint(d, t * (n - 1)) }, bend)
   }
 }
@@ -69,11 +72,12 @@ function open(f: Flesh, o: Open) {
   const hold: Hold = (x) => [B.armR, B.handR, ease(wrist * 0.9, wrist * 1.1, x)]
   const rows = steps(nv).map((v) => steps(nu).map((u) => {
     const s = u < 0.5 ? u * 2 : (u - 0.5) * 2, L = u < 0.5 ? mix(a, b, s) : mix(b, c, s), w = u < 0.5 ? lerp(o.chord[0], o.chord[1], s) : lerp(o.chord[1], o.chord[2], s ** 1.4)
-    return [L[0], L[1] + Math.sin(Math.min(1, v * 1.25) * Math.PI) * w * 0.09, L[2] + v * w * (0.72 + 0.28 * Math.abs(Math.cos(u * nu * 1.57))) - Math.sin(u * Math.PI) * w * 0.12] as V3
+    const arch = Math.sin(Math.PI * u), scallop = near ? 0.075 * v ** 3 * (Math.round(u * nu) % 2) : 0
+    return [L[0], L[1] + (Math.sin(v * Math.PI) * 0.1 - v * u * 0.08) * w, L[2] + (v - scallop - arch * 0.12) * w] as V3
   }))
   f.sheet(rows, hold, (d) => { d.size = o.chord[1] * 0.16; o.paint(d) }, true)
   const n = o.fingers ?? 7, out: V3 = [c[0] - (c[0] - b[0]) * 0.42, c[1], c[2] - (c[2] - b[2]) * 0.4 + o.chord[2] * 0.4], root: V3 = [b[0] + (c[0] - b[0]) * 0.12, b[1], b[2] + o.chord[1] * 0.45]
-  quills(f, [root, out], [[b[0] + (c[0] - b[0]) * 0.3, b[1], b[2] + o.chord[1] * 1.12], [c[0] * 1.02, c[1], c[2] + o.chord[2] * 0.6]], n, (o.chord[1] * 1.5) / n, [0, 1, 0], B.handR, o.quill, 0)
+  quills(f, [root, out], [[b[0] + (c[0] - b[0]) * 0.3, b[1], b[2] + o.chord[1] * 1.12], [c[0] * 1.02, c[1], c[2] + o.chord[2] * 0.6]], n, (o.chord[1] * 1.5) / n, [0, 1, 0], B.handR, o.quill, -0.07, o.chord[1] * 0.003)
 }
 
 const leg = (d: Dab, c: number) => { ink(d, c); d.cover = bare; d.size = 0.01; d.rough = 0.55 }
@@ -93,29 +97,30 @@ interface Dove {
   k: number
   /** Colours of head and body in pigeon-sized metres */ skin: Paint
   wing: Paint; quill: (d: Dab, i: number) => void; under?: number
-  bill: { long: number; w: number; h: number; drop: number; color: number; tip?: number }
+  bill: { long: number; w: number; h: number; drop: number; color: number; tip?: number; cere?: number }
   eye: [iris: number, r: number]; legs: number
-  tail: { long: number; w: number; n: number; paint: (d: Dab, i: number) => void }
+  tail: { long: number; w: number; n: number; taper?: number; paint: (d: Dab, i: number) => void }
   span?: number; chord?: number; bars?: Fold['bars']; size?: number; plump?: number; neck?: number; tall?: number; web?: boolean; head?: number; level?: number
 }
 /** Birds that stand on two legs with a sloping back. Written down at the size of a street pigeon. */
 function dove(q: number, o: Dove): Made {
   const f = new Flesh(q), k = o.k, near = q >= 0.5, P = o.plump ?? 1, N = o.neck ?? 1, H = o.head ?? 1, up = (o.tall ?? 1) * 0.062 - 0.062, lv = o.level ?? 0
   const Y = (y: number, z: number) => y + up + lv * z // a level back for gulls
-  const neck: Hold = (_, y, z) => { const t = ease(0.15 + up, 0.235 + up, y / k + (z / k + 0.07) * -0.4); return t < 0.5 ? [B.chest, B.neck, t * 2] : [B.neck, B.head, (t - 0.5) * 2] }
+  const neck: Hold = (_, _y, _z, u) => u < 0.55 ? [B.head, B.neck, ease(0.37, 0.55, u)] : [B.neck, B.chest, ease(0.55, 0.92, u)]
   const wide = (w: number) => w * P
   f.limb(grow(k, [[0, Y(0.158, -0.08), -0.086, 0.018, 0.02, 0.026], [0, Y(0.152, -0.07), -0.072, wide(0.043), 0.042, wide(0.045)], [0, Y(0.146, -0.03), -0.03, wide(0.057), 0.049, wide(0.056)], [0, Y(0.136, 0.03), 0.03, wide(0.054), 0.047, wide(0.052)], [0, Y(0.124, 0.085), 0.085, wide(0.036), 0.032, wide(0.036)], [0, Y(0.115, 0.13), 0.13, 0.017, 0.013, 0.017]]),
     { n: 15, m: 16, bone: (_, y, z) => [B.body, B.chest, ease(0.03, -0.05, z / k)], paint: (d) => { d.size = (o.size ?? 0.0105) * k; o.skin(d) }, k: 0.022 * k, whole: true })
   const hy = 0.245 + up + (N - 1) * 0.07, hz = -0.1 - (N - 1) * 0.015
-  f.limb(grow(k, [[0, hy - 0.004, hz - 0.0135, 0.0075 * H, 0.0085 * H, 0.008 * H], [0, hy + 0.001, hz - 0.003, 0.0135 * H, 0.0135 * H, 0.0125 * H], [0, hy, hz + 0.014, 0.0165 * H, 0.0165 * H, 0.015 * H], [0, hy - 0.019, hz + 0.027, 0.0165 * H, 0.018 * H, 0.016 * H], [0, (hy + 0.195 + up) / 2 - 0.012, -0.0685, 0.022, 0.023, 0.021], [0, 0.176 + up, -0.055, 0.034, 0.033, 0.033], [0, 0.155 + up, -0.03, 0.04, 0.038, 0.04]]),
-    { n: 16, m: 14, bone: neck, paint: (d) => { d.size = (o.size ?? 0.0105) * 0.62 * k; o.skin(d) }, k: 0.022 * k })
+  f.limb(grow(k, [[0, hy - 0.003, hz - 0.014, 0.009 * H, 0.009 * H, 0.011 * H], [0, hy, hz - 0.005, 0.016 * H, 0.017 * H, 0.016 * H], [0, hy, hz + 0.011, 0.021 * H, 0.021 * H, 0.019 * H], [0, hy - 0.015, hz + 0.024, 0.02 * H, 0.021 * H, 0.02 * H], [0, (hy + 0.195 + up) / 2 - 0.012, -0.072, 0.028, 0.027, 0.028], [0, 0.176 + up, -0.059, 0.038, 0.035, 0.041], [0, 0.155 + up, -0.03, 0.04, 0.038, 0.04]]),
+    { n: 20, m: 16, bone: neck, paint: (d) => { d.size = (o.size ?? 0.0105) * 0.62 * k; o.skin(d) }, k: 0.022 * k })
   // Bill in two halves, with a gap between them
   const b = o.bill, bz = hz - 0.012, by = hy - 0.0035
   for (const s of near ? [1, -1] : [1]) f.limb(grow(k, [[0, by + s * b.h * 0.18, bz, b.w, b.h * (s > 0 ? 0.6 : 0.25), b.h * (s > 0 ? 0.2 : 0.55)], [0, by + s * b.h * 0.14 - b.drop * 0.2, bz - b.long * 0.55, b.w * 0.72, b.h * 0.42, b.h * 0.3], [0, by - b.drop + (s > 0 ? 0 : b.h * 0.05), bz - b.long * (s > 0 ? 1 : 0.92), b.w * 0.16, b.h * 0.12, b.h * (s > 0 ? 0.25 : 0.1)]]),
     { n: 5, m: 8, bone: B.head, paint: (d) => { ink(d, b.color); if (b.tip !== undefined) ink(d, b.tip, ease(0.7, 0.9, d.u)); d.cover = bare; d.rough = 0.35 }, k: 0 })
-  f.eye([0.0128 * k * H, (hy + 0.0035) * k, (hz + 0.0015) * k], o.eye[1] * k, [1, 0.1, -0.25], B.head, o.eye[0])
+  if (near && b.cere !== undefined) f.limb(grow(k, [[0, by + b.h * 0.42, bz - b.long * 0.48, b.w * 0.7, b.h * 0.25], [0, by + b.h * 0.65, bz - b.long * 0.2, b.w * 1.25, b.h * 0.6], [0, by + b.h * 0.5, bz, b.w, b.h * 0.4]]), { n: 5, m: 8, k: 0, bone: B.head, paint: d => leg(d, b.cere!) })
+  f.eye([0.018 * k * H, (hy + 0.0035) * k, (hz + 0.0015) * k], o.eye[1] * k, [1, 0.1, -0.25], B.head, o.eye[0])
   // Tail: quills side by side, slightly fanned
-  quills(f, [[-0.012 * k, Y(0.114, 0.12) * k, 0.118 * k], [0.012 * k, Y(0.114, 0.12) * k, 0.118 * k]], [[-o.tail.w * k, Y(0.112, 0.13) * k - o.tail.long * 0.16 * k, (0.12 + o.tail.long) * k], [o.tail.w * k, Y(0.112, 0.13) * k - o.tail.long * 0.16 * k, (0.12 + o.tail.long) * k]], o.tail.n, (o.tail.w * 2.4 * k) / o.tail.n + 0.012 * k, [0, 1, 0], B.tail, o.tail.paint, 0, 0.0009 * k)
+  quills(f, [[-0.012 * k, Y(0.114, 0.12) * k, 0.118 * k], [0.012 * k, Y(0.114, 0.12) * k, 0.118 * k]], [[-o.tail.w * k, Y(0.112, 0.13) * k - o.tail.long * 0.16 * k, (0.12 + o.tail.long) * k], [o.tail.w * k, Y(0.112, 0.13) * k - o.tail.long * 0.16 * k, (0.12 + o.tail.long) * k]], o.tail.n, (o.tail.w * 2.4 * k) / o.tail.n + 0.012 * k, [0, 1, 0], B.tail, o.tail.paint, 0.045, 0.0009 * k, o.tail.taper ?? 0.09)
   const span = (o.span ?? 1) * 0.33 * k, ch = (o.chord ?? 1) * k, sh: V3 = [0.03 * k * P, Y(0.172, -0.05) * k, -0.055 * k]
   f.both(() => {
     folded(f, {
@@ -141,12 +146,13 @@ function dove(q: number, o: Dove): Made {
 export function pigeon(q: number, tone = 0): Made {
   const base = [0x8e98a3, 0x5a626b, 0xd9d8d3, 0x9a7d6d][tone], neck = [0x3d4a57, 0x2c343d, 0x8a8f95, 0x6e4a3c][tone], wing = [0xa3abb3, 0x4d555e, 0xcfcfca, 0xa88f80][tone], dark = [0x2c3137, 0x24282d, 0x4b4f55, 0x5b392b][tone]
   return dove(q, {
-    k: 1, tall: 0.86, eye: [0xd8641c, 0.0034], legs: 0x9c4a42, bill: { long: 0.02, w: 0.0042, h: 0.0075, drop: 0.0022, color: 0x2f3034 },
+    k: 1, tall: 0.78, plump: 1.09, head: 1.08, eye: [0xe78833, 0.0041], legs: 0xb55352, bill: { long: 0.022, w: 0.005, h: 0.008, drop: 0.003, color: 0x2f3034, cere: 0xede9de },
     skin: (d) => {
       ink(d, base); ink(d, neck, ease(0.165, 0.2, d.y - d.z * 0.35)); ink(d, 0xe4e4e0, ease(0.09, 0.115, d.z) * (tone === 0 ? 0.8 : 0.2) * ease(0.1, 0.13, d.y)); ink(d, dark, ease(0.8, 1, Math.abs(d.v)) * 0.15)
       const ring = ease(0.168, 0.185, d.y - d.z * 0.3) * ease(0.246, 0.222, d.y) * ease(-0.02, -0.05, d.z)
       d.sheen = ring * 0.95; d.rough = 0.75 - ring * 0.25
-      if (d.y > 0.2445 && d.z < -0.1115) ink(d, 0xe8e6e0) // the pale cere above the bill
+      ink(d, 0x28726a, ring * 0.38)
+      ink(d, 0x633f67, ring * ease(0.19, 0.16, d.y) * 0.58)
     },
     wing: (d) => { ink(d, wing); if (tone === 1) ink(d, 0x2a2e33, Math.sin(d.u * 40) * Math.sin(d.v * 14) > 0.1 ? 0.7 : 0); if (tone === 2) ink(d, 0x5b626b, Math.sin(d.u * 7 + d.v * 5) > 0.55 ? 0.8 : 0) },
     bars: tone === 0 || tone === 3 ? [[0.5, 0.575, 0.33, 1, dark], [0.72, 0.81, 0.2, 1, dark]] : undefined,
@@ -168,7 +174,7 @@ export const sparrow = (q: number, hen = 0): Made => dove(q, {
 export const parakeet = (q: number, ring = 1): Made => dove(q, {
   k: 0.86, plump: 0.86, head: 1.3, neck: 0.96, tall: 0.6, span: 0.9, size: 0.011, eye: [0xe9d9a6, 0.0034], legs: 0x7b7a70, bill: { long: 0.017, w: 0.008, h: 0.019, drop: 0.0125, color: 0xb0271f },
   skin: (d) => { const y = d.y / 0.86; ink(d, 0x6fae2e); ink(d, 0x8fc24a, ease(0.4, 0.8, Math.abs(d.v))); if (ring) { const a = y + d.z / 0.86 * 0.35; ink(d, 0x15180f, ease(0.172, 0.177, a) * ease(0.189, 0.184, a) * ease(0.2, 0.5, Math.abs(d.v))); ink(d, 0xd87a86, ease(0.163, 0.166, a) * ease(0.174, 0.171, a) * ease(0.6, 0.3, Math.abs(d.v))) } },
-  wing: (d) => { ink(d, 0x4f9a27) }, quill: (d) => { ink(d, 0x33761d); ink(d, 0x1d3f1a, ease(0.5, 1, d.u)) }, tail: { long: 0.25, w: 0.012, n: 5, paint: (d, i) => { ink(d, i === 2 ? 0x2f8d86 : 0x66a52d); ink(d, 0xb9c33f, ease(0.7, 1, d.u) * 0.5) } },
+  wing: (d) => { ink(d, 0x78b939); ink(d, 0x347927, ease(0.28, 0.94, d.u)) }, quill: (d) => { ink(d, 0x33761d); ink(d, 0x1d3f1a, ease(0.5, 1, d.u)) }, tail: { long: 0.235, w: 0.022, n: 7, taper: 0.63, paint: (d, i) => { ink(d, Math.abs(i - 3) <= 1 ? 0x2f8d86 : 0x66a52d); ink(d, 0xb9c33f, ease(0.7, 1, d.u) * 0.5) } },
 })
 /** Gull. 0 herring gull, 1 black-headed gull in summer dress. */
 export const gull = (q: number, small = 0): Made => dove(q, {

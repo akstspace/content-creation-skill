@@ -1,6 +1,6 @@
 import { COVER, Flesh, dist, ease, flow, ink, type Hold, type Paint, type Ring, type V3 } from './flesh'
 import type { Leg, Made } from './birds'
-import { B, other } from './skin'
+import { B, CAT_EYE, other } from './skin'
 
 const { fur, bare } = COVER
 interface Limb4 { /** From the shoulder or hip down to the toes */ rings: Ring[]; /** Hip, first joint, second joint, sole: height and place along the body */ at: [y: number, z: number][]; n?: number; m?: number }
@@ -9,8 +9,9 @@ interface Beast {
   front: Limb4; hind: Limb4
   /** Length of the hair strokes */ hair: number; skin: Paint; /** Blend between limbs */ k: number
   /** Pivots: middle of the back, base of the neck, back of the skull */ pivots: { chest: V3; neck: V3; head: V3 }
-  eye: { at: V3; r: number; iris: number }; nose: { at: V3; r: [number, number, number]; color: number }
+  eye?: { at: V3; r: number; iris: number }; nose: { at: V3; r: [number, number, number]; color: number }
   hoof?: number; tailBare?: number; neckAt: [number, number]
+  curlTail?: boolean
   extra?: (f: Flesh, near: boolean) => void
   long: number; high: number; n?: [number, number, number]
 }
@@ -27,8 +28,10 @@ function beast(q: number, o: Beast): Made {
   const f = new Flesh(q), near = q >= 0.5, coat: Paint = (d) => { d.cover = fur; d.size = o.hair; d.rough = 0.85; o.skin(d) }, [nt, nh, nl] = o.n ?? [16, 16, 13], z0 = o.pivots.chest[2]
   f.limb(o.trunk, { n: nt, m: 18, bone: (_, y, z) => [B.body, B.chest, ease(z0 + 0.12 * o.long, z0 - 0.12 * o.long, z)], paint: coat, k: o.k, whole: true })
   f.limb(o.head, { n: nh, m: 16, paint: coat, k: o.k, bone: (_x, _y, _z, u) => { const [a, b] = o.neckAt; return u < (a + b) / 2 ? [B.neck, B.head, ease(b, a, u)] : [B.neck, B.chest, ease(b, 1, u)] } })
-  f.limb(o.tail, { n: 11, m: 8, paint: (d) => { coat(d); if (o.tailBare !== undefined) ink(d, o.tailBare) }, k: o.k * 0.5, bone: (_x, _y, _z, u) => (u < 0.08 ? [B.body, B.tail, u / 0.08] : u < 0.5 ? [B.tail, B.tail2, ease(0.25, 0.42, u)] : [B.tail2, B.tail3, ease(0.58, 0.75, u)]) })
-  f.eye(o.eye.at, o.eye.r, [1, 0.15, -0.55], B.head, o.eye.iris)
+  // Keep the mobile root buried in the rump. Knitting pulls its underside out onto the
+  // stationary flank, leaving a triangular fold when the tail swings up.
+  f.limb(o.tail, { n: o.curlTail ? 23 : 11, m: o.curlTail ? 12 : 8, paint: (d) => { coat(d); if (o.tailBare !== undefined) ink(d, o.tailBare) }, k: o.curlTail ? 0 : o.k * 0.5, bone: (_x, _y, _z, u) => (u < 0.08 ? [B.body, B.tail, u / 0.08] : u < 0.5 ? [B.tail, B.tail2, ease(0.25, 0.42, u)] : [B.tail2, B.tail3, ease(0.58, 0.75, u)]) })
+  if (o.eye) f.eye(o.eye.at, o.eye.r, [1, 0.15, -0.55], B.head, o.eye.iris)
   const [nx, ny, nz] = o.nose.at
   f.limb([[nx, ny, nz - o.nose.r[2], o.nose.r[0] * 0.5, o.nose.r[1] * 0.5], [nx, ny, nz, o.nose.r[0], o.nose.r[1]], [nx, ny, nz + o.nose.r[2] * 1.4, o.nose.r[0] * 0.9, o.nose.r[1] * 0.9]], { n: 4, m: 8, bone: B.head, k: 0, paint: (d) => { ink(d, o.nose.color); d.cover = bare; d.rough = 0.35; d.size = 0.01 } })
   const legs: Leg[] = []
@@ -43,8 +46,8 @@ function beast(q: number, o: Beast): Made {
     for (const s of [1, -1]) legs.push({ x: l.rings[l.rings.length - 1][0] * s, at: l.at, bend: 1 })
   })
   o.extra?.(f, near)
-  const t = o.tail, c = flow(t, 3), p = o.pivots
-  return { flesh: f, rig: { kind: 'beast', legs, long: o.long, high: o.high, span: 0, at: { [B.body]: [0, p.chest[1], o.hind.at[0][1]], [B.chest]: p.chest, [B.neck]: p.neck, [B.head]: p.head, [B.tail]: [0, t[0][1], t[0][2]], [B.tail2]: [0, c[1][1], c[1][2]], [B.tail3]: [0, flow(t, 4)[2][1], flow(t, 4)[2][2]] } } }
+  const t = o.tail, c = flow(t, 4, [0, o.curlTail ? 1 / 3 : 0.5, 2 / 3, 1]), p = o.pivots
+  return { flesh: f, rig: { kind: 'beast', curlTail: o.curlTail, legs, long: o.long, high: o.high, span: 0, at: { [B.body]: [0, p.chest[1], o.hind.at[0][1]], [B.chest]: p.chest, [B.neck]: p.neck, [B.head]: p.head, [B.tail]: [0, t[0][1], t[0][2]], [B.tail2]: [0, c[1][1], c[1][2]], [B.tail3]: [0, c[2][1], c[2][2]] } } }
 }
 /** Pointed or hanging ear: a shell with a pale inside. */
 function ear(f: Flesh, root: [V3, V3], tip: V3, cup: V3, skin: Paint, inside: number) {
@@ -52,30 +55,122 @@ function ear(f: Flesh, root: [V3, V3], tip: V3, cup: V3, skin: Paint, inside: nu
   f.both(() => { const r = [0, 0.3, 0.6, 0.85, 1].map(row); f.sheet(r, B.head, (d) => { d.cover = fur; d.size = 0.02; skin(d) }); f.sheet(r.map((l) => l.map((p) => p.map((v, k) => v + cup[k] * 0.25 - 0) as V3)), B.head, (d) => { ink(d, inside); d.cover = bare; d.rough = 0.8; d.size = 0.02 }) }, other)
 }
 
+/** A shallow cornea bounded by two rising lids. Coordinates in mm on the right cheek. */
+function catEye(f: Flesh, near: boolean, iris: number, main: number) {
+  const steps = near ? 12 : 4
+  const row = (v: number, spread = 0, depth = 0) => Array.from({ length: steps + 1 }, (_, i): V3 => {
+    const u = 2 * i / steps - 1, arch = (1 - u * u) ** 0.72
+    const x = u * (10 + spread), h = v * (0.45 + (v > 0 ? 6.4 : 5.2) * arch + spread)
+    return [(26 + x) / 1000, (253 + 0.21 * x + h) / 1000,
+      (-245.7 + 0.61 * x + 0.31 * h + 1.6 * u * u - 2.8 * arch * (1 - v * v) + depth) / 1000]
+  })
+  f.sheet((near ? [-1, -0.5, 0, 0.5, 1] : [-1, 0, 1]).map(v => row(v)), B.head, d => {
+    ink(d, iris); d.cover = CAT_EYE; d.rough = 0.1
+  }, true)
+  const lids = [-1, 1].map(v => near
+    ? [row(v), row(v, 1.2, -0.7), row(v, 3, 0.4), row(v, 7, 11)]
+    : [row(v), row(v, 3, 0.4), row(v, 7, 11)])
+  const edge: Paint = d => {
+    d.cover = fur; d.size = 0.004
+    ink(d, main); ink(d, 0x201916, ease(0.7, 0.25, d.u))
+  }
+  f.sheet(lids[0], B.head, edge)
+  f.sheet(lids[1], B.head, edge, true)
+  for (const j of [0, steps]) f.sheet(lids[0].map((r, i) => [r[j], lids[1][i][j]]), B.head, edge, j === 0)
+}
+
+/** The inner bowl and convex back share a rim, narrowing to a rounded tip. */
+function catEar(f: Flesh, near: boolean, main: number, stripe: number) {
+  // height, centre, half width, depth along the rim, thickness scale (mm)
+  const sections = [[255, 31, 20, -196, 1], [273, 33, 22, -195, 1], [287, 36, 18, -193, 0.93],
+    [300, 40, 13, -191, 0.72], [312, 43, 7.5, -189, 0.45], [319, 45, 4, -188, 0.24], [321, 45, 1.8, -188, 0]]
+  const cols = near ? 12 : 4
+  for (const front of [true, false]) {
+    const rows = sections.filter((_, i) => near || i % 2 === 0).map(([y, x, w, z, scale]) =>
+      Array.from({ length: cols + 1 }, (_, i): V3 => {
+        const u = 2 * i / cols - 1, bow = Math.sqrt(1 - u * u)
+        const depth = front ? 12 * bow ** 3 - 6 * bow : 17 * bow
+        return [(x + u * w) / 1000, (y - u * w * 0.36) / 1000, (z + u * w * 0.58 + depth * scale) / 1000]
+      }))
+    f.sheet(rows, B.head, d => {
+      d.cover = fur; d.size = 0.006
+      ink(d, main); ink(d, stripe, 0.7 * ease(0.5, 1, d.u))
+      if (front) ink(d, 0xc98d82, ease(0.9, 0.52, Math.abs(d.v)) * ease(0.04, 0.32, d.u) * ease(0.96, 0.64, d.u))
+    }, front)
+  }
+}
+
+/** Continuous lip and whisker pad, tucked under the bridge and into the cheek. */
+function catMuzzle(f: Flesh, pale: number, main: number) {
+  // Centre height, projection, half width and fullness beside the philtrum (mm).
+  const rows = [[216, -235, 16, 0], [222, -249, 21, 0.8], [225, -252, 25, 1.7],
+    [231, -254, 30, 2.2], [238, -254, 29, 1.1], [244, -251, 26, 0.3], [252, -241, 22, 0]]
+  f.sheet(rows.map(([y, z, width, pad]) => Array.from({ length: 11 }, (_, i): V3 => {
+    const u = i / 10, bulge = Math.sin(Math.PI * Math.min(1, u * 1.5))
+    return [width * u / 1000, (y + u * u * 3 - pad * bulge) / 1000, (z + u * u * 19 - pad * bulge) / 1000]
+  })), B.head, d => {
+    d.cover = fur; d.size = 0.004; ink(d, pale)
+    ink(d, main, Math.max(ease(0.012, 0.029, Math.abs(d.x)), ease(0.236, 0.249, d.y)))
+    if (d.u === 0.5 && Math.abs(d.x) < 0.001) ink(d, 0x64473c, 0.7)
+  }, true)
+  for (const i of [-1.5, -0.5, 0.5, 1.5]) {
+    f.sheet([0, 0.14, 0.35, 0.6, 0.82, 1].map(t => [-1, 1].map(s => {
+      const r = s * (0.00042 - t * 0.00036)
+      return [0.012 + t * (0.067 - i * i * 0.005), 0.23 + i * (0.0024 + t * 0.009) - 0.009 * t * t + r,
+        -0.248 - (0.019 + i * 0.002) * Math.sin(t * 3.1) + r * 0.55] as V3
+    })), B.head, d => { d.cover = bare; ink(d, 0xf6ebd7) }, true)
+  }
+}
+
 /** Cat: 0 grey tabby, 1 ginger, 2 black and white. */
 export function cat(q: number, coat = 0): Made {
-  const main = [0x7d7264, 0xb27c4c, 0x17171a][coat], pale = [0xb0a593, 0xdcc3a0, 0xeceae3][coat], stripe = [0x2d2822, 0x8c5730, 0x17171a][coat]
+  const main = [0x958779, 0xcd8a4c, 0x242329][coat], pale = [0xe2d6c1, 0xffe4bb, 0xeceae3][coat], stripe = [0x322c27, 0x914921, 0x17171a][coat]
   const skin: Paint = (d) => {
     ink(d, main)
-    const under = ease(-0.25, -0.8, d.ny)
+    const under = ease(-0.25, -0.8, d.ny), x = Math.abs(d.x), { y, z } = d
+    if (z > 0.18) {
+      ink(d, stripe, Math.max(ease(0.06, 0.7, Math.cos(d.u * 31)), ease(0.84, 0.92, d.u)))
+      return
+    }
     if (coat < 2) {
-      const body = d.y > 0.13 && d.z > -0.13, wave = body ? Math.sin(d.z * 118 + Math.sin(d.y * 40) * 1.3) : d.y < 0.14 ? Math.sin(d.y * 170) : Math.sin(d.x * 210 + d.z * 20)
-      ink(d, stripe, ease(0.15, 0.75, wave) * 0.78 * (1 - under * 0.7)); if (body && Math.abs(d.x) < 0.014) ink(d, stripe, 0.7)
-      ink(d, pale, under * 0.6); if (d.z < -0.236 && d.y < 0.272) ink(d, pale, 0.85); if (d.y < 0.022) ink(d, pale, 0.6)
+      const face = z < -0.15, wave = face ? (y > 0.25 ? x * 260 + 25 * z : y * 310 + 58 * z) : y < 0.12 ? y * 161 : z * 123 + 1.5 * Math.sin(y * 36 + z * 14)
+      const spine = ease(0.019, 0.005, x) * ease(0.195, 0.23, y) * ease(-0.18, -0.12, z)
+      ink(d, stripe, Math.max(spine, ease(0.18, 0.87, Math.cos(wave))) * (1 - under * 0.85))
+      ink(d, pale, Math.max(under * 0.52, ease(0.034, 0.017, y) * 0.84, ease(-0.214, -0.232, z) * ease(0.25, 0.234, y)))
     } else {
-      ink(d, pale, Math.max(ease(0.045, 0.03, d.y), under * ease(0.02, -0.05, d.z) * ease(0.262, 0.25, d.y), ease(-0.226, -0.236, d.z) * ease(0.287 - Math.abs(d.x), 0.28 - Math.abs(d.x), d.y)))
+      ink(d, pale, Math.max(ease(0.045, 0.03, y), under * ease(0.02, -0.05, z) * ease(0.236, 0.222, y), ease(-0.214, -0.224, z) * ease(0.27 - x, 0.26 - x, y)))
     }
   }
   return beast(q, {
-    trunk: [[0, 0.205, -0.145, 0.025, 0.025, 0.03], [0, 0.207, -0.12, 0.044, 0.042, 0.052], [0, 0.205, -0.06, 0.05, 0.05, 0.062], [0, 0.203, 0.02, 0.05, 0.048, 0.06], [0, 0.206, 0.1, 0.048, 0.05, 0.05], [0, 0.205, 0.155, 0.04, 0.045, 0.048], [0, 0.202, 0.185, 0.018, 0.02, 0.022]],
-    head: [[0, 0.258, -0.262, 0.0095, 0.008, 0.0095], [0, 0.262, -0.249, 0.02, 0.0145, 0.017], [0, 0.273, -0.226, 0.037, 0.029, 0.03], [0, 0.281, -0.196, 0.046, 0.0385, 0.036], [0, 0.274, -0.166, 0.041, 0.039, 0.036], [0, 0.25, -0.14, 0.039, 0.041, 0.041], [0, 0.226, -0.1, 0.043, 0.041, 0.047], [0, 0.21, -0.06, 0.046, 0.04, 0.05]],
-    tail: [[0, 0.22, 0.17, 0.014, 0.014], [0, 0.225, 0.21, 0.0115, 0.0115], [0, 0.18, 0.27, 0.011, 0.011], [0, 0.125, 0.315, 0.0108, 0.0108], [0, 0.1, 0.38, 0.0105, 0.0105], [0, 0.115, 0.43, 0.006, 0.006]],
-    front: { rings: [[0.03, 0.215, -0.09, 0.02, 0.036, 0.032], [0.036, 0.165, -0.088, 0.018, 0.024, 0.024], [0.037, 0.12, -0.088, 0.0125, 0.015, 0.0145], [0.036, 0.06, -0.095, 0.0108, 0.0118, 0.0118], [0.036, 0.026, -0.1, 0.0115, 0.0125, 0.013], [0.036, 0.0125, -0.112, 0.0138, 0.0118, 0.0125], [0.036, 0.0105, -0.126, 0.011, 0.0085, 0.009]], at: [[0.21, -0.1], [0.145, -0.083], [0.045, -0.097], [0, -0.11]] },
-    hind: { rings: [[0.028, 0.212, 0.115, 0.024, 0.048, 0.045], [0.04, 0.168, 0.108, 0.026, 0.045, 0.042], [0.041, 0.13, 0.112, 0.018, 0.03, 0.026], [0.039, 0.098, 0.138, 0.0118, 0.0155, 0.0145], [0.038, 0.072, 0.158, 0.01, 0.0115, 0.0115], [0.037, 0.034, 0.15, 0.0105, 0.0112, 0.0115], [0.037, 0.0125, 0.138, 0.0135, 0.0115, 0.0125], [0.037, 0.0105, 0.12, 0.011, 0.0085, 0.009]], at: [[0.21, 0.13], [0.135, 0.092], [0.073, 0.16], [0, 0.135]] },
-    hair: 0.011, skin, k: 0.022, neckAt: [0.36, 0.5], pivots: { chest: [0, 0.215, 0.03], neck: [0, 0.225, -0.11], head: [0, 0.262, -0.15] },
-    eye: { at: [0.0225, 0.2825, -0.2275], r: 0.0092, iris: [0xb7b23f, 0xd9a02c, 0xa9bf46][coat] }, nose: { at: [0, 0.2625, -0.267], r: [0.006, 0.0045, 0.0035], color: [0x9d5f55, 0xd08f86, 0x2a2424][coat] },
-    long: 0.45, high: 0.26, extra: (f) => ear(f, [[0.009, 0.311, -0.197], [0.043, 0.294, -0.187]], [0.039, 0.36, -0.19], [0, 0, 0.015], skin, 0xc29a8c),
+    n: [30, 25, 20], curlTail: true,
+    trunk: [[0, 0.18, -0.15, 0.028, 0.035, 0.033], [0, 0.18, -0.115, 0.05, 0.054, 0.061], [0, 0.176, -0.065, 0.056, 0.057, 0.071], [0, 0.174, 0.005, 0.055, 0.055, 0.065], [0, 0.183, 0.074, 0.051, 0.055, 0.061], [0, 0.183, 0.128, 0.055, 0.058, 0.062], [0, 0.18, 0.17, 0.036, 0.04, 0.045], [0, 0.18, 0.181, 0.018, 0.022]],
+    head: [[0, 0.239, -0.247, 0.018, 0.009, 0.021], [0, 0.241, -0.235, 0.036, 0.024, 0.032], [0, 0.243, -0.218, 0.051, 0.044, 0.042], [0, 0.244, -0.194, 0.056, 0.05, 0.044], [0, 0.237, -0.168, 0.049, 0.046, 0.043], [0, 0.215, -0.137, 0.045, 0.044, 0.049], [0, 0.182, -0.079, 0.048, 0.046, 0.053]],
+    tail: [[0, 0.2, 0.16, 0.018, 0.018], [0, 0.2, 0.2, 0.015, 0.015], [0, 0.176, 0.244, 0.014, 0.014], [0, 0.14, 0.293, 0.013, 0.013], [0, 0.134, 0.34, 0.012, 0.012], [0, 0.147, 0.367, 0.011, 0.011], [0, 0.161, 0.375, 0.007, 0.007]],
+    front: { rings: [[0.03, 0.195, -0.095, 0.023, 0.039], [0.038, 0.143, -0.092, 0.022, 0.032], [0.038, 0.112, -0.082, 0.017, 0.021], [0.036, 0.064, -0.096, 0.013, 0.015], [0.036, 0.032, -0.1, 0.013, 0.014], ...paw(0.036, -0.11)], at: [[0.18, -0.105], [0.119, -0.079], [0.036, -0.1], [0, -0.11]] },
+    hind: { rings: [[0.028, 0.2, 0.118, 0.026, 0.045], [0.039, 0.161, 0.108, 0.03, 0.051], [0.041, 0.117, 0.103, 0.024, 0.038], [0.04, 0.087, 0.131, 0.016, 0.022], [0.038, 0.062, 0.155, 0.013, 0.014], [0.037, 0.032, 0.145, 0.012, 0.013], ...paw(0.037, 0.133)], at: [[0.18, 0.127], [0.116, 0.085], [0.062, 0.155], [0, 0.133]] },
+    hair: 0.009, skin, k: 0.018, neckAt: [0.42, 0.61], pivots: { chest: [0, 0.185, 0.03], neck: [0, 0.194, -0.11], head: [0, 0.235, -0.165] },
+    nose: { at: [0, 0.241, -0.255], r: [0.0065, 0.004, 0.003], color: [0x95584d, 0xc87568, 0x33262b][coat] },
+    long: 0.44, high: 0.24, extra: (f, near) => {
+      f.both(() => {
+        catEar(f, near, main, stripe)
+        catEye(f, near, [0xb5aa69, 0xd7a45e, 0xa2bd80][coat], main)
+        if (!near) return
+        catMuzzle(f, pale, main)
+        const light: Paint = (d) => { d.cover = fur; d.size = 0.005; ink(d, pale) }
+        for (const [x, z, bone] of [[0.036, -0.11, B.legs + 2], [0.037, 0.133, B.legs + 8]]) {
+          for (const i of [-1.5, -0.5, 0.5, 1.5]) {
+            const tx = x + i * 0.009, tz = z - 0.028 + Math.abs(i) * 0.003
+            f.limb([[tx, 0.01, tz, 0.004, 0.006], [tx, 0.011, tz + 0.006, 0.0058, 0.01], [tx, 0.011, z - 0.009, 0.005, 0.008]], { n: 3, m: 6, bone, paint: light, k: 0 })
+          }
+        }
+      }, other)
+    },
   })
+}
+
+/** Paw bends forwards under the wrist. The section's positive axis now faces the ground. */
+function paw(x: number, z: number): Ring[] {
+  return [[x, 0.016, z + 0.006, 0.016, 0.014, 0.014], [x, 0.012, z - 0.006, 0.019, 0.012, 0.014, 2.5], [x, 0.01, z - 0.02, 0.016, 0.009, 0.01]]
 }
 
 /** Street dog of India: lean, curled tail. 0 fawn, 1 black with white, 2 patched brown. */

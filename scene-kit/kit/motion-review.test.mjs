@@ -1,8 +1,18 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { analyze, measurements } from './motion-review.mjs'
+import { analyze, cropArea, measurements, streamTiming } from './motion-review.mjs'
 
 const review = (deltas, options) => analyze(deltas.map((delta, i) => ({ delta, time: i / 10 })), { fps: 10, ...options })
+
+test('stream timing catches an early AAC ending, offset audio and missing metadata', () => {
+  const video = { start_time: '0.000000', duration: '2.000000' }
+  assert.deepEqual(streamTiming(video, { ...video, duration: '1.941000' }, 24),
+    { status: 'review', audioStartOffset: 0, audioEndOffset: -.059 })
+  assert.equal(streamTiming(video, { start_time: '.1', duration: '1.9' }, 24).status, 'review')
+  assert.equal(streamTiming(video, { start_time: '.001', duration: '2' }, 30).status, 'within one frame')
+  assert.equal(streamTiming(video, undefined, 30).status, 'no audio stream')
+  assert.equal(streamTiming(video, { ...video, duration: 'N/A' }, 24).status, 'unknown duration or start')
+})
 
 test('parses ffmpeg metadata, preserving presentation times', () => {
   const text = `frame:0    pts:0  pts_time:0
@@ -23,6 +33,22 @@ test('isolated jump versus sustained fast motion and minor fluctuations', () => 
 test('planned cuts tolerate a frame of rounding but preserve other jumps', () => {
   const events = review([0, 1, 1, 45, 1, 1, 23, 1, 1], { cuts: [0.4] })
   assert.deepEqual(events.map(e => e.frame), [6])
+})
+
+test('known cut times expose a first-frame flash even when it only affects the actors', () => {
+  const frames = [0,2.4,.22,.24,.29,.31,.33,45,2.21,.16,.17,.22,.19,.21]
+  assert.deepEqual(review(frames, { cuts: [.7] }), [])
+  const events = review(frames, { cuts: [.7], exactCuts: true })
+  assert.deepEqual(events.map(e => e.frame), [1,8])
+  assert.deepEqual(review([0,2.2,2,2,2,45,3,2,2,2], { cuts: [.5], exactCuts: true }), [])
+})
+
+test('a motion crop is optional and fits in the source picture', () => {
+  assert.equal(cropArea(undefined,640,360),'')
+  assert.equal(cropArea('319:241:321:119',640,360),'crop=319:241:321:119:exact=1,')
+  for (const bad of ['320:200','0:1:0:0','2:3:-1:0','641:3:0:0','2:3:0:358','2:3:0:0,scale=90:90']) {
+    assert.throws(() => cropArea(bad,640,360))
+  }
 })
 
 test('counts held frames once, including first and last display intervals', () => {

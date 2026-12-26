@@ -3,11 +3,31 @@
 import { execFileSync } from 'node:child_process'
 import { closeSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync, statfsSync, writeSync } from 'node:fs'
 import { cpus, freemem, loadavg, totalmem } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const KIT = dirname(dirname(fileURLToPath(import.meta.url))), SLOTS = join(KIT, 'cache', 'slots'), GB = 2 ** 30
 /** One browser with a street in it takes about this much memory, and two processors */ const EACH = 1.2
+// A scope can report unlimited memory while its parent slice is shared and
+// throttled. Compare each limit to the usage of that same group, including
+// siblings. Missing controllers and other platforms keep the OS estimate.
+export function groupHeadroom(read = path => readFileSync(path, 'utf8')) {
+  const text = path => { try { return read(path).trim() } catch { return '' } }
+  const path = text('/proc/self/cgroup').split('\n').find(line => line.startsWith('0::/'))
+  if (!path) return Infinity
+  const root = '/sys/fs/cgroup', parts = path.slice(4).split('/').filter(Boolean)
+  if (parts.includes('..')) return Infinity
+  let bytes = Infinity
+  for (let dir = posix.join(root, ...parts); ; dir = posix.dirname(dir)) {
+    const current = text(posix.join(dir, 'memory.current'))
+    if (/^\d+$/.test(current)) for (const key of ['memory.high', 'memory.max']) {
+      const limit = text(posix.join(dir, key))
+      if (/^\d+$/.test(limit)) bytes = Math.min(bytes, Number(limit) - Number(current))
+    }
+    if (dir === root) break
+  }
+  return Math.max(0, bytes)
+}
 /** Memory that programs can have without others being pushed to the disk, in GB */
 function spare() {
   if (process.platform !== 'darwin') return freemem() / GB
@@ -18,15 +38,16 @@ const taken = () => { mkdirSync(SLOTS, { recursive: true }); return readdirSync(
 
 /** Numbers, how many browsers may run at once, and what is in the way */
 export function resources(folder = process.cwd()) {
-  const n = cpus().length, load = loadavg()[0], memory = spare(), d = statfsSync(folder), disk = (d.bavail * d.bsize) / GB, busy = taken().length
+  const n = cpus().length, load = loadavg()[0], system = spare(), d = statfsSync(folder), disk = (d.bavail * d.bsize) / GB, busy = taken().length
+  const memory = process.platform === 'linux' ? Math.min(system, groupHeadroom() / GB) : system
   const most = Math.max(1, Math.min(4, Math.floor(totalmem() / GB / 4), Math.floor(n / 2))), jobs = Math.max(1, Math.min(most, Math.floor((memory * 0.6) / EACH), Math.floor((n * 1.5 - load) / 2)))
   const stop = [], slow = []
   if (disk < 2) stop.push(`only ${disk.toFixed(1)} GB of disk are free; 2 are needed`)
-  if (memory < 1.5) stop.push(`only ${memory.toFixed(1)} GB of memory are free; 1.5 are needed`)
+  if (memory < 1.5) stop.push(`only ${memory.toFixed(1)} GiB available${memory < system ? ' under Linux process group limits' : ''}; 1.5 are needed`)
   if (load > n * 3) slow.push(`the computer is very busy (load ${load.toFixed(0)} with ${n} processors); everything will take several times as long`)
   if (disk >= 2 && disk < 5) slow.push(`${disk.toFixed(1)} GB of disk are free; make room before long films`)
   if (busy) slow.push(`${busy} browser${busy > 1 ? 's' : ''} of the kit already at work; new ones wait for their turn`)
-  return { processors: n, load: +load.toFixed(1), memoryFreeGB: +memory.toFixed(1), diskFreeGB: +disk.toFixed(1), browsersRunning: busy, browsersAtMost: most, jobs, stop, slow }
+  return { processors: n, load: +load.toFixed(1), memoryFreeGB: +memory.toFixed(1), systemFreeGB: +system.toFixed(1), diskFreeGB: +disk.toFixed(1), browsersRunning: busy, browsersAtMost: most, jobs, stop, slow }
 }
 /** Refuses to start heavy work on a computer that cannot take it. */
 export function mayStart(folder, force) { const r = resources(folder); for (const s of r.slow) console.error(`note   ${s}`); if (r.stop.length && !force) throw new Error(`Not started: ${r.stop.join('; ')}. Do not delete anything of the user's to make room; tell them. --force starts anyway`); return r }

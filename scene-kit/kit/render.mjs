@@ -1,17 +1,18 @@
 #!/usr/bin/env node
 // Films a script. Called by kit.mjs (sheet, draft, render); see there for the options.
 import { execFileSync, spawn } from 'node:child_process'
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { pipeline } from 'node:stream/promises'
 import { basename, dirname, join, resolve } from 'node:path'
-import { LIB, STUDIO, launch, open, serve } from './stage.mjs'
+import { LIB, STUDIO, launch, open, serve, checkShaders } from './stage.mjs'
 import { captionDuration, online, speak, speechEnabled } from './voice.mjs'
 import { mediaTool } from './programs.mjs'
 import { load } from './load.mjs'
 import { mayStart } from './resources.mjs'
 import { music, sfx, writeWav, RATE } from './sound.mjs'
-import { envelope } from './articulation.mjs'
-import { recording, inputOptions } from './recording.mjs'
+import { articulation } from './articulation.mjs'
+import { clipRange, recording, inputOptions } from './recording.mjs'
+import { selectFrames } from './frame-selection.mjs'
 
 const args = process.argv.slice(2), file = resolve(args.find((a) => !a.startsWith('--')) ?? ''), flag = (n) => args.includes(`--${n}`), value = (n) => { const i = args.indexOf(`--${n}`); return i < 0 ? undefined : args[i + 1] }
 const { film } = await load(file), draft = flag('draft') || flag('sheet'), FPS = draft ? 12 : film.fps ?? 24
@@ -30,21 +31,25 @@ function pcm(file) {
 /* words: one recording per line, so that pictures can follow what is said */
 const only = value('only')?.split(','), shots = film.shots.filter((s) => !only || only.includes(s.id))
 if (!shots.length || only?.some(id => !shots.some(s => s.id === id))) throw new Error('Unknown or empty shot selection')
+const inspect = flag('frames')
+if (inspect && (shots.length !== 1 || draft || flag('online-voices'))) throw new Error('Inspect one shot with --only and local audio')
 const live = speechEnabled({ ...film, shots }, flag('online-voices') && !flag('sheet'))
 let elapsed = 0, frames = 0
 for (const s of shots) {
   let at = s.lead ?? 0.35
-  s.cues = (s.say ?? []).map((l, i) => {
-    const text = typeof l === 'string' ? l : l.text
+  s.cues = (s.say ?? []).map((line, i) => {
+    const l = typeof line === 'string' ? { text: line } : line, { text } = l
+    if (l.trim !== undefined && l.audio === undefined) throw new Error('trim requires a local audio file')
     let f = l.audio !== undefined ? recording(dirname(file), l.audio) : null
     if (!f && live) {
       f = join(TMP, `${s.id}-${i}.wav`)
       speak(online(film, l.by), text, f, join(dirname(file), 'voices'))
     }
-    const samples = f ? pcm(f) : null
+    let samples = f ? pcm(f) : null
+    if (samples && l.trim !== undefined) samples = samples.subarray(...clipRange(samples.length, RATE, l.trim))
     const cue = { at: at + (l.wait ?? 0), by: l.by, text: l.show ?? text,
       long: samples ? samples.length / RATE : captionDuration(l.show ?? text, film.voice?.rate),
-      ...(samples && { samples, mouth: l.by ? envelope(samples, RATE, FPS) : undefined }) }
+      ...(samples && { samples }), ...(samples && l.by && articulation(samples, RATE, FPS)) }
     at = cue.at + cue.long + (l.pause ?? 0.28)
     return cue
   })
@@ -55,11 +60,14 @@ for (const s of shots) {
 }
 console.log(shots.map((s) => `${s.id} ${s.long.toFixed(1)} s`).join(', '), '| total', (frames / FPS).toFixed(1), 's', `${W}x${H} @ ${FPS} fps`)
 
-const { jobs } = mayStart(dirname(file), flag('force')), stage = await serve(file)
+const selected = inspect ? selectFrames(value('at'), shots[0].frames) : []
+const { jobs } = mayStart(dirname(file), flag('force'))
+const folder = inspect && mkdtempSync(join(OUT, `frames-${shots[0].id}${shape}-`))
+const stage = await serve(file)
 async function shoot(s) {
   const b = await launch()
   try {
-    const p = await open(b, stage.url, { place: film.place ?? STUDIO, size: [W, H], map: MAP, month: film.month, name: s.id, film: true })
+    const p = await open(b, stage.url, { place: film.place ?? STUDIO, size: [W, H], map: MAP, month: film.month, name: s.id, film: true, studio: !!film.studio, foliage: film.foliage, cast: film.castSlots, range: film.range, quality: film.quality })
     await p.evaluate(async ([id, fps, cues, long, settle, file, characters]) => {
       const { Set } = await import('/kit/director.mjs'), film = { ...(await import(`/film/${file}`)).default, characters }, shot = film.shots.find((q) => q.id === id), S = (window.S = new Set(film, fps, await (await fetch('/library/index.json')).json()))
       await S.start()
@@ -67,14 +75,11 @@ async function shoot(s) {
       await document.fonts.ready
       await film.setup?.(S); await shot.setup?.(S); await S.ready()
       // Let the street fill, then run up to the start, so that whoever walks is already walking.
-      shot.frame(S, 0, 0)
-      for (let i = 0; i < fps * settle; i++) {
-        S.step(false)
-        // Yield for completed map/model jobs before recording the first frame.
-        if (i % 6 === 5) await new Promise(resolve => setTimeout(resolve, 0))
-      }
+      const pre = Math.round(fps * (shot.preRoll ?? 1.5)), start = shot.startTime ?? 0
+      shot.frame(S, -pre / fps, 0)
       if (!film.studio && shot.lockScene !== false) {
         const deadline = performance.now() + 15000
+        gt.prepareMap(S.cam)
         while (!gt.world.isReady(S.cam.x, S.cam.z) || gt.world.status.loading || gt.world.detailBusy || gt.world.workers?.some(w => w.busy)) {
           if (performance.now() > deadline) {
             if (!gt.world.isReady(S.cam.x, S.cam.z)) throw new Error('Street at the camera did not load')
@@ -82,27 +87,51 @@ async function shoot(s) {
             break
           }
           await new Promise(resolve => setTimeout(resolve, 40))
-          S.step(false)
+          gt.prepareMap(S.cam)
         }
         gt.world.copies.snapshot?.(S.cam.x, S.cam.z)
       }
+      // Rehearse a fixed number of frames once the set is ready. Loading
+      // variability must not advance any performer's state or clip mixer.
+      for (let i = 0; i < fps * settle; i++) {
+        S.step(false, start - (pre + fps * settle - i) / fps)
+        if (i % 6 === 5) await new Promise(resolve => setTimeout(resolve, 0))
+      }
       if (!shot.keep && !film.studio) S.strike(shot)
-      for (let i = Math.round(fps * 1.5); i > 0; i--) { shot.frame(S, -i / fps, 0); S.step(false) }
+      // Prime the reflection shadow atlas on the last rehearsal frame. An
+      // extra step at the same position would brake the car and break stride.
+      for (let i = pre; i > 0; i--) { shot.frame(S, -i / fps, 0); S.step(i === 1 && film.wetness > 0, start - i / fps) }
       if (!film.studio && shot.lockScene !== false) gt.lockScene?.()
-      gt.resetExposure?.()
+      gt.resetExposure?.(shot.exposure ?? film.exposure)
       window.take = (i, draw = true) => {
         S.live = true
         const t = S.speechTime = i / fps
         const c = cues.find((q) => t >= q.at && t < q.at + q.long)
-        shot.frame(S, t, t / long); S.say(c?.text ?? ''); S.step(draw)
+        shot.frame(S, t, t / long); S.say(c?.text ?? ''); S.step(draw, (shot.startTime ?? 0) + t)
       }
-    }, [s.id, FPS, s.cues.map(({ samples: _, ...c }) => c), s.long, film.studio ? 0.5 : flag('sheet') ? 2.5 : 5, basename(file), film.characters])
-    if (flag('sheet')) {
+    }, [s.id, FPS, s.cues.map(({ samples: _, ...c }) => c), s.long, film.studio ? 0.5 : 5, basename(file), film.characters])
+    checkShaders(p)
+    if (inspect) {
+      // Meter the real opening frame and advance every tick in order. Even
+      // between requested frames, keep poses, mixers and captions in sync.
+      let next = 0
+      for (let i = 0; i <= selected.at(-1); i++) {
+        const save = selected[next] === i
+        await p.evaluate(([n, draw]) => take(n, draw), [i, save || i === 0])
+        checkShaders(p)
+        if (save) {
+          await p.screenshot({ path: join(folder, `${String(i).padStart(6, '0')}.png`) })
+          next++
+        }
+      }
+    } else if (flag('sheet')) {
       const want = [0.12, 0.5, 0.9].map((k) => Math.floor(k * (s.frames - 1)))
       for (let i = 0; i <= want[2]; i++) { const k = want.indexOf(i); await p.evaluate(([n, d]) => take(n, d), [i, k >= 0]); if (k >= 0) await p.screenshot({ path: join(TMP, `sheet-${String(film.shots.indexOf(s)).padStart(2, '0')}-${k}.jpg`), type: 'jpeg', quality: 88 }) }
     } else {
       const f = join(TMP, `${s.id}.mp4`)
-      const x = spawn(mediaTool('ffmpeg'), ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', draft ? 'mjpeg' : 'png', '-r', String(FPS), '-i', '-', '-c:v', 'libx264', '-threads', '1', '-preset', 'medium', '-crf', '17', '-pix_fmt', 'yuv420p', '-r', String(FPS), f], { stdio: ['pipe', 'ignore', 'inherit'] })
+      // Frames arrive serially from Chromium. Bound the decoder and converter
+      // too, so they don't buffer several full-size captures per logical CPU.
+      const x = spawn(mediaTool('ffmpeg'), ['-v', 'error', '-y', '-filter_threads', '1', '-threads', '1', '-f', 'image2pipe', '-c:v', draft ? 'mjpeg' : 'png', '-r', String(FPS), '-i', '-', '-c:v', 'libx264', '-threads', '1', '-preset', 'medium', '-crf', '17', '-pix_fmt', 'yuv420p', '-r', String(FPS), f], { stdio: ['pipe', 'ignore', 'inherit'] })
       const done = new Promise((ok, no) => {
         x.once('error', no)
         x.once('close', (code, signal) => code === 0 ? ok() : no(new Error(`ffmpeg stopped: ${signal ?? code}`)))
@@ -110,18 +139,28 @@ async function shoot(s) {
       async function* pictures() {
         for (let i = 0; i < s.frames; i++) {
           await p.evaluate((n) => take(n), i)
+          checkShaders(p)
           yield await p.screenshot(draft ? { type: 'jpeg', quality: 95 } : { type: 'png' })
         }
       }
       try { await Promise.all([done, pipeline(pictures(), x.stdin)]) }
       finally { if (x.exitCode === null && x.signalCode === null) x.kill() }
     }
+    checkShaders(p)
     console.log(`${s.id} done`)
   } finally { await b.close() }
 }
 const todo = [...shots].sort((a, b) => b.long - a.long), t0 = Date.now()
-await Promise.all(Array.from({ length: Math.min(Number(value('jobs') ?? 1), jobs, shots.length) }, async () => { for (let s; (s = todo.shift()); ) await shoot(s) }))
-stage.close()
+try {
+  await Promise.all(Array.from({ length: Math.min(Number(value('jobs') ?? 1), jobs, shots.length) }, async () => { for (let s; (s = todo.shift()); ) await shoot(s) }))
+} finally { stage.close() }
+if (inspect) {
+  const shot = shots[0]
+  const cues = shot.cues.map(({ at, long, by }) => ({ at, long, by }))
+  writeFileSync(join(folder, 'frames.json'), JSON.stringify({ shot: shot.id, fps: FPS, size: [W,H], frames: selected, cues }, null, 2))
+  console.log(`${selected.length} frames in ${folder}`)
+  process.exit()
+}
 if (flag('sheet')) { const f = join(OUT, `sheet${shape}.jpg`), tall = H > W, tile = tall ? `6x${Math.ceil(shots.length / 2)}` : `3x${shots.length}`; sh('ffmpeg', ['-v', 'error', '-y', '-pattern_type', 'glob', '-i', join(TMP, 'sheet-*.jpg'), '-vf', `scale=${tall ? 320 : 640}:-2,tile=${tile}:padding=6`, '-frames:v', '1', '-q:v', '3', f]); console.log(f, ((Date.now() - t0) / 1000).toFixed(0), 's'); process.exit() }
 
 /* sound: speech over music that makes way for it, and noises on their marks */
@@ -142,5 +181,7 @@ for (let i = 0; i < n; i++) { g += (duck[i] - g) * 0.00018; mix[i] += m[i] * g *
 writeWav(join(TMP, 'mix.wav'), mix)
 writeFileSync(join(TMP, 'list.txt'), shots.map((s) => `file '${s.id}.mp4'`).join('\n'))
 const out = join(OUT, `${film.name ?? 'film'}${shape}${only ? '-selection' : ''}${draft ? '-draft' : ''}.mp4`)
-sh('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', join(TMP, 'list.txt'), '-i', join(TMP, 'mix.wav'), '-c:v', 'copy', '-af', 'loudnorm=I=-15:TP=-1.5', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest', '-movflags', '+faststart', out])
+// Match the exact picture duration. With reordered H.264 frames, -shortest
+// can end the AAC stream several packets early on the bundled encoder.
+sh('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', join(TMP, 'list.txt'), '-i', join(TMP, 'mix.wav'), '-c:v', 'copy', '-af', 'loudnorm=I=-15:TP=-1.5', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-t', String(total), '-movflags', '+faststart', out])
 console.log(out, `${long(out).toFixed(1)} s of film in ${((Date.now() - t0) / 1000).toFixed(0)} s`)
