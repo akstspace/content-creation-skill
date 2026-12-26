@@ -36,7 +36,7 @@ kit look taxi-gb taxi-jp taxi-mx            # one picture to compare
    - **Read the licence on the page of that very model**, not only of the collection. Take it only if it is public domain or clearly allows this use, changes included. "Free download", "editorial", "personal use" and "non-commercial" are not enough. No licence stated means no.
    - Leave out models of real brands, film and game characters, and real persons, whatever their page says.
    - Download without logging in anywhere, `.glb` if there is a choice, below about 50 MB and 200,000 triangles. If it needs an account or payment, tell the user instead.
-   - Look at its size before downloading and at `kit resources` for free disk. Never fetch a whole collection for one thing.
+   - Check the download size and available disk space. Before inspecting large models, review the [machine guidance](../story-3d-video/references/resources.md). Never fetch a whole collection for one thing.
    - Save it as `models/<name>.glb` next to the film, and write a line into `models/SOURCES.md`: name, page, author, licence, date. If the licence asks for credit, put it on the end card.
    - Check it: `kit views ./models/<name>.glb --tall 0.9` shows it from all sides, with its parts and movements. Then `S.put('./models/<name>.glb', d, s, { tall: 0.9 })`.
 4. **Tell the user** what was missing and what you used instead.

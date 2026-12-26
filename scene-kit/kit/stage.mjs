@@ -5,7 +5,6 @@ import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, stat
 import { createServer } from 'node:http'
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { slot } from './resources.mjs'
 
 export const HERE = dirname(fileURLToPath(import.meta.url)), KIT = resolve(process.env.SCENE_KIT ?? dirname(HERE))
 export const STAGE = resolve(process.env.STAGE ?? join(KIT, 'stage')), LIB = join(HERE, 'library'), MODELS = join(KIT, 'models'), MATERIALS = join(KIT, 'materials'), THREE = join(KIT, 'node_modules', 'three')
@@ -64,15 +63,7 @@ export function spot(place) {
   const a = (l.turn * Math.PI) / 180, far = Math.min(400, 25 + Math.max(...l.clear.map((r) => (r.length < 4 ? r[2] : r[3] / 2)))), lat = l.at[0] + (Math.cos(a) * far) / 111320
   return `${lat.toFixed(5)},${(l.at[1] + (Math.sin(a) * far) / 111320 / Math.cos((lat * Math.PI) / 180)).toFixed(5)}`
 }
-/** A browser, as soon as there is room for one more on this computer; its place is free again when it closes. */
-export async function launch() {
-  const leave = await slot()
-  try {
-    const b = await chromium.launch({ headless: true })
-    b.on('disconnected', leave)
-    return b
-  } catch (e) { leave(); throw e }
-}
+export const launch = () => chromium.launch({ headless: true })
 // WebGL can reject an individual material while the rest of the scene,
 // including the encoder, continues normally. Record the first failure, even
 // if the renderer later selects a working variant with a different sky.

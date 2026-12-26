@@ -17,7 +17,7 @@ kit character sheet mara                    # eight views: turnaround, two portr
 kit character list
 ```
 
-Before `views`, `texture`, `scout`, `character sheet` or a render: `kit resources`. `STOP` means do not start, tell the user. One such command at a time.
+Before generating a character sheet or rendering, assess available CPU, graphics, RAM and disk in the render environment. Start with one job and account for other work. See [machine guidance](../story-3d-video/references/resources.md).
 
 Characters are looked for next to the film, in the folders above it, then in the kit (`mara`, `tomas`, `june`, `kofi` are there to use or copy).
 

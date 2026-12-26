@@ -37,11 +37,10 @@ export default {
 
 ```sh
 node kit/kit.mjs check films/room-study/film.mjs
-node kit/kit.mjs resources
 node kit/kit.mjs sheet films/room-study/film.mjs --jobs 1
 ```
 
-Open `films/room-study/out/sheet.jpg`. Keep each version of the contact sheet if comparing iterations. Run one render at a time and stop if `resources` reports STOP. Add walls, windows and a ceiling once the camera and actor paths work.
+Open `films/room-study/out/sheet.jpg`. Keep each version of the contact sheet if comparing iterations. Start with one render at a time and follow the [machine guidance](resources.md). Add walls, windows and a ceiling once the camera and actor paths work.
 
 ### Coordinates and materials
 
@@ -88,7 +87,6 @@ Search `kit search wood --materials` first. For a new finish, use an available i
 In the **film folder**, convert the saved image:
 
 ```sh
-node ../../kit/kit.mjs resources
 node ../../kit/kit.mjs texture wall-v1 --from ./sources/wall.png --bump .45 --rough .84
 ```
 
@@ -97,4 +95,4 @@ This writes `textures/wall-v1/{color,normal,rough}.jpg`. Normals and roughness a
 1. Review the colour tile repeated 3 × 3. Check both axes for jumps, duplicate knots and broken joints. Check joint width against a shoe or frame. Keep seams aligned across related elements by grouping them before painting.
 2. Compare the same camera at a shallow angle and head-on. Halve bump strength if highlights sparkle; adjust size before requesting new art. For repeated stains, reduce contrast or add a separate local detail. Geometry should carry deep joints and silhouettes.
 3. Save a versioned candidate, change one variable and reshoot the same timestamps. Keep the previous maps until the replacement passes. Avoid regenerating accepted assets on every render.
-4. Run `check`, then `resources` and `sheet`, then `resources` and `draft`. Check moving edges, occlusions and contact points. Use `kit motion path/to/draft.mp4 --cuts 3 --strips review` with the actual cut times. Review flagged frames and adjacent frames visually. Render the approved shot at 24 fps or higher and check the exported file again.
+4. Run `check`, `sheet` and `draft` in order. Check moving edges, occlusions and contact points. Use `kit motion path/to/draft.mp4 --cuts 3 --strips review` with the actual cut times. Review flagged frames and adjacent frames visually. Render the approved shot at 24 fps or higher and check the exported file again.

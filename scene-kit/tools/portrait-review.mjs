@@ -4,7 +4,6 @@ import { mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { FACES } from '../kit/cast.mjs'
 import { launch, open, serve, KIT, LIB } from '../kit/stage.mjs'
-import { mayStart } from '../kit/resources.mjs'
 import { HEADS } from '../kit/library/who.mjs'
 
 const out = resolve(process.argv[2] ?? join(KIT, 'out/cast'))
@@ -15,7 +14,6 @@ const cards = faces.map(face => {
   if (!FACES.includes(face)) throw new Error(`Unknown face ${face}`)
   return { name: `actor-${face}`, face, clothes: HEADS[face].sex === 'f' ? 'woman-jogger' : 'man-casual' }
 })
-mayStart(KIT)
 mkdirSync(out, { recursive: true })
 const server = await serve()
 let browser

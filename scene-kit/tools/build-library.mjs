@@ -3,7 +3,6 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { resources } from '../kit/resources.mjs'
 import { KIT, LIB, STUDIO, launch, open, serve } from '../kit/stage.mjs'
 
 const file = join(LIB, 'index.json'), old = existsSync(file) ? JSON.parse(readFileSync(file)) : [], only = process.argv[process.argv.indexOf('--only') + 1]?.split(','), some = process.argv.includes('--only')
@@ -12,12 +11,12 @@ const swaps = JSON.parse(readFileSync(join(KIT, 'tools/swaps.json')))
 const sites = JSON.parse(readFileSync(join(KIT, 'tools/landmarks/places.json')))
 let kind = ''; const all = []
 for (const l of list) { if (l.startsWith('[')) { kind = l.slice(1, -1); continue } const [id, name = id, tags = '', where = ''] = l.split('|').map((v) => v.trim()); const swap = swaps.files[id]; all.push({ id, name, kind, ...(kind === 'model' && { file: `${id}/model.gltf` }), ...(kind === 'landmark' && { file: `landmarks/${id}.glb`, origin: true, ...(sites[id] && { at: sites[id].at, facing: sites[id].turn }) }), ...(swap && { file: swap[0], tall: swap[1], soft: true, ...(swaps.walk.includes(id) && { moves: true }) }), ...(swaps.closeup[id] && { closeup: swaps.closeup[id] }), tags: tags.split(/,\s*/).filter(Boolean), ...(where && { where: where.split(/,\s*/) }), ...(seats[id] && { seats: seats[id] }) }) }
-const todo = all.filter((q) => !some || only.includes(q.id)), queue = [...todo], THUMBS = join(LIB, 'thumbs'); mkdirSync(THUMBS, { recursive: true })
+const todo = all.filter((q) => !some || only.includes(q.id)), THUMBS = join(LIB, 'thumbs'); mkdirSync(THUMBS, { recursive: true })
 const s = await serve(), b = await launch(), t0 = Date.now()
-await Promise.all(Array.from({ length: Math.min(resources().jobs, todo.length) }, async () => {
+if (todo.length) {
   const p = await open(b, s.url, { place: STUDIO, size: [480, 360], map: join(LIB, 'studio-map') })
   await p.evaluate(async (l) => { const { Set } = await import('/kit/director.mjs'); window.S = new Set({ studio: true, hour: 11, captions: false }, 12, l); await S.start() }, all)
-  for (let q; (q = queue.shift()); ) {
+  for (const q of todo) {
     const got = await p.evaluate(async (id) => {
       try {
         window.T && (T.show = false, T.beast && ((T.beast.film = null), (T.beast.on = false)), T.group.removeFromParent(), (S.things = []))
@@ -37,7 +36,7 @@ await Promise.all(Array.from({ length: Math.min(resources().jobs, todo.length) }
     Object.assign(q, { size: got.size, triangles: got.tris }, got.shapes > 1 && { shapes: got.shapes }, Math.abs(got.base) > 0.3 && { base: got.base })
     await p.screenshot({ path: join(THUMBS, `${q.id.replace(':', '-')}.jpg`), type: 'jpeg', quality: 82 })
   }
-}))
+}
 await b.close(); s.close()
 for (const q of all) if (!q.size) Object.assign(q, { ...old.find((o) => o.id === q.id), ...q })
 writeFileSync(file, `[\n${all.map((q) => JSON.stringify(q)).join(',\n')}\n]\n`)

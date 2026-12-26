@@ -8,13 +8,14 @@ import { LIB, STUDIO, launch, open, serve, checkShaders } from './stage.mjs'
 import { captionDuration, online, speak, speechEnabled } from './voice.mjs'
 import { mediaTool } from './programs.mjs'
 import { load } from './load.mjs'
-import { mayStart } from './resources.mjs'
 import { music, sfx, writeWav, RATE } from './sound.mjs'
 import { articulation } from './articulation.mjs'
 import { clipRange, recording, inputOptions } from './recording.mjs'
 import { selectFrames } from './frame-selection.mjs'
 
 const args = process.argv.slice(2), file = resolve(args.find((a) => !a.startsWith('--')) ?? ''), flag = (n) => args.includes(`--${n}`), value = (n) => { const i = args.indexOf(`--${n}`); return i < 0 ? undefined : args[i + 1] }
+const jobs = flag('jobs') ? Number(value('jobs')) : 1
+if (!Number.isSafeInteger(jobs) || jobs < 1) throw new Error('--jobs must be a positive integer')
 const { film } = await load(file), draft = flag('draft') || flag('sheet'), FPS = draft ? 12 : film.fps ?? 24
 const [fw, fh] = flag('vertical') ? [1080, 1920] : flag('square') ? [1080, 1080] : film.size ?? [1920, 1080], even = (v) => 2 * Math.round(v / 2), [W, H] = draft ? [even(fw / 2), even(fh / 2)] : [fw, fh]
 const shape = fw === fh ? '-square' : fh > fw && !film.size ? '-vertical' : ''
@@ -61,7 +62,6 @@ for (const s of shots) {
 console.log(shots.map((s) => `${s.id} ${s.long.toFixed(1)} s`).join(', '), '| total', (frames / FPS).toFixed(1), 's', `${W}x${H} @ ${FPS} fps`)
 
 const selected = inspect ? selectFrames(value('at'), shots[0].frames) : []
-const { jobs } = mayStart(dirname(file), flag('force'))
 const folder = inspect && mkdtempSync(join(OUT, `frames-${shots[0].id}${shape}-`))
 const stage = await serve(file)
 async function shoot(s) {
@@ -152,7 +152,7 @@ async function shoot(s) {
 }
 const todo = [...shots].sort((a, b) => b.long - a.long), t0 = Date.now()
 try {
-  await Promise.all(Array.from({ length: Math.min(Number(value('jobs') ?? 1), jobs, shots.length) }, async () => { for (let s; (s = todo.shift()); ) await shoot(s) }))
+  await Promise.all(Array.from({ length: Math.min(jobs, shots.length) }, async () => { for (let s; (s = todo.shift()); ) await shoot(s) }))
 } finally { stage.close() }
 if (inspect) {
   const shot = shots[0]
