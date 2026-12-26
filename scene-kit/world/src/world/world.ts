@@ -406,7 +406,7 @@ export class World {
     g.setIndex(new THREE.BufferAttribute(k.index, 1))
     const m = new THREE.Mesh(g, mat.kerb)
     m.renderOrder = Order.Solid
-    m.receiveShadow = true
+    m.castShadow = m.receiveShadow = true
     parent.add(m)
   }
   private shore(s: ShoreData, parent: THREE.Object3D) {

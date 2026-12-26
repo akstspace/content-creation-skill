@@ -36,7 +36,7 @@ const HEAD = /* glsl */ `
   uniform sampler2D uNoise, uOpenT; uniform sampler2DArray uOpen, uShops, uRooms;
   /** Width, height in metres and share of glass of an opening */
   vec4 openA(int l) { return texelFetch(uOpenT, ivec2(l, 0), 0); }
-  uniform float uNight, uGrime; uniform vec3 uHorizon, uZenith, uSunDir, uSunCol;
+  uniform float uNight, uGrime, uWetness; uniform vec3 uHorizon, uZenith, uSunDir, uSunCol;
   varying vec2 vFac; varying vec3 vPos, vNw; varying float vHigh;
   flat varying vec4 vLen, vA, vB, vE;
   float hash1(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -276,7 +276,15 @@ const PAINT = /* glsl */ `
         }
       }
     }
-    // Streets get less sky the lower you are; buildings do not know about each other, so approximate it by height.
+    // Runoff and rising damp around masonry, doors and shopfronts. Glass
+    // already has a separate reflection; preserve its tint and lit interior.
+    if (uWetness > 0. && gGlass < 1.) {
+      vec2 drip = texture2D(uNoise, vec2(vFac.x * .63 + seed, vHigh * .045)).rg;
+      float splash = 1. - smoothstep(.02, .25 + .64 * drip.y, vHigh);
+      float film = uWetness * (1. - gGlass) * saturate(.12 + .48 * drip.x + .6 * splash + .54 * Nw.y);
+      base *= 1. - film * (.21 + .27 * gRough);
+      gRough = mix(gRough, min(gRough, .18 + .19 * drip.y), film);
+    }
     gRough = clamp(gRough, .04, 1.);
     diffuseColor.rgb = base;
   }`

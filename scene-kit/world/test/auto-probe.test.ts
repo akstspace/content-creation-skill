@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { afterEach, expect, it, vi } from 'vitest'
 import { AutoProbe } from '../src/effects/auto-probe'
-import { coat, vehicleProbe } from '../src/meshes/vehicles/coat'
+import { coat, town, vehicleProbe } from '../src/meshes/vehicles/coat'
 
 const local = vehicleProbe.uVehicleProbe.value
 const probes: AutoProbe[] = []
@@ -29,6 +29,25 @@ function setup() {
 
 const at = (x: number, z: number) => new THREE.Matrix4().makeTranslation(x, 0, z)
 const body = new THREE.BoxGeometry(2, 2, 4).translate(0, 1, 0)
+
+it.each([
+  { film: true, mapped: true, width: 256 },
+  { film: false, mapped: true, width: 128 },
+  { film: true, mapped: false, width: 128 },
+])('uses one $width pixel cube for two cars (film: $film, mapped: $mapped)', ({ film, mapped, width }) => {
+  const { scene, capture, draw } = setup()
+  const cars = new THREE.InstancedMesh(body, coat, 2)
+  cars.setMatrixAt(0, at(-2, -6)); cars.setMatrixAt(1, at(2, -6)); scene.add(cars)
+  const previous = town.value
+  try {
+    town.value = mapped ? .92 : 0
+    draw(0, 1, film)
+    expect(capture).toHaveBeenCalledTimes(1)
+    expect((capture.mock.contexts[0] as THREE.CubeCamera).renderTarget.width).toBe(width)
+  } finally {
+    town.value = previous
+  }
+})
 
 it('tracks a kit vehicle and camera through their parents on every film frame', () => {
   const { scene, camera, capture, draw } = setup()

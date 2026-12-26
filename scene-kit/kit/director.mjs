@@ -7,6 +7,7 @@ import { effectsFor } from './effects.mjs'
 import { route } from './route.mjs'
 import { playPreset } from './presets.mjs'
 import { prepareStreet, clearOpening } from './continuity.mjs'
+import { Simulation } from './physics.mjs'
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), lerp = (a, b, k) => a + (b - a) * k
 export const ease = (k) => { k = clamp(k); return k * k * (3 - 2 * k) }
 const wrap = (a) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2))
@@ -140,6 +141,7 @@ export class Set {
     if (card) { extras = false; if (card.top) shirt = parseInt(card.top.slice(1), 16); if (card.skin) skin = parseInt(card.skin.slice(1), 16) }
     shirt ??= up.length && !card ? up[luck % up.length] : own(body.dye[0]); skin ??= own(body.tone)
     const a = { name, card, tall, print: card ? who.dress.print?.[0] ?? 0 : 0, wears: card ? who.dress.with.length : 0, actor: true, rolled: 0, p: this.pool.pop(), cast: fit.i, shirt, skin, dressed: '', extras, x: this.o.x, z: this.o.z, heading: this.o.h, face: null, show: true, act: {} }
+    a.bodyHeight = body.tall
     this.actors.set(name, a)
     return a
   }
@@ -153,6 +155,28 @@ export class Set {
   }
   lookAt(a, b) { a.face = Math.atan2(b.x - a.x, -(b.z - a.z)) }
   route(points) { return route(points) }
+  /** One world per shot. Set up bodies before rehearsal; activation is on the first live frame. */
+  physics(options) {
+    if (this.simulation) {
+      if (options !== undefined) throw new Error('Configure physics once, before registering bodies')
+      return this.simulation
+    }
+    if (this.setupComplete || this.live) throw new Error('Register physics in setup()')
+    const simulation = this.simulation = new Simulation(this, options)
+    if (this.T) this.waiting.push(simulation.ready())
+    return simulation
+  }
+  body(target, options) {
+    const body = this.physics().body(target, options)
+    // Ground-contact quads are part of the parked mesh. Once the chassis
+    // rolls or lifts, the real shadow map and contact pass take over.
+    if (this.T && target.rig) {
+      const rig = target.rig.geometry
+      const clean = swept(rig, true)
+      if (clean !== rig) rig.setIndex(clean.index)
+    }
+    return body
+  }
   /** Steer along the tangent, including the lateral velocity of a lane change. */
   drive(thing, path, distance, offset = 0) {
     const sample = m => path.at(m, typeof offset === 'function' ? offset(m) : offset)
@@ -275,7 +299,9 @@ export class Set {
       if (this.propsReady) this.waiting.push(this.propsReady)
     }
     const t = file || known.file ? new Model(this, known?.id ?? id, o) : known.kind === 'animal' ? new Animal(this, known.id, o) : new Thing(this, known.id, o)
-    this.things.push(t); return t.to(d, s, facing(o.turn, s, this.film.studio || ['vehicle', 'animal', 'boat'].includes(known?.kind)))
+    this.things.push(t); t.to(d, s, facing(o.turn, s, this.film.studio || ['vehicle', 'animal', 'boat'].includes(known?.kind)))
+    if (o.physics !== undefined && o.physics !== false) this.body(t, o.physics === true ? {} : o.physics)
+    return t
   }
 
   /**
@@ -372,7 +398,9 @@ export class Set {
       nor.push(...normal.array)
       for (const i of g.index.array) idx.push(base + i)
     }
-    return this.build(pos, nor, col, idx, glow)
+    const mesh = this.build(pos, nor, col, idx, glow)
+    mesh.userData.physicsBoxes = boxes.map(([w,h,d,x,y,z,colour]) => ({ type: 'box', size: [w,h,d], center: [x,y,z], colour }))
+    return mesh
   }
   build(pos, nor, col, idx, glow, more = {}, wide = 3) {
     const { Geo, Attr, Mesh, Std } = this.T, g = new Geo()
@@ -493,10 +521,11 @@ export class Set {
   step(draw = true, filmTime) {
     const r = gt.roamer, dt = 1 / this.fps
     r.x = this.cam.x; r.z = this.cam.z; r.heading = 0; r.speed = 0
-    for (const q of this.things) q.step(dt, filmTime)
+    for (const q of this.things) if (!this.simulation?.controls(q)) q.step(dt, filmTime)
     this.follow?.(dt)
     this.act_(dt)
     this.clear()
+    if (this.live && this.simulation) this.simulation.advance(this.speechTime ?? 0)
     for (const q of this.props) {
       const { a, mesh } = q, sn = Math.sin(a.heading), cs = Math.cos(a.heading); mesh.visible = a.show
       mesh.position.set(a.x + cs * q.side + sn * q.out, a.p.y + q.up - (a.seat ? 0.42 : 0), a.z + sn * q.side - cs * q.out)
@@ -519,12 +548,12 @@ export class Set {
 }
 
 /** In the studio nothing brings the dirt of the street along: leaves out what lies flat on the ground. */
-const clean = new Map()
-function swept(g) {
+const clean = new WeakMap()
+function swept(g, vehicle = false) {
   if (clean.has(g)) return clean.get(g)
   const p = g.attributes.position, i = g.index; if (!i) return g
   // A tread patch can be within 3 cm of the floor now and at the top of a rotating wheel later.
-  const car = g.userData.hubs
+  const car = vehicle || g.userData.hubs
   const keep = []; for (let q = 0; q < i.count; q += 3) { const a = i.getX(q), b = i.getX(q + 1), c = i.getX(q + 2); if (car ? g.attributes.surf.getX(a) !== -8 : Math.max(p.getY(a), p.getY(b), p.getY(c)) > 0.03 || Math.min(p.getY(a), p.getY(b), p.getY(c)) < -0.02) keep.push(a, b, c) }
   const o = keep.length === i.count || !keep.length ? g : g.clone(); if (o !== g) o.setIndex(keep)
   clean.set(g, o); return o
@@ -627,8 +656,13 @@ class Model extends Thing {
       if (known?.kind === 'animal') {
         if (animations.length) this.prepareGaits(k)
         const { cover } = await import('./paint.mjs')
-        const short = ['horse', 'horse-white', 'zebra', 'cow', 'cow-spotted', 'bull', 'pig', 'dog-pug'].includes(this.id)
-        await cover(this, { material: 'tex:fur', blend: 'multiply', size: short ? 0.32 : 0.45, rough: short ? 0.7 : 0.85, amount: short ? 0.38 : 0.75, bump: short ? 0.22 : 0.55 }, this.set.library)
+        const fleece = ['alpaca','llama','sheep'].includes(this.id)
+        const long = ['fox','wolf','dog-husky'].includes(this.id)
+        // Keep fur out of the cornea, horns, muzzle and hooves. The husky
+        // export uses numbered slots for the same eye pair as the dog.
+        const part = this.id === 'dog-husky' ? '^Material(?:\\.00[16])?$' : this.id === 'stag' ? '^Material(?:\\.00[13])?$' : '^(?!Eyes?|Hooves|Horns|Muzzle|Nose)'
+        await cover(this, { material: fleece ? 'tex:fur' : 'tex:short-coat', blend: 'multiply', part,
+          size: fleece ? .45 : long ? .38 : .24, rough: fleece ? .85 : .7, amount: fleece ? .75 : long ? .83 : .57, bump: fleece ? .55 : .32 }, this.set.library)
         if (!animations.length) this.quadruped = (await import('./animal-rig.mjs')).animalRig(THREE, scene, this.id, k, idleSeed)
       }
     })())

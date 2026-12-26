@@ -4,6 +4,7 @@ import { DEG } from '../geo'
 import { baseUrl } from '../textures/surfaces'
 import { texture } from '../textures/load'
 import { env } from './materials'
+import { effectValue, type Effects } from '../effects/controls'
 
 interface Look { alt: number; zenith: number; horizon: number; sun: number; sunI: number; amb: number; night: number }
 const LOOKS: Look[] = [
@@ -50,7 +51,14 @@ const DOME = /* glsl */ `
       float r = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
       c += step(.991, r) * fract(r * 977.) * smoothstep(.4, .05, length(fract(g) - .5)) * (uNight - .3) * (1. - cl) * smoothstep(.05, .3, h) * (1. - uForEnv);
     }
-    if (uForEnv > .5) {
+    // Broken cloud and open sky occupy a much brighter range than painted
+    // surfaces. Keep that range in the HDR reflection and background passes;
+    // the diffuse environment is metered separately below.
+    if (uForEnv < .5) {
+      float halo = pow(s, 36.) + .19 * pow(s, 7.);
+      c = mix(c, vec3(dot(c, vec3(.2126, .7152, .0722))), .24 * (1. - uNight));
+      c *= 1. + (1. - uNight) * (.6 + 4.2 * halo);
+    } else {
       // As a light source: a camera set to daylight sees the blue of the sky much paler than it is ...
       c = mix(c, vec3(dot(c, vec3(.2126, .7152, .0722))) * vec3(1.03, 1., .95), .45);
       // ... low down there are houses, lit on the side that faces the sun, and trees ...
@@ -130,14 +138,40 @@ export class Sky {
     this.sun.shadow.camera.near = 1
     this.sun.shadow.camera.far = 300
     // Keep contact offsets small even at wide filter settings. Studio overrides both independently.
-    this.sun.shadow.bias = -0.0002
-    this.sun.shadow.normalBias = 0.035
+    this.sun.shadow.bias = -0.000085
+    this.sun.shadow.normalBias = 0.012
     this.setShadowSoftness(1)
     scene.add(this.dome, this.sun)
     scene.fog = this.fog
   }
 
+  private lat = 0
+  private hour = 12
+  private rotation = 0
+  private key = 1
+  private fill = 1
+  private keyPower = 0
+  private skyPower = 0
+
+  /** Rotate the whole lighting rig clockwise as seen on a map, keeping the
+   * time of day. Changing power alone doesn't need another PMREM bake. */
+  direct(settings: Effects) {
+    const angle = effectValue(settings, 'sunRotation'), key = effectValue(settings, 'keyLight'), fill = effectValue(settings, 'skyLight')
+    if (angle === this.rotation && key === this.key && fill === this.fill) return
+    this.key = key; this.fill = fill
+    if (angle !== this.rotation) {
+      this.rotation = angle
+      this.set(this.lat, this.hour)
+    } else this.power()
+  }
+
+  private power() {
+    this.sun.intensity = this.keyPower * this.key
+    this.scene.environmentIntensity = this.skyPower * this.fill
+  }
+
   set(lat: number, hour: number, indoor = this.indoor) {
+    this.lat = lat; this.hour = hour
     this.indoor = indoor
     this.source.material = indoor ? this.soft : this.dome.material
     sunDirection(lat, hour, this.dir)
@@ -151,8 +185,8 @@ export class Sky {
     env.uHorizon.value.copy(mix(a.horizon, b.horizon))
     env.uSunCol.value.copy(mix(a.sun, b.sun))
     env.uNight.value = this.night = num(a.night, b.night)
-    this.sun.intensity = num(a.sunI, b.sunI)
-    this.scene.environmentIntensity = num(a.amb, b.amb)
+    this.keyPower = num(a.sunI, b.sunI)
+    this.skyPower = num(a.amb, b.amb)
     // After sunset a dim moon takes over from the opposite side so shapes keep some relief.
     if (alt < -3) this.dir.set(-this.dir.x, 0.75, -this.dir.z).normalize()
     else this.dir.y = Math.max(this.dir.y, 0.06)
@@ -162,12 +196,14 @@ export class Sky {
       const power = 1 - .9 * this.night
       this.dir.y = Math.max(.24, this.dir.y * .72)
       this.dir.z = Math.max(.32, this.dir.z)
-      this.sun.intensity *= .39
-      this.scene.environmentIntensity = .92 * power
+      this.keyPower *= .39
+      this.skyPower = .92 * power
       env.uSunCol.value.lerp(new THREE.Color(0xfff8ef), .33 * power)
       env.uHorizon.value.setRGB(.135, .14, .15).multiplyScalar(power)
       env.uZenith.value.setRGB(.27, .29, .33).multiplyScalar(power)
     }
+    if (this.rotation) this.dir.applyAxisAngle(THREE.Object3D.DEFAULT_UP, -this.rotation * DEG)
+    this.power()
     this.fog.color.copy(env.uHorizon.value)
     this.sun.color.copy(env.uSunCol.value)
     env.uSunDir.value.copy(this.dir).normalize()

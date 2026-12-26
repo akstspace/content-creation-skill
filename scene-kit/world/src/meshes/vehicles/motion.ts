@@ -130,7 +130,9 @@ export function driveVertex(source: string, depth = false) {
       if ((int(occupied[bit / 24]) & (1 << (bit % 24))) == 0) transformed = vec3(0.);
     }`
   const shader = source.replace('#include <common>', header)
-  if (depth) return shader.replace('#include <begin_vertex>', rotations + '\n' + position)
+  // The alpha-shaped contact patches are already on the ground. Their
+  // carrier rectangles have no physical silhouette in a shadow map.
+  if (depth) return shader.replace('#include <begin_vertex>', rotations + '\n' + position + '\nif (surf.x == -8.) transformed = vec3(0.);')
   return shader
     .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + rotations)
     .replace('#include <begin_vertex>', position + '\nvTravel = drive.xy; vPose.w = drive.z; vPerson = seatId > 0. ? personSeed() : -1.;')

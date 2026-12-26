@@ -523,7 +523,6 @@ export class Mirror {
       type: THREE.HalfFloatType, samples, stencilBuffer: true, depthTexture, generateMipmaps: true,
       minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter,
     })
-    this.cam.matrixAutoUpdate = false
   }
   setSize(width: number, height: number) { this.rt.setSize(Math.max(1, width), Math.max(1, height)) }
 
@@ -551,8 +550,10 @@ export class Mirror {
     eye.y = 2 * level - eye.y; at.y = 2 * level - at.y
     this.up.set(0, 1, 0).transformDirection(camera.matrixWorld)
     this.up.y *= -1
+    // lookAt reads the eye from matrixWorld. Keep automatic matrix updates
+    // enabled so a cut or a seek cannot aim from the previous reflected eye.
     cam.position.copy(eye); cam.up.copy(this.up); cam.lookAt(at)
-    cam.updateMatrix(); cam.updateMatrixWorld(true)
+    cam.updateMatrixWorld(true)
     cam.near = camera.near; cam.far = Math.min(camera.far, this.far)
     cam.layers.mask = camera.layers.mask
     // A little wider than the screen: waves also show what lies just outside the frame.

@@ -263,7 +263,7 @@ export class Figures {
 }
 
 const FRAG = /* glsl */ `
-  uniform float uSkinScatter;
+  uniform float uSkinScatter, uWetness;
   uniform vec3 uSunDir;
   varying float vThin;
   uniform sampler2D uPores, uIris;
@@ -357,7 +357,9 @@ const COLOR = /* glsl */ `
       if (e.x >= 0. && abs(q.x) < .023 && abs(q.y) < .014 && vAt.y < .84) {
         vec4 lids = about(${EXTRA.lids}) * .001, optics = about(${EXTRA.iris});
         float variation = hash(e.x * 813. + side) - .5;
-        float w = q.x / lids.x, arch = pow(max(0., 1. - w*w), .83);
+        // Taper the margins into the canthi without moving either corner
+        // or changing the measured aperture at the pupil.
+        float w = q.x / lids.x, arch = max(0., 1. - w*w) * (1. - .12*w*w);
         // The nasal corner sits below the pupil; the upper apex is slightly
         // nasal and the lower apex is temporal. Keep closure continuous.
         float slope = (lids.w + .00062)*w - .0021 + .00045*w*w;
@@ -365,7 +367,7 @@ const COLOR = /* glsl */ `
         // The lid follows a downward saccade less than the pupil. Leave a
         // little more lower iris visible when reading at close range.
         float down = max(0., -f.w);
-        float bottom = slope + arch * (.0021 - lids.z - .00135*w + .00165*expr.w + .00136*f.y + .00112*max(0.,expr.y) + .00056*f.w - .00052*down);
+        float bottom = slope + arch * (.0021 - lids.z - .00092*w + .00165*expr.w + .00136*f.y + .00112*max(0.,expr.y) + .00056*f.w - .00052*down);
         float neutral = slope + arch * (.0021 + lids.y - optics.z*.001*w + .00082*variation);
         float relax = .00032 + .00075 * smoothstep(.0037, .0054, lids.y);
         float top = mix(neutral + arch * (-relax - .0016*expr.w + .0014*f.w - .00055*nearTarget), bottom, f.y);
@@ -418,12 +420,19 @@ const COLOR = /* glsl */ `
         vec3 iris = textureGrad(uIris, .5 + pEye * radial * orient, qx * orient, qy * orient).rgb;
         vec3 pigment = mix(vec3(.64,.83,.69), vec3(.19,.125,.11), optics.w);
         iris = mix(iris, vec3(dot(iris, vec3(.28,.57,.15))), .31) * pigment;
-        iris *= .81 * (1. - .36*smoothstep(.78,.97,r));
-        vec3 white = mix(vec3(.305,.284,.263), vec3(.17,.122,.11), smoothstep(.28,1.,abs(w)));
+        // Let light through the lower stroma, retaining the dark pupil and
+        // a narrow limbal ring just inside the chart's original radius.
+        float stroma = smoothstep(pupil-.03,pupil+.11,r);
+        iris *= .77 + stroma * (.21 + .23*smoothstep(-.002,.003,-pEye.y));
+        iris *= 1. - .56*smoothstep(.81,.96,r);
+        vec3 white = mix(vec3(.46,.439,.407), vec3(.21,.156,.14), smoothstep(.39,1.,abs(w)));
         float duct = 1. - smoothstep(-.84,-.63,w + b*24.);
         white = mix(white, lidSkin * vec3(.81,.37,.38), duct);
-        vec3 eyeColor = mix(white, iris, 1.-smoothstep(irisRadius-.0003-aa,irisRadius+aa,radius));
-        eyeColor *= (.38 + .62*smoothstep(-.0005,.0044,a)) * (.71 + .29*smoothstep(-.0002,.0023,b));
+        float limbus = .00015 + .85*aa;
+        vec3 eyeColor = mix(iris, white, smoothstep(irisRadius-limbus,irisRadius+limbus,radius));
+        // The socket already shades the globe. Confine contact shadows to
+        // the lid edges so the sclera stays legible in a narrow aperture.
+        eyeColor *= (.49 + .51*smoothstep(-.00035,.0031,a)) * (.79 + .21*smoothstep(-.0002,.00165,b));
         // Shared upper light reflected by the two corneas. The tear film along
         // the lower lid catches a narrower glint. Both vanish behind the lids.
         vec3 V = normalize(vViewPosition), X = dFdx(-vViewPosition), Y = dFdy(-vViewPosition);
@@ -435,11 +444,11 @@ const COLOR = /* glsl */ `
         // Broad sky reflection over the pupil, broken by the upper lashes.
         float window = bell(length(glint*vec2(.39,1.)),.00104 + .14*aa);
         float skyline = .74 + .26*band((glint.x+.32*glint.y)*1270.,.77);
-        float catchWidth = .00044 + .22*aa;
+        float catchWidth = length(vec2(.00057,.72*aa));
         // Conserve the area of the point reflection and the width of the tear line as they blur.
-        float catchScale = .00044 / catchWidth;
-        pCatch = pWet * smoothstep(0.,.0014,a) * (1.-.41*down) * (.69*catchScale*catchScale*bell(length(glint),catchWidth)
-          + .052*skyline*window + (.07+.1*duct)*bell(b-.00029,.0002+aa)*arch*(.0002/(.0002+aa)));
+        float catchScale = .00057 / catchWidth;
+        pCatch = pWet * smoothstep(0.,.0011,a) * (1.-.41*down) * (1.32*catchScale*catchScale*bell(length(glint),catchWidth)
+          + .064*skyline*window + (.095+.1*duct)*bell(b-.00029,.0002+aa)*arch*(.0002/(.0002+aa)));
         diffuseColor.rgb = mix(diffuseColor.rgb, eyeColor, pWet);
       }
       if (vAt.y < .845 || vAt.x > .13) {
@@ -451,8 +460,18 @@ const COLOR = /* glsl */ `
       float tZone = bell(vPhoto.x, 3.5) * bell(vPhoto.y + 11., 11.);
       pPore = (texture(uPores, vAt * e.zw * 20.).r - .5) * (.62 + .3*tZone - .26*pOrbit);
       diffuseColor.rgb *= 1. + vec3(.22,.31,.35) * pPore * pSkin;
+      // Vary blood tone and oil film independently on the cheeks and brow.
+      // Centre both variations on the photographed complexion and filter
+      // them in the rest chart so small details fall away with distance.
+      vec2 dermis = vCard + vec2(.037,.013)*pLayer;
       float patchiness = grain(vCard * 84.) * (1. - pOrbit);
-      pRough = mix(.7, clamp(.61 - .09*tZone - .19*pPore + .10*patchiness, .46, .74), pSkin);
+      float cheek = bell(abs(vPhoto.x)-8., 4.6) * bell(q.y+.022, .017);
+      float brow = bell(vPhoto.x, 9.) * bell(q.y-.036, .018);
+      float exposedSkin = (cheek + brow) * (1. - pOrbit);
+      float flush = (.65*patchiness + grain(dermis * 263.)) * exposedSkin;
+      diffuseColor.rgb *= 1. + vec3(.063,-.043,-.063) * flush * pSkin;
+      float film = exposedSkin * (.027 + .105*grain(dermis * 154.));
+      pRough = mix(.7, clamp(.61 - .09*tZone - .19*pPore + .10*patchiness - film, .46, .74), pSkin);
       pRough = mix(pRough, .29, pWet);
       pGloss = mix(mix(.4, .76, pSkin), .26, pWet);
       if (e.x < 0. && abs(q.y) < .02 && vAt.y < .84) {
@@ -541,6 +560,17 @@ const COLOR = /* glsl */ `
     diffuseColor.rgb = mix(diffuseColor.rgb, tone * (1. + .17*pore + .065*mottling), neck);
     pSkin = mix(pSkin, 1., neck); pRough = mix(pRough, .63 - .13*pore + .08*mottling, neck);
     pGloss = mix(pGloss, .72, neck); pAmp *= 1. - neck; pPore = mix(pPore, .52*pore, neck);
+  }
+  // Follow the cloth chart as the actor moves. Horizontal folds catch more
+  // rain; splashes soak hems and shoes. Keep skin, glasses and eyes separate.
+  if (uWetness > 0. && (vKind == ${Kind.Cloth} || vKind == ${Kind.Shoe} || vKind == ${Kind.Wrap} || vKind == ${Kind.Stole})) {
+    float exposed = smoothstep(-.25, .75, vOut.y);
+    float splash = 1. - smoothstep(.08, .42, vHere.y);
+    float soak = saturate(.16 + .53 * exposed + .55 * splash + .32 * (soft(vAt * vec2(17.,8.)) - .5));
+    float wet = soak * uWetness * (1. - pSkin);
+    diffuseColor.rgb *= 1. - wet * (vKind == ${Kind.Shoe} ? .26 : .4);
+    pRough = mix(pRough, min(pRough, vKind == ${Kind.Shoe} ? .22 : .54), wet);
+    pGloss = mix(pGloss, 1., wet);
   }
   diffuseColor.a = cover;
   if (cover < .08) discard;`

@@ -222,6 +222,11 @@ function head(p: Body, put: Put) {
   const fullness = clamp((jaw / cheek - .88) * 7, -1, 1)
   const skullFront = at(T, brow, 2), skullBack = at(T, brow, 5), skullCenter = (skullBack + skullFront) / 2
   const wrap = p.portrait === 'woman-hijab'
+  // Some profiles run straight from the chin to the throat in a single
+  // sample. Spread that turn over the two intervening rings, keeping both
+  // endpoints and the measured projection of a beard or fuller chin.
+  const chinFront = at(T, chin, 2), throatDepth = throatFront(p, chin - .018)
+  const tuck = clamp(.09 * at(T, neckBase, 1), .0035, .0055)
   // The worker's measured back includes the lower edge of his helmet. On
   // the uncovered head continue the vault down to the nape in one arc.
   const occiput = Math.min(skullBack, mid + .104), nape = at(T, chin + .022, 5)
@@ -242,6 +247,9 @@ function head(p: Body, put: Put) {
     const depth = top - y0, middle = (at(T, top, 2) + at(T, top, 5)) / 2
     const dome = Math.sqrt(Math.max(0, depth * ((curls ? .204 : .145) - depth))) * (1 - smooth(depth, .022, p.brim ? .026 : curls ? .062 : .04))
     const base = dome ? Math.min(at(T, y0, 2), middle - dome) : throatFront(p, y0)
+    const below = chin - y0
+    const under = below > 0 && below < .018 ? mix(chinFront, throatDepth, 1 - (1 - below / .018) ** 2) : base
+    const setback = clamp(.68 * (under - base), -.009, .009)
     const true0 = dome || y0 < chin ? base : at(T, y0, 3), w = at(T, y0, 4)
     for (let c = 0; c < P.cols; c++) {
       const f = angle(headU[c], 65, HEAD_DENSE)
@@ -285,6 +293,7 @@ function head(p: Body, put: Put) {
         const faceMask = p.brim ? mask * (1 - smooth(y0, brow, p.brim[1] - .003)) : mask
         const templeEase = p.portrait === 'woman-denim' ? .19 * bell((lateral - 44)/12) * bell((down - 14)/19) : 0
         if (faceMask > 0) z = mix(z, eyePlane + relief(Math.sign(x) * lateral, down, contour), faceMask * (.58 - .2 * bell((down - 36) / 12) - templeEase))
+        z += setback * smooth(k, .1, .95)
         const dx = (ax - ex) / 0.0175, dy = (y - eye - 0.001) / 0.0105
         // Socket, eyeball, the fold above the lid, the hollow under the cheekbone, corners of the mouth, groove under the lip.
         z += 0.0072 * Math.exp(-dx * dx - dy * dy) * g * (1 - .45 * smooth(y, eye, brow))
@@ -295,7 +304,8 @@ function head(p: Body, put: Put) {
         z -= .0009 * globe * bell((y - centre + .001 * (lower * arch + 1)) / .0018) * g
         // The sampled relief already contains the supraorbital ridge.
         z -= .0011 * bell((ax - ex) / .018) * bell((y - brow - .003) / .009) * g
-        z -= 0.0035 * Math.exp(-(((ax - 0.045) / 0.018) ** 2) - ((y - eye + 0.032) / 0.016) ** 2) * g
+        z -= .002 * bell((ax - .045) / .018) * bell((y - eye + .032) / .016) * g
+        z += .0018 * bell((ax - .045) / .016) * bell((y - nose + .009) / .018) * g * smooth(ax, .025, .04)
         z += 0.0024 * Math.exp(-(((ax - 0.027) / 0.007) ** 2) - ((y - mouth) / 0.008) ** 2) * g
         z += 0.0018 * bell(ax / 0.02) * bell((y - mouth + 0.0125) / 0.0045) * g
         const lips = bell((ax / .022) ** 2) * g, bow = .0013 * bell((ax - .006) / .004)
@@ -311,6 +321,15 @@ function head(p: Body, put: Put) {
       }
       // Shade under the jaw and down into the collar.
       const throat = smooth(-y, -chin - 0.004, -chin + 0.02), line = neckline(p, f), bare = skinAt(p, f)
+      // Follow the lifted rings under the mandibular angle. Leave a small
+      // corner below the ear, then draw the neck in behind it and release
+      // the taper before it meets the collar. Keep the wrap's outer folds.
+      if (!wrap && y < eye - .018 && y > line) {
+        const side = smooth(Math.abs(f), .48, 1.24) * (1 - smooth(Math.abs(f), 1.72, 2.45))
+        const plane = smooth(eye - y, .018, eye - mouth) * (1 - smooth(below, -.018, .003)) * smooth(y - line, 0, .018)
+        const hollow = smooth(below, -.007, .019) * smooth(y - line, 0, .036)
+        x -= s * side * ((.0025 + .0007 * fullness) * plane + tuck * hollow)
+      }
       ao *= mix(1, neckLight(y - line, k), throat) * mix(1, mix(0.4, 1, smooth(y - line, -0.004, 0.028)), 1 - bare)
       if (hang && k > 0) y -= hang * Math.min(1.1, (x / p.brim![3]) ** 2) * smooth(k, 0, 0.3)
       if (p.bareScalp && y > brow) {

@@ -131,8 +131,11 @@ export function litter({ size, country, lanes, cells, trees, upkeep, busy, heaps
       })
       if (!quiet) along(l.pts, 1.7, 0.8 + s * 0.4, (x, z, ux, uz) => {
         if (H(x, z + s, 70) > upkeep.dust * (0.5 + luck * 0.45)) return
+        // A lane end can continue across a junction. The gutter only traps
+        // dust where there is still a raised edge on this side of the road.
+        if (l.low && (cell(x - uz * (half + .45) * s, z + ux * (half + .45) * s) & Cell.Low)) return
         const o = half - 0.3 + H(x + s, z, 71) * 0.24, flip = H(x, z, 72 + s) < 0.5 ? 1 : -1
-        lay('dust', x - uz * o * s, z + ux * o * s, ux * flip, uz * flip, 2.4, 0.9 + upkeep.dust * 0.9)
+        lay('dust', x - uz * o * s, z + ux * o * s, ux * flip, uz * flip, 2.1, 0.42 + upkeep.dust * 0.48)
       })
       along(l.pts, 2.6, 1.1 + s * 0.6, (x, z, ux, uz) => {
         const near = bustle(x, z), r = H(x + s, z, 74), o = half + 0.55 + H(x, z + s, 75) * 1.3, turn = H(x, z, 76 + s) * 6.283

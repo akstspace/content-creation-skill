@@ -707,7 +707,10 @@ function hud(ms: number, pose: Pose, distance: number) {
       env.uWind.value = THREE.MathUtils.clamp(wind, 0, 2)
     },
     resetExposure(gain?: number) { pipeline.resetExposure(gain) },
-    effects(options: Effects) { sky.setShadowSoftness(configureEffects(options, studio, env.uWetness.value)) },
+    effects(options: Effects) {
+      sky.direct(options)
+      sky.setShadowSoftness(configureEffects(options, studio, env.uWetness.value))
+    },
     planar(...args: [number, number, number, number, number, number, number, number, number, number]) {
       const plane = new PlanarSurface(scene, ...args)
       receivers.add(plane)

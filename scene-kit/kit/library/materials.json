@@ -1,4 +1,5 @@
 [
+{"id": "tex:short-coat", "name": "short straight animal hair", "kind": "material", "tags": ["fur", "hide", "horse", "animal", "fine", "hair"], "size": [0.24, 0.24]},
 {"id": "tex:fur", "name": "curly fur", "kind": "material", "tags": ["wool", "fleece", "teddy", "animal", "cream", "soft"], "size": [0.34, 0.33]},
 {"id": "tex:planks-worn", "name": "worn painted planks", "kind": "material", "tags": ["wood", "boards", "old", "peeling", "colourful"], "size": [1.4, 1.4]},
 {"id": "tex:marble", "name": "cream marble", "kind": "material", "tags": ["stone", "polished", "statue", "floor"], "size": [1.5, 1.5]},

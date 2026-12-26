@@ -15,11 +15,13 @@ export const fx = {
   uBloomStrength: uniform(1), uBloomThreshold: uniform(1.5),
 }
 
+export function effectValue(settings: Effects, key: keyof Effects) {
+  const [fallback, lo, hi] = ranges[key], v = settings[key]
+  return v === undefined || !Number.isFinite(v) ? fallback : THREE.MathUtils.clamp(v, lo, hi)
+}
+
 export function configureEffects(settings: Effects, studio = false, wetness = 0) {
-  const get = (key: keyof Effects) => {
-    const [fallback, lo, hi] = ranges[key], v = settings[key]
-    return v === undefined || !Number.isFinite(v) ? fallback : THREE.MathUtils.clamp(v, lo, hi)
-  }
+  const get = (key: keyof Effects) => effectValue(settings, key)
   fx.uWhiteBalance.value.set(get('temperature'), get('tint'), get('saturation'))
   fx.uCurve.value.set(get('contrast'), get('shadows'), get('highlights'))
   fx.uGrain.value = get('grain'); fx.uGrainSeed.value = get('grainSeed'); fx.uGrainRate.value = get('grainRate')

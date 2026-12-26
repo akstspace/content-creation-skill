@@ -22,6 +22,8 @@ export default {
 
 `frame` works everything out from `t`, never from what was there before, so that any frame can be made again. `S.cue(i)` is when line i begins, `S.long` the length of the shot. Shots are filmed apart from each other: each makes its own people and things.
 
+**[Physics](physics.md):** `S.physics(options)` configures the shot. `S.body(target, options)` registers a library thing, actor, mesh or structure. `S.put(id,d,s,{physics:true})` registers a thing with its catalog defaults. Plan impulses, releases, breakage and joints in `setup`. The simulation clock starts at the first live frame, including on a shot with a nonzero `startTime`.
+
 Places are `d` metres along the street from the start and `s` metres to its right; negative `s` is left. In the studio the same, with the start in the middle of the room.
 
 For studio scripts with a small named cast, `castSlots: 4` reserves four bodies, four faces and four outfits at full resolution. Use an integer from 2 to 22, counting outfit changes separately. The upper limits are 11 faces and 13 outfits. Leave this out for the full selection of local extras.
@@ -79,6 +81,8 @@ On a studio set without any trees or plants, `foliage: false` on the film skips 
 ## Lighting and reflections
 
 Mapped scenes use local sunlight and sky reflections. A `studio` uses a shadow-casting key, broad light panels and subdued reflected light from the floor. Set `lighting:'daylight'` on a studio film or shot to light an outdoor set from the sky. A shot can restore `lighting:'studio'`. The backdrop stays the chosen colour. For local plates and steering positions in a studio, specify `place` as well as `studio`.
+
+Use `effects:{sunRotation:35, keyLight:1.25, skyLight:.8}` to move the key clockwise by 35° as seen from above and increase the ratio of direct to indirect light. `sunRotation` is relative to the direction at `hour` (−180 to 180 degrees); the shadow length on flat ground is preserved. `keyLight` multiplies the directional source and `skyLight` multiplies the prefiltered environment (both default to 1, range 0–4). Local lights, the visible sky and mirror captures retain their own brightness. Leave the rotation at zero when the location and time must determine the shadows. Keep the same direction across cuts. An animated direction requires a new environment bake on every change.
 
 `effects` on a film, a shot and `S.effects` on a frame are combined in that order. For example `effects:{highlights:-.15,grain:.08,shadowSoftness:1.35}` preserves all other defaults. [effects.json](../../../kit/effects.json) lists `[default,min,max]` for every field. Keep temperature, tint, shadow lift and highlight gain at 0 and saturation and contrast at 1 for a neutral grade. Grain is stable at `grainRate:0`. Set a positive rate in Hz for changing grain. `fogDensity` is extinction per metre, `fogBase` a height and `fogHeight` the falloff distance. Wet weather raises default map haze. `volume` uses visible depth to estimate scattering in fog. `ao`, `bloom`, `rim`, `skinScatter`, `caustics` and `reflections` accept zero to disable their contribution. Quality limits apply: use high or ultra to inspect all passes.
 

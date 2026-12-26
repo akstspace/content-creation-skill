@@ -7,6 +7,8 @@ description: Make short 3D videos with optional narration (explainers, comic sto
 
 For a new interior, an invented exterior, a built set or detailed environment textures, follow [Building environments](references/environments.md). Start with the small set in the guide and test the camera path before detailing the surfaces.
 
+For falling, collisions, breakable objects, dents, floating hulls or machinery, follow [Physics](references/physics.md). Check mass, shape and contact response with `kit physics <id>`. Register bodies and actions in setup. Inspect the frames immediately before and after each impact at the delivery rate.
+
 If both a staged product film and a silent exploded diagram of three layers (`sift-three-video`) fit, ask which view the user wants and wait unless they already chose or delegated. Asset, character and texture work can support the same film.
 
 A film is one script file. The kit builds the street from map data (or a studio), puts people and things in it, films every shot frame by frame and mixes voices, music and noises. `kit` is `scripts/kit` in the folder of this skill; run it from the folder where the film should be. `kit doctor` says what is missing (Node 22+, Playwright headless Chromium, ffmpeg and ffprobe).

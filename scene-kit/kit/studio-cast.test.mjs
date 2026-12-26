@@ -22,6 +22,16 @@ test('compact studio cast respects body and layer limits', async t => {
   assert.deepEqual(await testFilm(t, `castSlots:4,studio:false,crowd:0,place:'52.37,4.89'`), [])
 })
 
+test('check physics registration and reject actions hidden in rehearsal', async t => {
+  const setup = `S.physics({hz:120}); S.pet=S.put('sedan',0,0,{physics:true});
+    S.bin=S.body(S.put('bin-wheelie',1,1)); S.bin.impulse([2,0,0],{at:.75})`
+  assert.deepEqual(await testFilm(t,'castSlots:2','',setup),[])
+  assert.match((await testFilm(t,'castSlots:2',`S.bin.impulse([1,0,0])`,setup)).join(' '),/setup/)
+  assert.match((await testFilm(t,'castSlots:2',`S.physics()`)).join(' '),/setup/)
+  assert.match((await testFilm(t,'castSlots:2','',`S.pet=S.put('cat',0,0,{physics:{response:'dent'}})`)).join(' '),/non-destructive/)
+  assert.match((await testFilm(t,'castSlots:2','',`S.pet=S.put('sedan',0,0,{physics:{mass:-1}})`)).join(' '),/mass/)
+})
+
 test('check set lighting, directional softboxes and paint limits before opening the stage', async t => {
   assert.deepEqual(await testFilm(t, `lighting:'daylight'`, '', `S.pet=S.put('cat'); S.softbox(1,.8,2,{aim:[0,0,.4]})`), [])
   assert.match((await testFilm(t, `lighting:'sky'`)).join(' '), /lighting/)

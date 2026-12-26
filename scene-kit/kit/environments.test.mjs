@@ -46,7 +46,8 @@ test('grading and atmosphere inherit by field and respect explicit zero', () => 
   const layer = { contrast: 1.15, fogDensity: .01, bloom: .65 }
   assert.deepEqual(effectsFor(layer, { bloom: 0 }, { temperature: -.2 }), { contrast: 1.15, fogDensity: .01, bloom: 0, temperature: -.2 })
   assert.equal(layer.bloom, .65)
-  for (const settings of [false, null, [], { fog: true }, { grain: NaN }, { fogDensity: -.4 }, { aoRadius: 0 }, { shadowSoftness: 4 }]) {
+  assert.deepEqual(effectsFor({ sunRotation: 90, skyLight: .85 }, { sunRotation: -60 }, { keyLight: 0 }), { sunRotation: -60, skyLight: .85, keyLight: 0 })
+  for (const settings of [false, null, [], { fog: true }, { grain: NaN }, { fogDensity: -.4 }, { aoRadius: 0 }, { shadowSoftness: 4 }, { sunRotation: -181 }, { keyLight: 4.1 }, { skyLight: -.01 }]) {
     assert.throws(() => effectsFor(settings), /effect/)
   }
 })

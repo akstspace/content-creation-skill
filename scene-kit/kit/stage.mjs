@@ -29,6 +29,7 @@ export async function serve(film) {
       else if (top === 'kit') f = inside(HERE, tail)
       else if (top === 'library') f = inside(LIB, tail)
       else if (top === 'three') f = inside(THREE, tail)
+      else if (p === '/physics/rapier.mjs') f = join(KIT, 'node_modules/@dimforge/rapier3d-compat/dist/rapier.mjs')
       else if (top === 'models') f = inside(MODELS, tail)
       else if (top === 'tex') f = inside(MATERIALS, tail)
       else f = inside(STAGE, p === '/' ? 'index.html' : p)
