@@ -10,6 +10,19 @@ import { pathToFileURL } from 'node:url'
 import materials from './library/materials.json' with { type: 'json' }
 import exterior from './exterior.json' with { type: 'json' }
 
+test('daylight weather leaves a closed stage dry and obeys live overrides, including zero', () => {
+  const S = Object.assign(Object.create(Stage.prototype), { film:{ studio:true, weather:'storm' } })
+  assert.equal(S.wetness,0); assert.equal(S.weatherAt().rain,0)
+  S.shot = { lighting:'daylight' }
+  assert.equal(S.wetness,1); assert.equal(S.weatherAt().rain,1)
+  S.wetness = 0; S.wind = 0
+  assert.equal(S.weatherAt().effects.waveStrength,0); assert.equal(S.wetness,0)
+  S.wetness = undefined; S.wind = undefined; S.weather = { rain:.25, wind:0 }
+  assert.equal(S.wetness,.5); assert.equal(S.wind,0)
+  S.weather = 'snow'; assert.equal(S.weatherAt().snowCover,.75); assert.equal(S.wetness,0)
+  assert.throws(()=>{ S.wind = -1 }, /wind/)
+})
+
 test('outdoor films and daylight shots share a default clock, with shot and frame precedence', () => {
   const S = Object.assign(Object.create(Stage.prototype), { film:{} })
   assert.equal(S.hour,16.58)

@@ -6,6 +6,7 @@ import { prepareSurfaces, surfaceOf } from './surface.mjs'
 import { assembleBench } from './bench.mjs'
 import { speechAt } from './articulation.mjs'
 import { effectsFor, shotHour, solarHour } from './effects.mjs'
+import { resolveWeather, windPath } from './weather.mjs'
 import { route } from './route.mjs'
 import { playPreset } from './presets.mjs'
 import { prepareStreet, clearOpening } from './continuity.mjs'
@@ -20,7 +21,7 @@ export const facing = (turn, s, along) => (turn === 'road' || (turn === undefine
 
 export class Set {
   constructor(film, fps, library = []) {
-    this.wetness = film.wetness ?? 0; this.wind = film.wind ?? 1
+    this.weather = undefined
     this.effects = {}
     this.fps = fps; this.film = film; this.actors = new Map(); this.props = []; this.tags = []; this.things = []; this.sights = []; this.waiting = []
     this.library = new Map(library.map((q) => [q.id, q]))
@@ -125,6 +126,49 @@ export class Set {
   /** Local solar hour. A frame override can be cleared to return to the shot clock. */
   get hour() { return this.clockHour ?? shotHour(this.film, this.shot) }
   set hour(value) { this.clockHour = value === undefined ? undefined : solarHour(value) }
+  // Resolve on read as well as on ticks: setup(), physics and a wet pre-roll
+  // need the current shot's conditions before its first draw.
+  weatherAt(time = this.weatherTime ?? 0) {
+    const {film, shot} = this
+    const indoor = film.studio && (shot?.lighting ?? film.lighting) !== 'daylight'
+    const state = indoor
+      ? resolveWeather({ wind:film.wind, wetness:film.wetness }, { wind:shot?.wind, wetness:shot?.wetness }, undefined, time)
+      : resolveWeather(film, shot, this.weather, time)
+    // Legacy frame controls are absolute overrides; undefined releases them.
+    if (this.windOverride !== undefined) {
+      state.wind = state.windBase = this.windOverride
+      state.windTravel = time * state.wind
+      if (state.effects.waveStrength !== undefined) state.effects.waveStrength = state.wind
+    }
+    if (this.wetnessOverride !== undefined) state.wetness = this.wetnessOverride
+    return state
+  }
+  get wind() { return this.weatherAt().wind }
+  set wind(value) {
+    if (value !== undefined && !(Number.isFinite(value) && value >= 0 && value <= 2)) throw new RangeError('wind must be 0 to 2')
+    this.windOverride = value
+  }
+  get wetness() { return this.weatherAt().wetness }
+  set wetness(value) {
+    if (value !== undefined && !(Number.isFinite(value) && value >= 0 && value <= 1)) throw new RangeError('wetness must be 0 to 1')
+    this.wetnessOverride = value
+  }
+  /** One short sound per action. Called from frame or an impact callback.
+   * A held condition may span many frames: give each occurrence its own key.
+   * Use a contact's exact shot-relative time for sub-frame synchronisation. */
+  sfx(name, { gain = 1, at = this.speechTime, seconds, key = name } = {}) {
+    if (!this.live) return false
+    if (typeof name !== 'string' || !name || typeof key !== 'string' || !key ||
+        !Number.isFinite(gain) || gain < 0 || !Number.isFinite(at) || at < 0 ||
+        (seconds !== undefined && (!Number.isFinite(seconds) || seconds <= 0))) throw new Error('Invalid S.sfx name, key, gain, time or duration')
+    const actions = this.actionSounds ??= new Map()
+    if (actions.has(key)) return false
+    if (actions.size >= 4096) throw new RangeError('Too many sound events in this shot')
+    const cue = [name, at, gain]
+    if (seconds !== undefined) cue.push(seconds)
+    actions.set(key, cue)
+    return true
+  }
   /** A place on the set: d metres along the street from the start, s metres to its right */
   at(d, s) { const { x, z, h } = this.o; return { x: x + Math.sin(h) * d + Math.cos(h) * s, z: z - Math.cos(h) * d + Math.sin(h) * s } }
 
@@ -503,7 +547,8 @@ export class Set {
   strike(shot) {
     const lines = [], rooms = []
     for (let t = 0; t <= this.long; t += 0.25) {
-      shot.frame(this, t, t / this.long)
+      this.weatherTime = (shot.startTime ?? 0) + t
+      shot.frame(this, t, this.long > 0 ? t / this.long : 0)
       const c = this.cam
       if (c.y > 6) continue
       for (const a of this.actors.values()) if (a.show) lines.push([c.x, c.z, a.x, a.z])
@@ -534,6 +579,7 @@ export class Set {
   /** One frame: the script has set everything for time t; let the world take a step and draw it. */
   step(draw = true, filmTime) {
     const r = gt.roamer, dt = 1 / this.fps
+    this.weatherTime = filmTime ?? (this.weatherTime ?? -dt) + dt
     r.x = this.cam.x; r.z = this.cam.z; r.heading = 0; r.speed = 0
     for (const q of this.things) if (!this.simulation?.controls(q)) q.step(dt, filmTime)
     this.follow?.(dt)
@@ -547,10 +593,12 @@ export class Set {
     }
     const c = this.cam
     gt.lens?.(this.focus ?? Math.hypot(c.tx - c.x, c.ty - c.y, c.tz - c.z), this.aperture ?? this.film.aperture ?? 0)
-    gt.weather?.(this.wetness, this.wind)
+    const weather = this.resolvedWeather = this.weatherAt()
+    this.airPath = weather.rain || weather.hail || weather.snow ? windPath(weather, this.weatherTime, this.airPath) : undefined
+    gt.weather?.(weather.wetness, weather.wind, this.airPath ? { ...weather, drift:this.airPath.position } : weather)
     const hour = solarHour(this.hour)
     if (hour !== this.lastHour) gt.setHour(this.lastHour = hour)
-    const effects = effectsFor(this.film.effects, this.shot?.effects, this.effects)
+    const effects = effectsFor(weather.effects, this.film.effects, this.shot?.effects, this.effects)
     gt.waves?.(effects)
     // Sparse reviews still advance subject selection on every live tick.
     if (draw || this.live) {

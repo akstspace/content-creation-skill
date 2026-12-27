@@ -5,14 +5,19 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { check } from './check.mjs'
 
-const testFilm = async (t, options, action = '', setup = `S.pet=S.put('dog-husky')`) => {
+const testFilm = async (t, options, action = '', setup = `S.pet=S.put('dog-husky')`, min = 0) => {
   const dir = mkdtempSync(join(tmpdir(), 'kit-cast-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const file = join(dir, 'film.mjs')
   writeFileSync(file, `export default {studio:true,${options},shots:[{id:'scene',
-    setup(S){${setup}},frame(S,t){${action};S.shoot({d:4,s:0,y:1},S.pet)}}]}`)
+    min:${min},setup(S){${setup}},frame(S,t,k){${action};S.shoot({d:4,s:0,y:1},S.pet)}}]}`)
   return (await check(file)).errors
 }
+
+test('check keeps weather ramps inside the shot on rehearsal, live and replay samples', async t => {
+  const ramp = `if (t >= S.long || k < 0 || k >= 1) throw Error('outside shot'); S.weather = { rain:k, snow:1-k }`
+  for (const length of [.8, 1, 3.8]) assert.deepEqual(await testFilm(t, `lighting:'daylight'`, ramp, undefined, length), [])
+})
 
 test('compact studio cast respects body and layer limits', async t => {
   assert.deepEqual(await testFilm(t, `castSlots:2,characters:['mara','june']`), [])
@@ -20,6 +25,16 @@ test('compact studio cast respects body and layer limits', async t => {
   assert.match((await testFilm(t, `castSlots:1`)).join(' '), /castSlots/)
   assert.match((await testFilm(t, `castSlots:4,studio:false,place:'52.37,4.89'`)).join(' '), /castSlots/)
   assert.deepEqual(await testFilm(t, `castSlots:4,studio:false,crowd:0,place:'52.37,4.89'`), [])
+})
+
+test('check weather, on-action sounds and authored cue duration before filming', async t => {
+  assert.deepEqual(await testFilm(t, `lighting:'daylight',weather:'rainy',weatherSound:.3`, `if(t>=.1) S.sfx('tick')`), [])
+  assert.match((await testFilm(t, `weather:'squall'`)).join(' '), /weather preset/)
+  assert.match((await testFilm(t, `lighting:'daylight'`, `S.weather={rain:2}`)).join(' '), /S.weather.rain/)
+  assert.match((await testFilm(t, 'weatherSound:4')).join(' '), /weatherSound/)
+  assert.match((await testFilm(t, 'music:false', `if(t>.05) S.sfx('no-such-clip')`)).join(' '), /no noise/)
+  assert.match((await testFilm(t, 'music:false', `S.sfx('pop',{seconds:3})`)).join(' '), /duration/)
+  assert.deepEqual(await testFilm(t, 'music:false', `if (t >= .15) S.sfx('door-latch',{at:.15}); if (t >= .4) S.sfx('step-gravel',{key:'step-1'})`), [])
 })
 
 test('check physics registration and reject actions hidden in rehearsal', async t => {

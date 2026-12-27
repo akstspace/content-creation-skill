@@ -22,7 +22,10 @@ export const AO = /* glsl */ `
                  * clamp(uAoRadius, .2, 3.);
     float pixelWidth = 2. * z * uK.y * px.y;
     float plane = dot(uFloor, vec4(p, 1.));
-    bool receiver = uStudio && abs(plane) < .003 + z * .0015;
+    // Both mapped ground depths are known. At a low street camera their
+    // screen-space slope would otherwise erase contacts below every tyre.
+    float level = !uStudio && plane < -.06 ? -.12 : 0.;
+    bool receiver = abs(plane - level) < .003 + (uStudio ? z * .0015 : min(z, 12.) * .00045);
     vec3 normal = uFloor.xyz;
     if (!receiver) {
       // One-sided tangents avoid crossing a silhouette. Suppress unreliable
@@ -63,7 +66,7 @@ export const AO = /* glsl */ `
       if (d >= radius) continue;
       // Cosine-weighted obscurance. The floor uses absolute world height
       // so quantization at grazing angles cannot tilt its local horizon.
-      float h = receiver ? dot(uFloor, vec4(q, 1.)) : dot(normal, delta);
+      float h = receiver ? dot(uFloor, vec4(q, 1.)) - level : dot(normal, delta);
       float cosine = clamp(h / max(d, .00001), 0., 1.);
       float contribution = receiver ? cosine * smoothstep(.001, .006, h)
                                     : max(0., cosine - .045 - .001 * z);

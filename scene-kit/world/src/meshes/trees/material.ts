@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { SURF_GLSL, surf } from '../../textures/surfaces'
 import { env } from '../../world/materials'
+import { ridges, RIDGES } from '../../world/ridges'
 import { baked } from './bake'
 import { BREEZE } from './wind'
 import { WALL_AT, WALL_COUNT, leaf, matOf } from './pictures'
@@ -86,7 +87,7 @@ export const foliage = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, 
 foliage.alphaToCoverage = true
 foliage.onBeforeRender = (renderer) => { leafCutoff.value = (renderer.getRenderTarget()?.samples ?? 0) > 1 ? .06 : .5 }
 foliage.onBeforeCompile = (s) => {
-  Object.assign(s.uniforms, env, surf, leaf, baked, { uLeafCutoff: leafCutoff })
+  Object.assign(s.uniforms, env, surf, leaf, baked, { uLeafCutoff: leafCutoff, uRidges:ridges })
   s.vertexShader = s.vertexShader
     .replace('#include <common>', `#include <common>\n${WIND}\nattribute vec4 tint; varying vec4 vTint; flat varying float vPhase; uniform vec3 uSunDir;`)
     .replace('#include <color_vertex>', `vTint = vec4(tint.rgb * 4., tint.a); vMat = mat; vLuv = uv; vPhase = sway.x;
@@ -101,7 +102,9 @@ foliage.onBeforeCompile = (s) => {
       #endif`)
   s.fragmentShader = s.fragmentShader
     .replace('#include <common>', `#include <common>\n${SURF_GLSL}\n${BAKED}
-      uniform sampler2DArray uLeaf; uniform vec2 uWall[${WALL_COUNT}]; uniform float uLeafCutoff, uWetness; uniform vec3 uSunDir; uniform sampler2D uNoise, uBarkDetail;
+      uniform sampler2DArray uLeaf; uniform vec2 uWall[${WALL_COUNT}]; uniform float uLeafCutoff, uWetness, uSnowCover; uniform vec3 uSunDir; uniform sampler2D uNoise, uBarkDetail;
+      uniform vec3 uHorizon;
+${RIDGES}
       flat varying float vMat; varying vec4 vTint; varying vec2 vLuv; flat varying float vPhase; flat varying vec3 vAcross;
       float gLeaf, gGloss, gGreen, gAo, gTransmission; vec3 gFacet;
       const float FELT[7] = float[7](1., .28, .5, 1., .9, 1., .55); // how rough each bark is, in the order of WALLS
@@ -204,8 +207,17 @@ foliage.onBeforeCompile = (s) => {
       }
       #undef RE_Direct
       #define RE_Direct RE_Direct_Plant`)
-    .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+    .replace('#include <lights_physical_fragment>', `
+      if (uSnowCover > 0. && gLeaf > .5) {
+        float up = (gFacet * mat3(viewMatrix)).y;
+        float snow = smoothstep(.96 - uSnowCover, 1.24 - uSnowCover, up + .32 * (gAo - .5));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.73,.79,.87), snow * uSnowCover);
+        gTransmission *= 1. - snow * uSnowCover;
+      }
+      #include <lights_physical_fragment>
       if (gLeaf > .5) material.specularF90 = .2; // crown normals are often seen edge-on, which must not turn leaves into mirrors`)
+    .replace('#include <opaque_fragment>', THREE.ShaderChunk.opaque_fragment.replace('fogColor, smoothstep',
+      'distantLand(fogColor, normalize(-vViewPosition * mat3(viewMatrix))), smoothstep'))
     .replace('#include <lights_fragment_begin>', LIGHT)
     .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
       if (gLeaf > .5) {

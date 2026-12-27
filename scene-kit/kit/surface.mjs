@@ -92,6 +92,14 @@ const detail = /* glsl */ `
   float skEdge = 1. - saturate(dot(normal, normalize(vViewPosition)));
   float skFuzz = uKitSheen * skEdge * skEdge * skMask * smoothstep(.33,.73,roughnessFactor) * (1. - skWet);
   diffuseColor.rgb += skFuzz * sqrt(max(vec3(.002), diffuseColor.rgb));
+  // Snow lodges on ledges and upward-facing surfaces. Leave glass, markings,
+  // faces and the vertical grain of walls visible through a change in weather.
+  if (uKitSnow > 0.) {
+    float skDeposit = uKitSnow * smoothstep(.92 - .48*uKitSnow, 1.04, skN.y + .29*skWeather.r);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.74,.79,.85) * (.94 + .13 * skTexture), skDeposit);
+    roughnessFactor = mix(roughnessFactor, .9, skDeposit);
+    metalnessFactor *= 1. - skDeposit;
+  }
 `
 
 const maps = ['map','normalMap','roughnessMap','metalnessMap','aoMap','emissiveMap','alphaMap']
@@ -159,6 +167,7 @@ export function prepareSurfaces(scene, asset, metres, inputs, seed = 0) {
         }
         Object.assign(shader.uniforms, {
           uKitNoise: inputs.noise, uKitWet: inputs.wetness,
+          uKitSnow: asset.kind === 'animal' || family === 'bottle' ? { value:0 } : inputs.snowCover ?? { value:0 },
           uKitBind: { value:bind }, uKitMetres:{ value:metres }, uKitShift:{ value:shift },
           uKitResponse: { value: profile.slice(0,4) }, uKitSheen: { value: profile[4] },
         })
@@ -167,7 +176,7 @@ export function prepareSurfaces(scene, asset, metres, inputs, seed = 0) {
           .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKitRest = (uKitBind * vec4(position,1.)).xyz * uKitMetres;')
         shader.fragmentShader = shader.fragmentShader
           .replace('#include <common>', `#include <common>
-            uniform sampler2D uKitNoise; uniform float uKitWet, uKitSheen;
+            uniform sampler2D uKitNoise; uniform float uKitWet, uKitSheen, uKitSnow;
             uniform vec2 uKitShift; uniform vec4 uKitResponse; varying vec3 vKitRest;`)
           .replace('#include <lights_physical_fragment>', `// KIT_FINISH\n${detail}\n#include <lights_physical_fragment>`)
       }

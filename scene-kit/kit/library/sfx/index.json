@@ -1,0 +1,1058 @@
+[
+  {
+    "id": "rain-steady",
+    "file": "rain-steady.flac",
+    "category": "weather",
+    "description": "Steady outdoor rain with distinct foreground drops",
+    "loop": true,
+    "duration": 2.506687
+  },
+  {
+    "id": "rain-light",
+    "file": "rain-light.flac",
+    "category": "weather",
+    "description": "Fine drizzle with faint scattered taps",
+    "loop": true,
+    "duration": 2.506687
+  },
+  {
+    "id": "thunder-roof",
+    "file": "thunder-roof.flac",
+    "category": "weather",
+    "description": "Hollow thunderclap over roof patter",
+    "loop": false,
+    "duration": 3.3
+  },
+  {
+    "id": "wind-breeze",
+    "file": "wind-breeze.flac",
+    "category": "weather",
+    "description": "Quiet air moving through foliage",
+    "loop": true,
+    "duration": 2.506687
+  },
+  {
+    "id": "thunder-ripple",
+    "file": "thunder-ripple.flac",
+    "category": "weather",
+    "description": "Several rolling hollow cracks",
+    "loop": false,
+    "duration": 3.3
+  },
+  {
+    "id": "thunder-distant",
+    "file": "thunder-distant.flac",
+    "category": "weather",
+    "description": "Low muffled thunder fading into the distance",
+    "loop": false,
+    "duration": 4.1
+  },
+  {
+    "id": "thunder-crack",
+    "file": "thunder-crack.flac",
+    "category": "weather",
+    "description": "Sharp thunderclap with a long rolling tail",
+    "loop": false,
+    "duration": 5.9
+  },
+  {
+    "id": "snow-wind",
+    "file": "snow-wind.flac",
+    "category": "weather",
+    "description": "High whistling winter wind",
+    "loop": true,
+    "duration": 2.506687
+  },
+  {
+    "id": "hail-roof",
+    "file": "hail-roof.flac",
+    "category": "weather",
+    "description": "Hard uneven pellets ticking against a roof",
+    "loop": true,
+    "duration": 2.506687
+  },
+  {
+    "id": "stream-babble",
+    "file": "stream-babble.flac",
+    "category": "water",
+    "description": "Close rippling stream with bright gurgles",
+    "loop": true,
+    "duration": 2.506687
+  },
+  {
+    "id": "surf-wash",
+    "file": "surf-wash.flac",
+    "category": "water",
+    "description": "A wave swells into a soft hiss",
+    "loop": false,
+    "duration": 3.7
+  },
+  {
+    "id": "wave-break",
+    "file": "wave-break.flac",
+    "category": "water",
+    "description": "Heavy breaking water and churning foam",
+    "loop": false,
+    "duration": 3.52
+  },
+  {
+    "id": "water-drop",
+    "file": "water-drop.flac",
+    "category": "water",
+    "description": "Single round drop with a short echo",
+    "loop": false,
+    "duration": 0.17025
+  },
+  {
+    "id": "splash-sharp",
+    "file": "splash-sharp.flac",
+    "category": "water",
+    "description": "Sharp spray burst with a ringing tail",
+    "loop": false,
+    "duration": 0.887625
+  },
+  {
+    "id": "water-pour",
+    "file": "water-pour.flac",
+    "category": "water",
+    "description": "Liquid pouring and splattering into a vessel",
+    "loop": false,
+    "duration": 1.86
+  },
+  {
+    "id": "water-bubbles",
+    "file": "water-bubbles.flac",
+    "category": "water",
+    "description": "Deep underwater bubbling",
+    "loop": false,
+    "duration": 1.65
+  },
+  {
+    "id": "sprinkler-tick",
+    "file": "sprinkler-tick.flac",
+    "category": "water",
+    "description": "Rapid metallic sprinkler ticks",
+    "loop": true,
+    "duration": 2.506687
+  },
+  {
+    "id": "spray-fine",
+    "file": "spray-fine.flac",
+    "category": "water",
+    "description": "Thin irregular spray with small clicks",
+    "loop": true,
+    "duration": 2.506687
+  },
+  {
+    "id": "wind-tunnel",
+    "file": "wind-tunnel.flac",
+    "category": "weather",
+    "description": "Low resonant wind in an enclosed passage",
+    "loop": true,
+    "duration": 2.506687
+  },
+  {
+    "id": "birds-dawn",
+    "file": "birds-dawn.flac",
+    "category": "nature",
+    "description": "Small birds chirping over insects",
+    "loop": true,
+    "duration": 2.506687
+  },
+  {
+    "id": "crickets-night",
+    "file": "crickets-night.flac",
+    "category": "nature",
+    "description": "Steady cricket chorus with isolated chirps",
+    "loop": true,
+    "duration": 2.506687
+  },
+  {
+    "id": "frogs-pond",
+    "file": "frogs-pond.flac",
+    "category": "nature",
+    "description": "Hollow rhythmic pond calls",
+    "loop": false,
+    "duration": 1.9
+  },
+  {
+    "id": "bird-cackle",
+    "file": "bird-cackle.flac",
+    "category": "nature",
+    "description": "Three coarse bird calls",
+    "loop": false,
+    "duration": 1.38
+  },
+  {
+    "id": "owl-hoot",
+    "file": "owl-hoot.flac",
+    "category": "nature",
+    "description": "Paired owl whistles",
+    "loop": false,
+    "duration": 1.46
+  },
+  {
+    "id": "leaves-rustle",
+    "file": "leaves-rustle.flac",
+    "category": "nature",
+    "description": "Fluttering dry leaves and light crackles",
+    "loop": true,
+    "duration": 2.506687
+  },
+  {
+    "id": "fire-embers",
+    "file": "fire-embers.flac",
+    "category": "nature",
+    "description": "Brief cluster of fine ember pops",
+    "loop": false,
+    "duration": 1.28
+  },
+  {
+    "id": "brush-crunch",
+    "file": "brush-crunch.flac",
+    "category": "nature",
+    "description": "Dry brush disturbed in short bursts",
+    "loop": false,
+    "duration": 0.91
+  },
+  {
+    "id": "bird-whistle",
+    "file": "bird-whistle.flac",
+    "category": "nature",
+    "description": "Clear individual bird whistles",
+    "loop": false,
+    "duration": 0.86
+  },
+  {
+    "id": "rain-heavy",
+    "file": "rain-heavy.flac",
+    "category": "weather",
+    "description": "Dense rushing downpour on hard ground",
+    "loop": true,
+    "duration": 2.506687
+  },
+  {
+    "id": "wind-gust",
+    "file": "wind-gust.flac",
+    "category": "weather",
+    "description": "Fast swelling gust with an abrupt drop",
+    "loop": false,
+    "duration": 2.45
+  },
+  {
+    "id": "traffic-city",
+    "file": "traffic-city.flac",
+    "category": "street",
+    "description": "Broad city traffic hum",
+    "loop": true,
+    "duration": 2.506687
+  },
+  {
+    "id": "car-pass",
+    "file": "car-pass.flac",
+    "category": "street",
+    "description": "Car approaching and receding with tire hiss",
+    "loop": false,
+    "duration": 5.02
+  },
+  {
+    "id": "car-horn",
+    "file": "car-horn.flac",
+    "category": "street",
+    "description": "Three short horn blasts",
+    "loop": false,
+    "duration": 1.85
+  },
+  {
+    "id": "motorcycle-rev",
+    "file": "motorcycle-rev.flac",
+    "category": "street",
+    "description": "Engine accelerates up and away",
+    "loop": false,
+    "duration": 4.77
+  },
+  {
+    "id": "bus-brakes",
+    "file": "bus-brakes.flac",
+    "category": "street",
+    "description": "Pneumatic brake release",
+    "loop": false,
+    "duration": 1.32
+  },
+  {
+    "id": "traffic-distant",
+    "file": "traffic-distant.flac",
+    "category": "street",
+    "description": "Distant intermittent engines and road rumble",
+    "loop": true,
+    "duration": 2.506687
+  },
+  {
+    "id": "crossing-bell",
+    "file": "crossing-bell.flac",
+    "category": "street",
+    "description": "Continuous high metallic ringing",
+    "loop": true,
+    "duration": 2.506687
+  },
+  {
+    "id": "traffic-bells",
+    "file": "traffic-bells.flac",
+    "category": "street",
+    "description": "Passing engine under rattling bells",
+    "loop": false,
+    "duration": 3.3
+  },
+  {
+    "id": "street-quiet",
+    "file": "street-quiet.flac",
+    "category": "street",
+    "description": "Light roadside air and distant movement",
+    "loop": true,
+    "duration": 2.506687
+  },
+  {
+    "id": "door-latch",
+    "file": "door-latch.flac",
+    "category": "domestic",
+    "description": "Short sliding latch click",
+    "loop": false,
+    "duration": 0.324562
+  },
+  {
+    "id": "door-close",
+    "file": "door-close.flac",
+    "category": "domestic",
+    "description": "Solid wooden door closing",
+    "loop": false,
+    "duration": 0.333625
+  },
+  {
+    "id": "door-slam",
+    "file": "door-slam.flac",
+    "category": "domestic",
+    "description": "Double thump with low room resonance",
+    "loop": false,
+    "duration": 0.816813
+  },
+  {
+    "id": "drawer-slide",
+    "file": "drawer-slide.flac",
+    "category": "domestic",
+    "description": "Short sliding clunk",
+    "loop": false,
+    "duration": 0.354063
+  },
+  {
+    "id": "cabinet-close",
+    "file": "cabinet-close.flac",
+    "category": "domestic",
+    "description": "Light tap then cupboard snaps shut",
+    "loop": false,
+    "duration": 0.695562
+  },
+  {
+    "id": "lock-turn",
+    "file": "lock-turn.flac",
+    "category": "domestic",
+    "description": "Lock mechanism turning",
+    "loop": false,
+    "duration": 0.4045
+  },
+  {
+    "id": "keys-jingle",
+    "file": "keys-jingle.flac",
+    "category": "domestic",
+    "description": "Loose metal keys rattling",
+    "loop": false,
+    "duration": 0.95
+  },
+  {
+    "id": "bolt-snap",
+    "file": "bolt-snap.flac",
+    "category": "domestic",
+    "description": "Heavy lock bolt dropping",
+    "loop": false,
+    "duration": 0.239437
+  },
+  {
+    "id": "door-chime",
+    "file": "door-chime.flac",
+    "category": "domestic",
+    "description": "Bright repeated chimes with long decay",
+    "loop": false,
+    "duration": 2.195937
+  },
+  {
+    "id": "cup-set",
+    "file": "cup-set.flac",
+    "category": "domestic",
+    "description": "Small object rolls and settles on tabletop",
+    "loop": false,
+    "duration": 0.921438
+  },
+  {
+    "id": "glass-tap",
+    "file": "glass-tap.flac",
+    "category": "domestic",
+    "description": "High hollow glass ping",
+    "loop": false,
+    "duration": 0.6095
+  },
+  {
+    "id": "plates-clatter",
+    "file": "plates-clatter.flac",
+    "category": "domestic",
+    "description": "Repeated hard crockery clinks",
+    "loop": false,
+    "duration": 0.93
+  },
+  {
+    "id": "lid-pop",
+    "file": "lid-pop.flac",
+    "category": "domestic",
+    "description": "Short hollow cap pop",
+    "loop": false,
+    "duration": 0.356687
+  },
+  {
+    "id": "paper-slide",
+    "file": "paper-slide.flac",
+    "category": "domestic",
+    "description": "Brief paper shuffle",
+    "loop": false,
+    "duration": 0.509125
+  },
+  {
+    "id": "cutlery-scrape",
+    "file": "cutlery-scrape.flac",
+    "category": "domestic",
+    "description": "Utensils scraping and tapping a dish",
+    "loop": false,
+    "duration": 0.87
+  },
+  {
+    "id": "small-tools",
+    "file": "small-tools.flac",
+    "category": "domestic",
+    "description": "Rapid metallic scratches ending in two taps",
+    "loop": false,
+    "duration": 0.95
+  },
+  {
+    "id": "steps-gravel",
+    "file": "steps-gravel.flac",
+    "category": "footsteps",
+    "description": "Slow crisp crunches on gravel",
+    "loop": false,
+    "duration": 1.56
+  },
+  {
+    "id": "step-scuff",
+    "file": "step-scuff.flac",
+    "category": "footsteps",
+    "description": "Sharp dragging scuff",
+    "loop": false,
+    "duration": 0.356438
+  },
+  {
+    "id": "steps-leaves",
+    "file": "steps-leaves.flac",
+    "category": "footsteps",
+    "description": "Shuffling through dry leaves",
+    "loop": false,
+    "duration": 1.56
+  },
+  {
+    "id": "steps-wood",
+    "file": "steps-wood.flac",
+    "category": "footsteps",
+    "description": "Hollow indoor footfalls on boards",
+    "loop": false,
+    "duration": 1.56
+  },
+  {
+    "id": "step-stomp",
+    "file": "step-stomp.flac",
+    "category": "footsteps",
+    "description": "Single emphatic stomp",
+    "loop": false,
+    "duration": 0.335625
+  },
+  {
+    "id": "steps-heels",
+    "file": "steps-heels.flac",
+    "category": "footsteps",
+    "description": "Hard heels tapping tile",
+    "loop": false,
+    "duration": 1.56
+  },
+  {
+    "id": "steps-crust",
+    "file": "steps-crust.flac",
+    "category": "footsteps",
+    "description": "Boots breaking through a brittle surface",
+    "loop": false,
+    "duration": 1.56
+  },
+  {
+    "id": "steps-boots",
+    "file": "steps-boots.flac",
+    "category": "footsteps",
+    "description": "Heavy boots on a solid floor",
+    "loop": false,
+    "duration": 1.56
+  },
+  {
+    "id": "steps-brisk",
+    "file": "steps-brisk.flac",
+    "category": "footsteps",
+    "description": "Brisk low pounding footfalls",
+    "loop": false,
+    "duration": 1.56
+  },
+  {
+    "id": "steps-trail",
+    "file": "steps-trail.flac",
+    "category": "footsteps",
+    "description": "Soft scraping steps quickening on loose soil",
+    "loop": false,
+    "duration": 1.56
+  },
+  {
+    "id": "steps-sand",
+    "file": "steps-sand.flac",
+    "category": "footsteps",
+    "description": "Quick sandy shuffles",
+    "loop": false,
+    "duration": 1.56
+  },
+  {
+    "id": "steps-brush",
+    "file": "steps-brush.flac",
+    "category": "footsteps",
+    "description": "Moving through dense dry ground cover",
+    "loop": false,
+    "duration": 1.56
+  },
+  {
+    "id": "knock-wood",
+    "file": "knock-wood.flac",
+    "category": "impact",
+    "description": "Three firm close wooden knocks",
+    "loop": false,
+    "duration": 1.238875
+  },
+  {
+    "id": "hammer-hit",
+    "file": "hammer-hit.flac",
+    "category": "impact",
+    "description": "Hard hammer strike with hollow ring",
+    "loop": false,
+    "duration": 0.370312
+  },
+  {
+    "id": "metal-clang",
+    "file": "metal-clang.flac",
+    "category": "impact",
+    "description": "Heavy resonant metallic strike",
+    "loop": false,
+    "duration": 1.055375
+  },
+  {
+    "id": "metal-clink",
+    "file": "metal-clink.flac",
+    "category": "impact",
+    "description": "High metal contact ringing out",
+    "loop": false,
+    "duration": 0.294063
+  },
+  {
+    "id": "glass-shatter",
+    "file": "glass-shatter.flac",
+    "category": "impact",
+    "description": "Brittle cascade of tiny glass fragments",
+    "loop": false,
+    "duration": 1.65
+  },
+  {
+    "id": "stone-drop",
+    "file": "stone-drop.flac",
+    "category": "impact",
+    "description": "Heavy object falls with scattering debris",
+    "loop": false,
+    "duration": 0.94
+  },
+  {
+    "id": "box-thump",
+    "file": "box-thump.flac",
+    "category": "impact",
+    "description": "Hollow box impact",
+    "loop": false,
+    "duration": 0.300812
+  },
+  {
+    "id": "ball-bounce",
+    "file": "ball-bounce.flac",
+    "category": "impact",
+    "description": "Short round bounce",
+    "loop": false,
+    "duration": 0.207125
+  },
+  {
+    "id": "tap-sequence",
+    "file": "tap-sequence.flac",
+    "category": "impact",
+    "description": "Series of light hollow taps",
+    "loop": false,
+    "duration": 0.96
+  },
+  {
+    "id": "blade-scrape",
+    "file": "blade-scrape.flac",
+    "category": "impact",
+    "description": "Fast metallic scrape",
+    "loop": false,
+    "duration": 0.495375
+  },
+  {
+    "id": "whip-crack",
+    "file": "whip-crack.flac",
+    "category": "impact",
+    "description": "Sharp crack with room reflections",
+    "loop": false,
+    "duration": 0.374625
+  },
+  {
+    "id": "punch-hit",
+    "file": "punch-hit.flac",
+    "category": "impact",
+    "description": "Blunt punch with a short slap",
+    "loop": false,
+    "duration": 0.295063
+  },
+  {
+    "id": "twig-snap",
+    "file": "twig-snap.flac",
+    "category": "impact",
+    "description": "Crisp dry snap",
+    "loop": false,
+    "duration": 0.207187
+  },
+  {
+    "id": "switch-click",
+    "file": "switch-click.flac",
+    "category": "impact",
+    "description": "Small mechanical switch",
+    "loop": false,
+    "duration": 0.20325
+  },
+  {
+    "id": "wood-break",
+    "file": "wood-break.flac",
+    "category": "impact",
+    "description": "Sharp splintering impact",
+    "loop": false,
+    "duration": 0.38175
+  },
+  {
+    "id": "boom-deep",
+    "file": "boom-deep.flac",
+    "category": "impact",
+    "description": "Bass impact with rumbling tail",
+    "loop": false,
+    "duration": 3.570625
+  },
+  {
+    "id": "ratchet-turn",
+    "file": "ratchet-turn.flac",
+    "category": "mechanical",
+    "description": "Fast uneven ratchet clicks",
+    "loop": true,
+    "duration": 2.506687
+  },
+  {
+    "id": "motor-start",
+    "file": "motor-start.flac",
+    "category": "mechanical",
+    "description": "Rough sputtering motor spinning up",
+    "loop": false,
+    "duration": 2.88
+  },
+  {
+    "id": "motor-stop",
+    "file": "motor-stop.flac",
+    "category": "mechanical",
+    "description": "Motor slowing to a low whir",
+    "loop": false,
+    "duration": 3.66
+  },
+  {
+    "id": "tape-rip",
+    "file": "tape-rip.flac",
+    "category": "mechanical",
+    "description": "Rough tearing hiss",
+    "loop": false,
+    "duration": 0.81
+  },
+  {
+    "id": "spray-can",
+    "file": "spray-can.flac",
+    "category": "mechanical",
+    "description": "Brief pulsing spray",
+    "loop": false,
+    "duration": 0.89
+  },
+  {
+    "id": "camera-shutter",
+    "file": "camera-shutter.flac",
+    "category": "mechanical",
+    "description": "Sharp double shutter snap",
+    "loop": false,
+    "duration": 0.44575
+  },
+  {
+    "id": "clock-tick",
+    "file": "clock-tick.flac",
+    "category": "mechanical",
+    "description": "Dry clock mechanism tick",
+    "loop": false,
+    "duration": 0.194625
+  },
+  {
+    "id": "button-press",
+    "file": "button-press.flac",
+    "category": "mechanical",
+    "description": "Hard plastic button click",
+    "loop": false,
+    "duration": 0.199313
+  },
+  {
+    "id": "bell-small",
+    "file": "bell-small.flac",
+    "category": "mechanical",
+    "description": "Clear high bell ring",
+    "loop": false,
+    "duration": 1.143188
+  },
+  {
+    "id": "coin-rattle",
+    "file": "coin-rattle.flac",
+    "category": "mechanical",
+    "description": "Brief metallic rolling rattle",
+    "loop": false,
+    "duration": 0.8455
+  },
+  {
+    "id": "chain-rattle",
+    "file": "chain-rattle.flac",
+    "category": "mechanical",
+    "description": "Continuous loose metal jangle",
+    "loop": false,
+    "duration": 0.87
+  },
+  {
+    "id": "whoosh-air",
+    "file": "whoosh-air.flac",
+    "category": "transition",
+    "description": "Bright swirling airy sweep",
+    "loop": false,
+    "duration": 3.4
+  },
+  {
+    "id": "whoosh-pass",
+    "file": "whoosh-pass.flac",
+    "category": "transition",
+    "description": "Deep passing roar",
+    "loop": false,
+    "duration": 2.77
+  },
+  {
+    "id": "whoosh-reverse",
+    "file": "whoosh-reverse.flac",
+    "category": "transition",
+    "description": "Rising suction with sudden stop",
+    "loop": false,
+    "duration": 2.19
+  },
+  {
+    "id": "zap-electric",
+    "file": "zap-electric.flac",
+    "category": "transition",
+    "description": "Short flickering zap",
+    "loop": false,
+    "duration": 0.939625
+  },
+  {
+    "id": "hiss-echo",
+    "file": "hiss-echo.flac",
+    "category": "transition",
+    "description": "Hiss with spacious echo",
+    "loop": false,
+    "duration": 0.86
+  },
+  {
+    "id": "glitch-scramble",
+    "file": "glitch-scramble.flac",
+    "category": "transition",
+    "description": "Irregular crunchy digital burst",
+    "loop": false,
+    "duration": 0.81
+  },
+  {
+    "id": "glitch-swipe",
+    "file": "glitch-swipe.flac",
+    "category": "transition",
+    "description": "Twisted electronic scrape",
+    "loop": false,
+    "duration": 0.85
+  },
+  {
+    "id": "sparkle",
+    "file": "sparkle.flac",
+    "category": "transition",
+    "description": "Bright scattering tinkles",
+    "loop": false,
+    "duration": 0.91
+  },
+  {
+    "id": "magic-dust",
+    "file": "magic-dust.flac",
+    "category": "transition",
+    "description": "Airy puff with glassy ticks",
+    "loop": false,
+    "duration": 0.89
+  },
+  {
+    "id": "rumble-rise",
+    "file": "rumble-rise.flac",
+    "category": "transition",
+    "description": "Low accelerating swell",
+    "loop": false,
+    "duration": 2.45
+  },
+  {
+    "id": "laser-blast",
+    "file": "laser-blast.flac",
+    "category": "transition",
+    "description": "Springy laser with echo",
+    "loop": false,
+    "duration": 0.906438
+  },
+  {
+    "id": "bubble-rise",
+    "file": "bubble-rise.flac",
+    "category": "transition",
+    "description": "Quick rising bubble pops",
+    "loop": false,
+    "duration": 1.17
+  },
+  {
+    "id": "pop-static",
+    "file": "pop-static.flac",
+    "category": "transition",
+    "description": "Short pop into fading static",
+    "loop": false,
+    "duration": 0.9
+  },
+  {
+    "id": "power-down",
+    "file": "power-down.flac",
+    "category": "transition",
+    "description": "Descending electronic zap",
+    "loop": false,
+    "duration": 1.31
+  },
+  {
+    "id": "engine-fade",
+    "file": "engine-fade.flac",
+    "category": "transition",
+    "description": "Fluttering low mechanical sweep",
+    "loop": false,
+    "duration": 2.35
+  },
+  {
+    "id": "sleet-window",
+    "file": "sleet-window.flac",
+    "category": "weather",
+    "description": "Tiny ice pellets hitting glass under wind",
+    "loop": true,
+    "duration": 2.506687
+  },
+  {
+    "id": "avalanche",
+    "file": "avalanche.flac",
+    "category": "weather",
+    "description": "Large cracking rumble followed by debris",
+    "loop": false,
+    "duration": 3.64
+  },
+  {
+    "id": "snow-thud",
+    "file": "snow-thud.flac",
+    "category": "weather",
+    "description": "Muffled falling thump",
+    "loop": false,
+    "duration": 0.85
+  },
+  {
+    "id": "wind-whistle",
+    "file": "wind-whistle.flac",
+    "category": "weather",
+    "description": "Hollow whistling air through a narrow gap",
+    "loop": true,
+    "duration": 2.506687
+  },
+  {
+    "id": "step-snow",
+    "file": "step-snow.flac",
+    "category": "footsteps",
+    "description": "Soft squeaking snow crunch",
+    "loop": false,
+    "duration": 0.41775
+  },
+  {
+    "id": "wood-clacks",
+    "file": "wood-clacks.flac",
+    "category": "impact",
+    "description": "Quick volley of pitched wooden clacks",
+    "loop": false,
+    "duration": 0.94675
+  },
+  {
+    "id": "car-door",
+    "file": "car-door.flac",
+    "category": "vehicles",
+    "description": "Car door latch snapping closed",
+    "loop": false,
+    "duration": 0.290938
+  },
+  {
+    "id": "car-engine",
+    "file": "car-engine.flac",
+    "category": "vehicles",
+    "description": "Vehicle engine revs and settles",
+    "loop": false,
+    "duration": 4.08
+  },
+  {
+    "id": "siren-police",
+    "file": "siren-police.flac",
+    "category": "vehicles",
+    "description": "Repeating urgent siren",
+    "loop": true,
+    "duration": 2.506687
+  },
+  {
+    "id": "bicycle-bell",
+    "file": "bicycle-bell.flac",
+    "category": "vehicles",
+    "description": "Several quick bicycle rings",
+    "loop": false,
+    "duration": 1.243812
+  },
+  {
+    "id": "train-horn",
+    "file": "train-horn.flac",
+    "category": "vehicles",
+    "description": "Echoing low horn",
+    "loop": false,
+    "duration": 2.807125
+  },
+  {
+    "id": "train-pass",
+    "file": "train-pass.flac",
+    "category": "vehicles",
+    "description": "Low rushing rail pass",
+    "loop": false,
+    "duration": 4.04
+  },
+  {
+    "id": "siren-wail",
+    "file": "siren-wail.flac",
+    "category": "vehicles",
+    "description": "Long distant rising siren",
+    "loop": false,
+    "duration": 4.470063
+  },
+  {
+    "id": "alarm-trill",
+    "file": "alarm-trill.flac",
+    "category": "vehicles",
+    "description": "High wavering alarm",
+    "loop": false,
+    "duration": 1.93
+  },
+  {
+    "id": "reverse-beep",
+    "file": "reverse-beep.flac",
+    "category": "vehicles",
+    "description": "Pair of reversing beeps",
+    "loop": false,
+    "duration": 0.635062
+  },
+  {
+    "id": "tires-puddle",
+    "file": "tires-puddle.flac",
+    "category": "vehicles",
+    "description": "Road spray and splashes trailing a vehicle",
+    "loop": false,
+    "duration": 2.83
+  },
+  {
+    "id": "step-gravel",
+    "file": "step-gravel.flac",
+    "category": "footsteps",
+    "description": "Single gravel crunch",
+    "loop": false,
+    "duration": 0.467062
+  },
+  {
+    "id": "step-wood",
+    "file": "step-wood.flac",
+    "category": "footsteps",
+    "description": "Single footfall on wood",
+    "loop": false,
+    "duration": 0.383437
+  },
+  {
+    "id": "step-heel",
+    "file": "step-heel.flac",
+    "category": "footsteps",
+    "description": "High heel click on tile",
+    "loop": false,
+    "duration": 0.272125
+  },
+  {
+    "id": "step-leaves",
+    "file": "step-leaves.flac",
+    "category": "footsteps",
+    "description": "Soft leaf crunch",
+    "loop": false,
+    "duration": 0.435937
+  },
+  {
+    "id": "step-boot",
+    "file": "step-boot.flac",
+    "category": "footsteps",
+    "description": "Low boot thump",
+    "loop": false,
+    "duration": 0.280125
+  },
+  {
+    "id": "step-run",
+    "file": "step-run.flac",
+    "category": "footsteps",
+    "description": "Quick running footfall",
+    "loop": false,
+    "duration": 0.286125
+  },
+  {
+    "id": "step-crust",
+    "file": "step-crust.flac",
+    "category": "footsteps",
+    "description": "Crunch through brittle ground",
+    "loop": false,
+    "duration": 0.711875
+  }
+]

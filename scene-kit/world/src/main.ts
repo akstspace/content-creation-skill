@@ -7,7 +7,7 @@ import { flushSheet } from './meshes/street/atlas'
 import type { LampId } from './meshes/ids'
 import { loadTrees } from './meshes/trees'
 import { GrassField, uLawn } from './meshes/grass'
-import { Pipeline, TIERS, type Quality } from './render'
+import { Pipeline, TIERS, renderCache, type Quality } from './render'
 import { Chase } from './chase'
 import { startAt } from './start'
 import { Roamer, type Pose, type Round } from './roam'
@@ -22,12 +22,14 @@ import { Traffic } from './world/traffic'
 import { countryAt } from './world/looks/regions'
 import { isoAt } from './world/looks/where'
 import { Sky } from './world/sky'
+import { ridges } from './world/ridges'
 import { land } from './world/land'
 import { env } from './world/materials'
 import { Mirror, ripples, settle, setWaterPlace, stir, waterLook } from './world/water'
 import { advanceWaves, configureWaves } from './world/swell'
 import { configureEffects, effectValue, filmLighting, fx as lighting, type Effects } from './effects/controls'
 import { AutoProbe } from './effects/auto-probe'
+import { Precipitation } from './effects/precipitation'
 import { prepareSunAtlas, ShadowCache } from './effects/shadow-cache'
 import { PlanarSurface } from './effects/planar'
 import { ReflectionProbe } from './effects/reflections'
@@ -91,6 +93,8 @@ let mirror: Mirror | null = null, roadMirror: Mirror | null = null
 let waterX = Infinity, waterZ = Infinity
 const receivers = new Set<PlanarSurface>()
 let autoProbe = new AutoProbe()
+type Weather = Parameters<Precipitation['update']>[2] & { snowCover: number }
+let weather: Weather | undefined, precipitation: Precipitation | undefined
 const probePoint = new THREE.Vector3()
 let probe: ReflectionProbe | undefined, probeStrength = 0, probeSubject: THREE.Object3D | undefined
 let grass: GrassField | null = null, grown = 0, sown = -1
@@ -222,9 +226,11 @@ const pictures = () => (ready ??= (async () => {
 async function enter(p: LatLon) {
   const [url] = await Promise.all([studio ? '' : tiles(), pictures()])
   const country = countryAt(p.lat, p.lon)
+  ridges.value = !studio && country.region === 'kansai' ? 1 : 0
   if (!world || haversine(world.frame.origin, p) > 15000 || world.country !== country) {
     const atlas = studio ? { surfaces: {}, openings: {} } : await loadCountry(renderer, country, small ? 256 : 512, tier.shopfront)
     world?.dispose()
+    precipitation?.dispose(); precipitation = undefined
     autoProbe.dispose(); autoProbe = new AutoProbe()
     probe?.dispose(); probe = probeSubject = undefined
     for (const plane of receivers) plane.dispose()
@@ -568,7 +574,7 @@ function tick(ms: number, draw = true, filmTime?: number) {
     const swing = Math.abs(Math.sin((facing - shadeFacing) / 2)) > 0.012 || Math.hypot(pose.x - shadeX, pose.z - shadeZ) > 0.6
     renderer.shadowMap.autoUpdate = false
     if (film || swing || quality === 'ultra' || ++shadeAge >= 2) { renderer.shadowMap.needsUpdate = true; shadeAge = 0; shadeFacing = facing; shadeX = pose.x; shadeZ = pose.z }
-    sky.bake(renderer)
+    renderCache(() => sky.bake(renderer))
     // Fit the atlas to the shot *before* capturing the local environment.
     // Reuse only static sets with the same lens, pose, light and depth inputs.
     if (studio && renderer.shadowMap.enabled && renderer.shadowMap.type === THREE.PCFShadowMap) {
@@ -582,18 +588,29 @@ function tick(ms: number, draw = true, filmTime?: number) {
     if (probe) probe.update(renderer, scene, camera, probePoint, probeStrength, probeSubject)
     for (const plane of receivers) plane.update(renderer, scene, camera)
     if (wet && tier.mirror) {
-      mirror ??= new Mirror(Math.round(renderer.domElement.width * tier.mirror), Math.round(renderer.domElement.height * tier.mirror), tier.samples)
+      mirror ??= renderCache(() => new Mirror(Math.round(renderer.domElement.width * tier.mirror), Math.round(renderer.domElement.height * tier.mirror), tier.samples))
       mirror.update(renderer, scene, camera, world!.under)
     }
     if (wetRoad && world) {
-      roadMirror ??= new Mirror(Math.ceil(renderer.domElement.width / 2), Math.ceil(renderer.domElement.height / 2), 0, true)
+      roadMirror ??= renderCache(() => new Mirror(Math.ceil(renderer.domElement.width / 2), Math.ceil(renderer.domElement.height / 2), 0, true))
       roadMirror.update(renderer, scene, camera, world.under)
     } else if (roadMirror) { roadMirror.dispose(); roadMirror = null }
-    pipeline.render(scene, camera, tier, scale < 1 ? 0.12 : 0, manual && landed)
+    // Keep falling particles out of the depth, shadow and reflection passes.
+    let drops: Precipitation | undefined
+    if (!indoor && weather && (weather.rain || weather.snow || weather.hail)) {
+      const state = weather
+      drops = renderCache(() => {
+        const field = precipitation ??= new Precipitation(new THREE.Scene())
+        field.update(camera, env.uTime.value, state)
+        return field
+      })
+    }
+    pipeline.render(scene, camera, tier, scale < 1 ? 0.12 : 0, manual && landed, drops)
   } catch (error) {
     staticShadows.reset()
     throw error
   } finally {
+    precipitation?.hide()
     // Three skips onAfterRender if a render or a material callback throws.
     if (film) world?.culling.restore()
   }
@@ -739,7 +756,7 @@ function hud(ms: number, pose: Pose, distance: number) {
         lamps.attach(object, [{ x, y, z, color:0xffc27a, power:.82 }])
       })
     },
-    surfaceInputs: { noise: env.uNoise, wetness: env.uWetness, night: env.uNight,
+    surfaceInputs: { noise: env.uNoise, wetness: env.uWetness, night: env.uNight, snowCover: env.uSnowCover,
       anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()) },
     chamfer,
     lighting(mode: 'studio' | 'daylight') {
@@ -772,9 +789,15 @@ function hud(ms: number, pose: Pose, distance: number) {
     },
     unlockScene() { if (film) world?.unlockScene() },
     lens(focus: number, aperture: number) { pipeline.focus = focus; pipeline.aperture = aperture },
-    weather(wetness: number, wind: number) {
+    weather(wetness: number, wind: number, state?: Weather) {
+      weather = state
       env.uWetness.value = THREE.MathUtils.clamp(wetness, 0, 1)
       env.uWind.value = THREE.MathUtils.clamp(wind, 0, 2)
+      env.uWindDirection.value = state?.windDirection ?? 120
+      env.uGusts.value = state?.gusts ?? 0
+      env.uRain.value = state?.rain ?? 0
+      env.uHail.value = state?.hail ?? 0
+      env.uSnowCover.value = state?.snowCover ?? 0
     },
     resetExposure(gain?: number | 'auto') { pipeline.resetExposure(gain) },
     waves: configureWaves,

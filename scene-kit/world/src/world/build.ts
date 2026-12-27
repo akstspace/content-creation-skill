@@ -507,8 +507,15 @@ function build(t: ParsedTile, sx: number, sy: number, { unit, lat, iso, country,
     if (min === 0 && eaves > 2.2) for (const e of edges) if (!e.skip && e.l > 0.3) sight.push(e.ax, e.az, e.bx, e.bz, eaves - 0.15)
     if (min === 0) for (const e of walls) if (e.street < 30) {
       const planted = hood === 'villa' || (hood === 'row' && rand(60) < (PLANTED[country.code] ?? .5))
-      const shopPlants = hood === 'old' && e === main && e.l < 18 && rand(61) < (country.region === 'kansai' ? .68 : .27)
-      fronts.push({ ...e, green: planted || shopPlants, door: e === main })
+      const lane = country.region === 'kansai' && e.street < 5
+      const shopPlants = hood === 'old' && (e === main || lane) && e.l < 18 && rand(61) < (lane ? .88 : .27)
+      const front: Front = { ...e, green: planted || shopPlants, door: e === main }
+      if (lane) front.height = eaves
+      if (lane && front.green && front.door) {
+        const run = runs[e.run], bays = plan(run.len,eaves-min,e)
+        if (bays.doorAt >= 0) front.entry = (bays.doorAt+.5)*run.len/bays.bays - e.u
+      }
+      fronts.push(front)
     }
 
     if (min < 2.2) solidRings.push(rings)

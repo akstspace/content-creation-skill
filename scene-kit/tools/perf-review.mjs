@@ -41,7 +41,7 @@ try {
     await S.start(); S.shot = shot; S.long = shot.min; S.cues = []; S.cue = ()=>0
     await document.fonts.ready; await film.setup?.(S); await shot.setup?.(S); await S.ready(); S.setupComplete=true
     const pre = Math.round(fps*(shot.preRoll??1.5)), start = shot.startTime??0, settle = fps*(film.studio ? .5 : 5)
-    shot.frame(S,-pre/fps,0)
+    S.weatherTime=start-pre/fps; shot.frame(S,-pre/fps,0)
     const w=gt.world
     if (!film.studio) {
       const deadline = performance.now()+90000
@@ -56,12 +56,12 @@ try {
     }
     for(let i=0;i<settle;i++) { S.step(false,start-(pre+settle-i)/fps); if(i%6===5) await new Promise(resolve=>setTimeout(resolve,0)) }
     if (!shot.keep && !film.studio) S.strike(shot)
-    for(let i=pre;i>0;i--) {shot.frame(S,-i/fps,0); S.step(i===1 && film.wetness>0,start-i/fps)}
+    for(let i=pre;i>0;i--) {S.weatherTime=start-i/fps; shot.frame(S,-i/fps,0); S.step(i===1 && S.wetness>0,S.weatherTime)}
     if(pre) S.simulation?.runtime?.rehearse(1/fps)
     if(!film.studio && !gt.lockScene()) throw new Error('Map lock failed')
     gt.resetExposure(shot.exposure??film.exposure)
     window.sample = (i,draw=true)=>{
-      S.live=true; S.speechTime=i/fps
+      S.live=true; S.speechTime=i/fps; S.weatherTime=start+i/fps
       shot.frame(S,i/fps,i/fps/shot.min); S.say(''); S.step(draw,start+i/fps)
       const {calls,triangles} = gt.renderer.info.render
       return {i,calls,triangles,camera:{...S.cam},culling:gt.culling?.stats}

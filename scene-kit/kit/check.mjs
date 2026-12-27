@@ -6,7 +6,9 @@ import { landmarks, spot } from './stage.mjs'
 import { castFor } from './cast.mjs'
 import { Set as Stage, Thing, facing } from './director.mjs'
 import { find, library, load, models, suggest } from './load.mjs'
-import { NOISES, MOODS, RATE } from './sound.mjs'
+import { MOODS, RATE } from './sound.mjs'
+import { checkedSounds, weatherGain } from './sound-cues.mjs'
+import { resolveWeather } from './weather.mjs'
 import { SERVICES, online, captionDuration, ttsLines } from './voice.mjs'
 import { clipRange, inspectRecording } from './recording.mjs'
 import { effectsFor, solarHour } from './effects.mjs'
@@ -36,8 +38,8 @@ export async function check(path) {
   const n = film.castSlots
   if (film.compass !== undefined && (typeof film.compass !== 'boolean' || (film.compass && film.studio))) errors.push('compass requires a mapped location and a boolean value')
   if (film.foliage !== undefined && typeof film.foliage !== 'boolean') errors.push('foliage must be true or false')
-  if (film.wetness !== undefined && !(Number.isFinite(film.wetness) && film.wetness >= 0 && film.wetness <= 1)) errors.push('wetness must be 0 to 1')
   for (const q of [film, ...film.shots]) {
+    try { resolveWeather(q); weatherGain(q.weatherSound) } catch (e) { errors.push(`${q.id ?? 'film'}: ${e.message}`) }
     if (q.lighting !== undefined && (!film.studio || !['studio', 'daylight'].includes(q.lighting))) errors.push(`${q.id ?? 'film'}: lighting needs a studio set and either 'studio' or 'daylight'`)
     try { effectsFor(q.effects); if (q.hour !== undefined) solarHour(q.hour) } catch (e) { errors.push(`${q.id ?? 'film'}: ${e.message}`) }
     if (q.exposure !== undefined && q.exposure !== 'auto' && !(Number.isFinite(q.exposure) && q.exposure > 0)) errors.push(`${q.id ?? 'film'}: exposure must be a positive gain or 'auto'`)
@@ -99,6 +101,7 @@ export async function check(path) {
     const safe = new Proxy(S, { get: (o, k) => { if (typeof k === 'string' && !(k in o) && !own.has(k) && k !== 'then') { own.add(k); if (/^[a-z]+$/.test(k) && Object.getOwnPropertyNames(Stage.prototype).some((m) => m.startsWith(k.slice(0, 3)))) once(warnings, `${s.id}: S.${k} is not there`) } return o[k] } }), own = new globalThis.Set()
     try {
       S.effects = {}
+      S.weather = undefined
       // The script receives a diagnostic proxy. Keep the simulation on the
       // underlying set, just like the Things allocated by this dry run.
       S.physics = Stage.prototype.physics.bind(S)
@@ -106,9 +109,19 @@ export async function check(path) {
       S.setupComplete = true
       if (typeof s.frame !== 'function') throw new Error('needs frame(S, t, k)')
       const seesAny = [], where = []
-      for (let i = -12; i <= Math.round(long * 12); i++) {
-        const t = i / 12; s.frame(safe, t, Math.max(0, t / long)); const c = S.cam
-        effectsFor(S.effects)
+      const progress = t => long > 0 ? Math.max(0, Math.min(1, t / long)) : 0
+      const perform = t => {
+        S.weatherTime = (s.startTime ?? 0) + t
+        S.live = t >= 0; S.speechTime = t
+        s.frame(safe, t, progress(t))
+        S.resolvedWeather = S.weatherAt()
+        effectsFor(S.resolvedWeather.effects, S.effects)
+      }
+      const count = Math.max(1, Math.round(long * S.fps))
+      for (let i = -S.fps; i < count; i++) {
+        const t = i / S.fps
+        perform(t)
+        const c = S.cam
         const aperture = S.aperture ?? film.aperture ?? 0
         if (!Number.isFinite(aperture) || aperture < 0) throw new Error(`aperture must be a nonnegative f-stop (${at(t)})`)
         if (S.focus !== undefined && !(Number.isFinite(S.focus) && S.focus > 0)) throw new Error(`focus must be a positive distance in metres (${at(t)})`)
@@ -149,8 +162,14 @@ export async function check(path) {
       }
       for (const q of S.things) for (const side of q.sides ?? []) if (!q.seen?.has(side)) once(warnings, `${s.id}: the picture on the ${side} of ${q.id} is never seen; turn the thing (turn: 'road' faces the street) or move the camera`)
       if (seesAny.length && seesAny.filter(Boolean).length < seesAny.length * 0.4) once(warnings, `${s.id}: actors and things are out of the picture most of the time`)
-      for (const [t, was] of where.filter((_, i) => i % 3 === 1)) { s.frame(safe, t, t / long); if (JSON.stringify([S.cam, [...S.actors.values()].map((a) => [a.x, a.z])]) !== was) { once(errors, `${s.id}: frame() gives another picture for the same t; work everything out from t, without counting up or Math.random`); break } }
-      for (const [n] of s.sfx?.({ cue: S.cue, long }) ?? []) if (!NOISES[n]) once(errors, `${s.id}: no noise called "${n}"; there are ${Object.keys(NOISES).join(', ')}`)
+      for (const [t, was] of where.filter((_, i) => i % 3 === 1)) {
+        perform(t)
+        if (JSON.stringify([S.cam, [...S.actors.values()].map((a) => [a.x, a.z])]) !== was) {
+          once(errors, `${s.id}: frame() gives another picture for the same t; work everything out from t, without counting up or Math.random`); break
+        }
+      }
+      checkedSounds(s.sfx?.({ cue:S.cue, long }))
+      checkedSounds(S.actionSounds?.values())
     } catch (e) { once(errors, `${s.id}: ${e.message}${/is not a function/.test(e.message) ? `. S can: ${Object.getOwnPropertyNames(Stage.prototype).filter((k) => !/_$|^constructor$/.test(k)).join(', ')}` : ''}`) }
   }
   if (total > 150) once(warnings, `the film is about ${total.toFixed(0)} s long; most stories want 45 to 80`)

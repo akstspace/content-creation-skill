@@ -70,6 +70,21 @@ test('live physics runs on integer ticks and can be sampled at 12, 24, 30, 48 or
   }
 })
 
+test('physics action sounds latch at first contact between rendered frames', async t => {
+  const sim = await setup(t,{floor:false,gravity:0}), S = sim.stage
+  box(sim,[0,0,0],[.025,3,3],{mode:'fixed'})
+  box(sim,[-2,0,0],[.12,.12,.12],{velocity:[90,0,0],linearDamping:0})
+  const times = []
+  sim.onImpact(event => {
+    times.push(event.time)
+    S.sfx('glass-tap',{key:'first',at:event.time})
+  })
+  S.live = true; S.speechTime = 0; sim.advance(0)
+  S.speechTime = 1/24; sim.advance(1/24)
+  assert.ok(times[0] > 0 && times[0] < S.speechTime)
+  assert.deepEqual([...S.actionSounds.values()], [['glass-tap',times[0],1]])
+})
+
 test('a fast object cannot tunnel through a thin wall; the impact has the expected normal and energy', async t => {
   const sim = await setup(t,{floor:false,gravity:0})
   const wall = box(sim,[0,0,0],[.025,3,3],{mode:'fixed'})

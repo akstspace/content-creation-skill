@@ -8,7 +8,8 @@ import { LIB, STUDIO, launch, open, serve, checkShaders } from './stage.mjs'
 import { captionDuration, online, speak, speechEnabled } from './voice.mjs'
 import { mediaTool } from './programs.mjs'
 import { load } from './load.mjs'
-import { music, sfx, writeWav, RATE } from './sound.mjs'
+import { music, writeWav, RATE } from './sound.mjs'
+import { checkedSounds, mixSounds, mixWeather, weatherGain } from './sound-cues.mjs'
 import { impactSound } from './impact-sound.mjs'
 import { articulation } from './articulation.mjs'
 import { clipRange, recording, inputOptions } from './recording.mjs'
@@ -58,6 +59,8 @@ for (const s of shots) {
   s.long = Math.max(s.min ?? 0, at + (s.tail ?? 0.45))
   elapsed += s.long
   s.frames = Math.max(1, Math.round(elapsed * FPS) - frames)
+  s.weatherGain = weatherGain(s.weatherSound ?? film.weatherSound)
+  if (!inspect && !flag('sheet')) s.sounds = checkedSounds(s.sfx?.({ cue:i => s.cues[i]?.at ?? 0, long:s.long }))
   frames += s.frames
 }
 console.log(shots.map((s) => `${s.id} ${s.long.toFixed(1)} s`).join(', '), '| total', (frames / FPS).toFixed(1), 's', `${W}x${H} @ ${FPS} fps`)
@@ -85,6 +88,7 @@ async function shoot(s) {
       S.setupComplete = true
       // Let the street fill, then run up to the start, so that whoever walks is already walking.
       const pre = Math.round(fps * (shot.preRoll ?? 1.5)), start = shot.startTime ?? 0
+      S.weatherTime = start - pre / fps
       shot.frame(S, -pre / fps, 0)
       if (!film.studio && shot.lockScene !== false) {
         const deadline = performance.now() + 15000
@@ -109,15 +113,21 @@ async function shoot(s) {
       if (!shot.keep && !film.studio) S.strike(shot)
       // Prime the reflection shadow atlas on the last rehearsal frame. An
       // extra step at the same position would brake the car and break stride.
-      for (let i = pre; i > 0; i--) { shot.frame(S, -i / fps, 0); S.step(i === 1 && film.wetness > 0, start - i / fps) }
+      for (let i = pre; i > 0; i--) { S.weatherTime = start - i / fps; shot.frame(S, -i / fps, 0); S.step(i === 1 && S.wetness > 0, S.weatherTime) }
       if (pre) S.simulation?.runtime?.rehearse(1/fps)
       if (!film.studio && shot.lockScene !== false) gt.lockScene?.()
       gt.resetExposure?.(shot.exposure ?? film.exposure)
+      if (shot.weatherSound ?? film.weatherSound) window.conditions = []
       window.take = (i, draw = true) => {
         S.live = true
         const t = S.speechTime = i / fps
         const c = cues.find((q) => t >= q.at && t < q.at + q.long)
-        shot.frame(S, t, t / long); S.say(c?.text ?? ''); S.step(draw, (shot.startTime ?? 0) + t)
+        S.weatherTime = start + t
+        shot.frame(S, t, long > 0 ? Math.min(1, t / long) : 0); S.say(c?.text ?? ''); S.step(draw, start + t)
+        if (window.conditions) {
+          const { rain, snow, hail, wind, gusts } = S.resolvedWeather
+          window.conditions.push({ rain, snow, hail, wind, gusts })
+        }
       }
     }, [s.id, FPS, s.cues.map(({ samples: _, ...c }) => c), s.long, film.studio ? 0.5 : 5, basename(file), film.characters, inspect])
     checkShaders(p)
@@ -158,6 +168,9 @@ async function shoot(s) {
     }
     checkShaders(p)
     s.impacts = await p.evaluate(() => window.S.simulation?.cues ?? [])
+    const actions = await p.evaluate(() => Array.from(window.S.actionSounds?.values() ?? []))
+    s.actions = checkedSounds(actions)
+    if (s.weatherGain) s.conditions = await p.evaluate(() => window.conditions)
     if (inspect) s.physics = await p.evaluate(() => window.physicsTrace)
     console.log(`${s.id} done`)
   } finally { await b.close() }
@@ -169,7 +182,7 @@ try {
 if (inspect) {
   const shot = shots[0]
   const cues = shot.cues.map(({ at, long, by }) => ({ at, long, by }))
-  writeFileSync(join(folder, 'frames.json'), JSON.stringify({ shot: shot.id, fps: FPS, size: [W,H], frames: selected, cues, physics:shot.physics, ...(shot.impacts?.length && { impacts:shot.impacts }) }, null, 2))
+  writeFileSync(join(folder, 'frames.json'), JSON.stringify({ shot: shot.id, fps: FPS, size: [W,H], frames: selected, cues, physics:shot.physics, ...(shot.impacts?.length && { impacts:shot.impacts }), ...(shot.actions.length && { actions:shot.actions }) }, null, 2))
   console.log(`${selected.length} frames in ${folder}`)
   process.exit()
 }
@@ -185,7 +198,8 @@ for (const s of shots) {
     for (let i = 0; i < v.length && o + i < n; i++) mix[o + i] += v[i] * 1.15
     for (let i = Math.max(0, o - 4000); i < Math.min(n, o + v.length + 6000); i++) duck[i] = 0.34
   }
-  for (const [name, at, gain = 1] of s.sfx?.({ cue: (i) => s.cues[i]?.at ?? 0, long: s.long }) ?? []) { const v = sfx(name), o = Math.round((start + at) * RATE); for (let i = 0; i < v.length && o + i < n; i++) if (o + i >= 0) mix[o + i] += v[i] * gain * 0.6 }
+  mixSounds(mix, start, [...s.sounds, ...s.actions])
+  if (s.weatherGain) mixWeather(mix, start, FPS, s.conditions, s.weatherGain)
   for (const cue of s.impacts ?? []) {
     const v = impactSound(cue, RATE), o = Math.round((start + cue.time) * RATE)
     for (let i = 0; i < v.length && o+i < n; i++) mix[o+i] += v[i] * cue.gain * .6

@@ -10,6 +10,8 @@ A 3D world, people, things and cameras for making films from a script, for peopl
 
 Mapped films and custom sets with `lighting:'daylight'` share [outdoor lighting defaults](kit/exterior.json). The clock defaults to 16.58 solar hours. Exposure follows the sun through dusk and night. Set `effects:{sunRotation:0}` for the geographic sun direction or `exposure:'auto'` to meter the opening frame. [Lighting controls](skills/story-3d-video/references/api.md#lighting-and-reflections) · [Test a new exterior](tools/exterior-review.mjs)
 
+Use `weather:'rainy'` on an outdoor shot. Add `weatherSound:.45` for matching ambience. Trigger local effects from actions with `S.sfx('door-latch')` or schedule them by time. Run `node kit/kit.mjs sfx step --json` to find footsteps and their lengths. [Weather and action sounds](skills/story-3d-video/references/weather.md) · [Sound library](kit/library/sfx/index.json)
+
 ```sh
 npm ci --ignore-scripts
 npx playwright install chromium --only-shell

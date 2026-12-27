@@ -29,7 +29,12 @@ export interface Lane { pts: number[]; w: number; side: number; cls: Cls; oneway
 export interface Spot { x: number; z: number; kind: string }
 
 /** `green` ones have plants at their foot, `door` marks the wall with the front door. */
-export interface Front { ax: number; az: number; bx: number; bz: number; nx: number; nz: number; l: number; street: number; green: boolean; door: boolean }
+export interface Front {
+  ax: number; az: number; bx: number; bz: number; nx: number; nz: number; l: number; street: number
+  green: boolean; door: boolean
+  /** Metres along the wall from A to the doorway, and wall height for service lines. */
+  entry?: number; height?: number
+}
 
 export interface PlaceInput {
   size: number; country: Country; left: boolean
@@ -250,6 +255,22 @@ export function furnish(p: PlaceInput) {
   for (const f of p.fronts) {
     if (!f.green || f.l < 4) continue
     const ux = (f.bx - f.ax) / f.l, uz = (f.bz - f.az) / f.l
+    // Narrow shared lanes have room for small groups of pots against the
+    // wall. Use the actual door bay, especially along a long row of screens.
+    if (p.country.region === 'kansai' && f.street < 5) {
+      const offset = Math.min(.74, Math.max(.56,f.street-2.02))
+      const from = f.entry === undefined && f.door ? .48*f.l : .67
+      for (let s = from; s < f.l-.35; s += .84) {
+        if (f.entry !== undefined && Math.abs(f.entry-s) < 1.35) continue
+        if (f.l > 8 && (s/3.6)%1 > .62) continue
+        const x = f.ax + ux*s + f.nx*offset, z = f.az + uz*s + f.nz*offset, r = H(x,z,11)
+        if (r > .82 || !free(x,z,ux,uz,.46,.39) || inTheWay(x,z,.23)) continue
+        const kind = r < .29 ? 'pot-olive' : r < .46 ? 'pot-fern' : r < .67 ? 'pot-flowers' : 'pot-hosta'
+        sure.add(kind,x,z,6.28*H(x,z,14), (kind === 'pot-olive' ? .64 : .74) + H(x,z,12)*.17,H(x,z,13))
+        post(x,z)
+      }
+      continue
+    }
     for (let s = f.door ? f.l * 0.55 : 0.9; s < f.l - 0.6; s += 1.15) {
       const x = f.ax + ux * s + f.nx * 0.6, z = f.az + uz * s + f.nz * 0.6, r = H(x, z, 11)
       if (r > 0.62 || !free(x, z, ux, uz, 0.9, 0.7) || inTheWay(x, z, 0.4)) continue
@@ -337,12 +358,29 @@ export function furnish(p: PlaceInput) {
     if (!l.built || l.bridge || l.cls < Cls.Secondary || l.cls > Cls.Minor || hash(l.key, 13) > lined) continue
     const s = hash(l.key, 14) < 0.5 ? 1 : -1
     let last: { x: number; z: number; ux: number; uz: number } | null = null
-    along(l.pts, 27, 6 + hash(l.key, 15) * 6, (x, z, ux, uz) => {
+    const lane = l.bare && p.country.region === 'kansai'
+    along(l.pts, lane ? 20 : 27, 6 + hash(l.key, 15) * 6, (x, z, ux, uz) => {
       const bay = !l.bare && inRoad(x - uz * (l.w / 2 + 0.5) * s, z + ux * (l.w / 2 + 0.5) * s), w = l.bare ? wallAt(x, z, -uz * s, ux * s, 1.6, 6.5) : 0, spots = l.bare ? (w ? [w - 0.35, w - 0.6] : [l.w / 2 + 0.6]) : [l.w / 2 + (bay ? 2.45 : 0.4), l.w / 2 + (bay ? 2.9 : 0.8)]
       for (const o of spots) {
         const px = x - uz * o * s, pz = z + ux * o * s
         if (!free(px, pz, ux, uz, 0.5, 0.5) || inTheWay(px, pz, 0.25) || p.nearJunction(x, z, 3.5)) continue
         sure.add('pole-wires', px, pz, yaw(uz * s, -ux * s), 1, 0.5); post(px, pz)
+        // A service drop can cross from an isolated pole even where a tile
+        // boundary prevents joining the next span. Anchor it to a real wall.
+        if (lane) {
+          const dx = uz*s, dz = -ux*s
+          let distance = 6, height = 0
+          for (const f of p.fronts) {
+            const facing = -f.nx*dx - f.nz*dz
+            if (facing < .65) continue
+            const t = ((x-f.ax)*f.nx + (z-f.az)*f.nz) / facing
+            if (t < 2 || t >= distance) continue
+            const along = ((x+t*dx-f.ax)*(f.bx-f.ax) + (z+t*dz-f.az)*(f.bz-f.az)) / f.l
+            if (along < .2 || along > f.l-.2) continue
+            distance = t; height = f.height ?? 0
+          }
+          if (height > 5.6) for (const h of [6.22,6.53]) p.cable([px,h,pz],[x+dx*distance,h-1.09,z+dz*distance],.38,.014)
+        }
         const here = { x: px, z: pz, ux, uz }
         if (last && Math.hypot(px - last.x, pz - last.z) < 60) for (const [off, y, r] of TIES) {
           const a = last, k = off * s

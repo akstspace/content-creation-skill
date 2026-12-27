@@ -1,5 +1,7 @@
-// Music and noises made from nothing, so that a film needs no licence for its sound.
+// Synthesized music and cues, plus the local sound effect library.
 import { writeFileSync } from 'node:fs'
+import { openSfxLibrary } from './sfx-library.mjs'
+export { MAX_SFX_SECONDS } from './sfx-library.mjs'
 export const RATE = 44100
 let seed = 7
 const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1
@@ -112,7 +114,7 @@ function rubberChirp() {
   })
 }
 
-export const NOISES = {
+const generators = {
   accelerate: () => motor('accelerate', 2.8, 2017),
   flyby: () => motor('flyby', 2.4, 3779),
   downshift: () => motor('downshift', 0.95, 6571),
@@ -122,7 +124,7 @@ export const NOISES = {
   scratch: () => { const o = hiss(0.42, (k) => (1 - k) * Math.abs(Math.sin(k * 14)) * 2.2, (k) => 0.7 - 0.5 * k); put(o, tone((t) => 900 - 1500 * t, 0.35), 0, 0.35); return o },
   dun: () => { const o = tone(98, 1.4, (k) => (1 - k) ** 2); put(o, tone(147, 1.2, (k) => (1 - k) ** 2), 0.02, 0.6); put(o, tone(104, 1.3, (k) => (1 - k) ** 2), 0, 0.5); return o },
 }
-export const sfx = (n) => { if (!NOISES[n]) throw new Error(`No noise called ${n}: ${Object.keys(NOISES)}`); return NOISES[n]() }
+export const { NOISES, sfx, isLoop, listSfx } = openSfxLibrary(RATE, generators)
 export function writeWav(file, v) {
   const b = Buffer.alloc(44 + v.length * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + v.length * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(RATE, 24); b.writeUInt32LE(RATE * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(v.length * 2, 40)
   for (let i = 0; i < v.length; i++) b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, Math.tanh(v[i]))) * 32000), 44 + i * 2)

@@ -3,6 +3,7 @@ import { BREEZE } from '../meshes/trees/wind'
 import { OPENINGS, ROOM_KINDS, SHOPS, open } from '../textures/openings'
 import { SURF_GLSL, layer, surf } from '../textures/surfaces'
 import { LAMP_GLSL, env } from './materials'
+import { ridges, RIDGES } from './ridges'
 
 /**
  * One material for every building. The geometry only says "this wall is 14 m long, 4 bays by 5 floors, brick, window 7";
@@ -36,7 +37,8 @@ const HEAD = /* glsl */ `
   uniform sampler2D uNoise, uOpenT; uniform sampler2DArray uOpen, uShops, uRooms;
   /** Width, height in metres and share of glass of an opening */
   vec4 openA(int l) { return texelFetch(uOpenT, ivec2(l, 0), 0); }
-  uniform float uNight, uGrime, uWetness; uniform vec3 uHorizon, uZenith, uSunDir, uSunCol;
+  uniform float uNight, uGrime, uWetness, uSnowCover; uniform vec3 uHorizon, uZenith, uSunDir, uSunCol;
+  ${RIDGES}
   varying vec2 vFac; varying vec3 vPos, vNw; varying float vHigh;
   flat varying vec4 vLen, vA, vB, vE;
   float hash1(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -387,6 +389,12 @@ const PAINT = /* glsl */ `
       base *= 1. - film * (.21 + .27 * gRough);
       gRough = mix(gRough, min(gRough, .18 + .19 * drip.y), film);
     }
+    if (uSnowCover > 0. && Nw.y > .22 && gGlass == 0.) {
+      vec2 flurry = texture2D(uNoise, vPos.xz * .19 + seed).ga - .5;
+      float cover = uSnowCover * smoothstep(.89 - .46*uSnowCover, 1.02, Nw.y + .42*flurry.x);
+      base = mix(base, vec3(.76,.8,.86) * (1. + .14*flurry.y), cover);
+      gMetal *= 1. - cover; gRough = mix(gRough, .9, cover);
+    }
     gRough = clamp(gRough, .04, 1.);
     diffuseColor.rgb = base;
   }`
@@ -396,7 +404,7 @@ const lights = THREE.ShaderChunk.lights_fragment_begin.replace(/getSunLightInfo\
 
 export const facade = new THREE.MeshStandardMaterial({ vertexColors: true })
 facade.onBeforeCompile = (s) => {
-  Object.assign(s.uniforms, env, surf, open, { uGrime: grime })
+  Object.assign(s.uniforms, env, surf, open, { uGrime: grime, uRidges:ridges })
   s.vertexShader = s.vertexShader
     .replace('#include <common>', `#include <common>
       ${BREEZE}
@@ -424,7 +432,8 @@ facade.onBeforeCompile = (s) => {
     .replace('#include <opaque_fragment>', `gl_FragColor = vec4(outgoingLight, 1.);
       #ifdef USE_FOG
         float dist = length(vViewPosition), up = (vPos.y - cameraPosition.y) / max(dist, .001);
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, skyGradient(up), smoothstep(fogNear, fogFar, dist));
+        vec3 backdrop = distantLand(skyGradient(up), normalize(vPos - cameraPosition));
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, backdrop, smoothstep(fogNear, fogFar, dist));
       #endif`)
 }
 facade.customProgramCacheKey = () => 'facade'

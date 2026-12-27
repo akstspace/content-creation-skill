@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { countryFor } from '../src/world/looks'
+import { countryAt } from '../src/world/looks/regions'
 import { BARE } from '../src/world/looks/shared'
 import { BOAT_SIZE, VEHICLES } from '../src/meshes/ids'
 import { furnish, type Lane } from '../src/world/place'
@@ -82,6 +83,24 @@ test('short edges merge with a perpendicular water normal, but longer bends keep
   const boats = moor(cells, [waterEdge(20, 40, 32, 40, 1), waterEdge(32, 40, 44, 39, 1)])
   expect(boats).toHaveLength(2)
   expect(boats[0].yaw).not.toEqual(boats[1].yaw)
+})
+
+test('Kansai lane pots respect the door bay; service drops stop at tall opposing walls', () => {
+  const size = 100, country = countryAt(35.003,135.775)
+  for (const height of [3,8]) {
+    const cells = new Raster(size), ends:number[][] = []
+    cells.d.fill(Cell.Open)
+    const placed = furnish({ size, cells, country, edges:[], spots:[], left:true,
+      lanes:[{pts:[10,50,26,50], key:11, w:4.2, side:0, bare:true, cls:Cls.Minor, oneway:0, bridge:0, built:true}],
+      fronts:[{ax:10,az:47,bx:26,bz:47,l:16,nx:0,nz:1,street:3,green:true,door:true,entry:5,height}],
+      upkeep:upkeepAt('jp','jp',35,135), junctions:[], nearJunction:()=>false, cable:(_,end)=>ends.push(end), bay(){},
+      hash:(_a,_b,k)=>k===14 ? .2 : .4 })
+    const pots=placed.find(p=>p.id.startsWith('pot-'))!.list
+    expect(pots.length).toBeGreaterThan(5)
+    for (let i=0;i<pots.length;i+=5) expect(Math.abs(pots[i]-15)).toBeGreaterThan(1.34)
+    expect(ends).toHaveLength(height>5.6 ? 2 : 0)
+    for (const [,y,z] of ends) { expect(z).toBeCloseTo(47); expect(y).toBeLessThan(height) }
+  }
 })
 
 /** Two streets that cross in a wide open space, with houses only along part of one of them. */

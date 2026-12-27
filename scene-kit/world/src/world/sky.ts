@@ -4,6 +4,7 @@ import { DEG } from '../geo'
 import { baseUrl } from '../textures/surfaces'
 import { texture } from '../textures/load'
 import { env } from './materials'
+import { ridges, RIDGES } from './ridges'
 import { effectValue, type Effects } from '../effects/controls'
 
 // Decode the swatches once. Interpolate radiance in linear light; `night` also
@@ -35,7 +36,8 @@ export function sunDirection(lat: number, hour: number, out = new THREE.Vector3(
 const DOME = /* glsl */ `
   uniform vec3 uHorizon, uZenith, uSunDir, uSunCol;
   uniform float uNight, uTime, uForEnv, uOvercast, uDaylight, uTwilight;
-  uniform sampler2D uClouds;
+  uniform sampler2D uClouds, uNoise;
+  ${RIDGES}
   varying vec3 vD;
   void main() {
     vec3 d = normalize(vD); float h = max(d.y, 0.);
@@ -83,6 +85,7 @@ const DOME = /* glsl */ `
       float halo = s24 * s8 * s4 + .19 * s4 * s2 * s;
       c = mix(c, vec3(dot(c, vec3(.2126, .7152, .0722))), (.24 - .14 * highSun) * (1. - uNight));
       c *= 1. + (1. - uNight) * (.6 + 4.2 * halo * clear * uDaylight);
+      c = distantLand(c, d);
     } else {
       // As a light source: a camera set to daylight sees the blue of the sky much paler than it is ...
       c = mix(c, vec3(dot(c, vec3(.2126, .7152, .0722))) * vec3(1.03, 1., .95), .45);
@@ -153,7 +156,7 @@ export class Sky {
       new THREE.SphereGeometry(1, 40, 24),
       new THREE.ShaderMaterial({
         uniforms: {
-          ...env, uSunDir: { value: this.solar }, uSunCol: { value: this.solarColor },
+          ...env, uRidges:ridges, uSunDir: { value: this.solar }, uSunCol: { value: this.solarColor },
           uDaylight: this.daylight, uTwilight: this.twilight, uForEnv: this.forEnv, uOvercast: this.overcast,
           uClouds: { value: texture(baseUrl('clouds'), { srgb: false, repeat: true }) },
         } as never, side: THREE.BackSide, depthWrite: false, depthTest: false,
@@ -259,7 +262,9 @@ export class Sky {
         // Keep the horizon, fog and cloud deck on the same exposure curve.
         const horizon = env.uHorizon.value
         const greyY = horizon.r * .2126 + horizon.g * .7152 + horizon.b * .0722
-        this.grey.setRGB(.87, .96, 1.04).multiplyScalar(greyY * .69)
+        // Light scattered from a thick cloud deck is cooler than the low
+        // direct beam. Keep the warm authored daylight grade independent.
+        this.grey.setRGB(.72, .94, 1.22).multiplyScalar(greyY * .62)
         horizon.lerp(this.grey, cover)
         this.grey.copy(horizon).multiplyScalar(lerp(.45, 2.45, this.daylight.value))
         env.uZenith.value.lerp(this.grey, cover)

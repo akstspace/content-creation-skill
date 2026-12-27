@@ -52,6 +52,7 @@ export async function pose({ S, gt }) {
   // startTime; frame callbacks use shot-relative time, including the scout.
   const { film, fps } = S, preRoll = film.preRoll ?? 1.5, startTime = film.startTime ?? 0
   const pre = Math.round(fps * preRoll), settle = fps * (film.studio ? .5 : 5)
+  S.weatherTime = startTime - pre / fps
   film.frame(S, -pre / fps, 0)
   const camera = { ...S.cam }
   if (!Object.values(camera).every(Number.isFinite)) throw new Error('Non-finite camera')
@@ -88,13 +89,14 @@ export async function pose({ S, gt }) {
   }
   if (!film.studio && !film.keep) S.strike(film)
   for (let i = pre; i; i--) {
+    S.weatherTime = startTime - i / fps
     film.frame(S, -i / fps, 0)
-    step(i === 1 && film.wetness > 0, startTime - i / fps)
+    step(i === 1 && (S.wetness ?? film.wetness) > 0, startTime - i / fps)
   }
   if (pre) S.simulation?.runtime?.rehearse(1 / fps)
   if (!film.studio && !gt.lockScene()) throw new Error('Could not lock scene')
   gt.resetExposure(film.exposure)
-  S.live = true; S.speechTime = 0
+  S.live = true; S.speechTime = 0; S.weatherTime = startTime
   film.frame(S, 0, 0)
   S.say('')
   step(true, startTime)
@@ -103,6 +105,7 @@ export async function pose({ S, gt }) {
     traffic: film.traffic, crowd: film.crowd, clearCrowd: film.clearCrowd, animals: film.animals,
     hour: S.hour ?? film.hour ?? 9.5, exposure: S.resolvedLighting?.exposure ?? film.exposure,
     effects: S.resolvedLighting?.effects ?? { ...film.effects, ...S.effects },
+    weather: film.weather !== undefined || S.weather !== undefined ? S.resolvedWeather : undefined,
     wetness: S.wetness, wind: S.wind, details, map: film.studio ? undefined : world.status }
 }
 

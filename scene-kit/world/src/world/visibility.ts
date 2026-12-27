@@ -60,7 +60,8 @@ export function copyBounds(g: THREE.BufferGeometry) {
   if (sway) {
     let reach = 0, card = false
     for (let i=0;i<sway.count;i++) {
-      reach = Math.max(reach, 2.4*sway.getY(i) + 3.8*(sway.getZ(i)+sway.getW(i)))
+      // Include the gust front and crosswind at their simultaneous maxima.
+      reach = Math.max(reach, 3.2*sway.getY(i) + 4.7*(sway.getZ(i)+sway.getW(i)))
       if (mat.getX(i)>255.5) card=true
     }
     if (card) {

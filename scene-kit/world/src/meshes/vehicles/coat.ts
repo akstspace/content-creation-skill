@@ -302,6 +302,11 @@ const LOOK = /* glsl */ `
       }
     }
   }
+  if (uSnowCover > 0. && lacquer && vOp.y > .48) {
+    float snow = uSnowCover * smoothstep(.91 - .4*uSnowCover, 1.02, vOn.y + .22*(grit.b-.5));
+    cb = mix(cb, vec3(.77,.8,.86) * (.91 + .14*grit.g), snow);
+    cMetal *= 1. - snow; cCoat *= 1. - snow; cRough = mix(cRough, .89, snow);
+  }
   diffuseColor = vec4(cb, cAlpha);`
 
 coat.onBeforeCompile = (s, gl) => {
@@ -334,6 +339,7 @@ coat.onBeforeCompile = (s, gl) => {
       #endif`)
   s.fragmentShader = s.fragmentShader
     .replace('#include <common>', `#include <common>\n${SURF_GLSL}\n${PRINT_GLSL}\nuniform float uNight, uTown, uExteriorCoat, uWetness; uniform vec3 uHorizon, uZenith, uSunDir, uSunCol; uniform sampler2D uNoise; varying vec4 vSurf; varying vec3 vOp, vOn, vPaint; varying float vShade; flat varying vec4 vPose;
+      uniform float uSnowCover;
       ${REST}
       vec2 kitUv() {
         #ifdef MOVING

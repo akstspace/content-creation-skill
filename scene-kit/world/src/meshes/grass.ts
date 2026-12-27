@@ -73,9 +73,10 @@ function material(eye: { value: THREE.Vector2 }, ring: (typeof RINGS)[number]) {
         vec2 across = vec2(cos(spot.z), sin(spot.z)), front = vec2(-across.y, across.x);
         vec2 flow = breeze(spot.xy);
         // Fine ripples on top of the same gust moving the branches overhead.
-        float ripple = texture2D(uNoise, spot.xy * .09 - uTime * vec2(.0866, .05)).g - .5;
-        vec2 wind = flow * .42 + uWind * vec2(.866, .5) * (.52 * ripple + .06 * sin(uTime * 5. - spot.x * 7. - spot.y * 5.));
-        float gust = dot(wind, vec2(.866, .5));
+        vec2 travel = uWindDirection == 120. ? vec2(.866, .5) : windAlong();
+        float ripple = texture2D(uNoise, spot.xy * .09 - uTime * (uWindDirection == 120. ? vec2(.0866, .05) : travel * .1)).g - .5;
+        vec2 wind = flow * .42 + uWind * travel * (.52 * ripple + .06 * sin(uTime * 5. - spot.x * 7. - spot.y * 5.));
+        float gust = dot(wind, travel);
         vec2 bow = front * look.w + wind;
         vec3 objectNormal = normalize(vec3(bow.x * .18, 1., bow.y * .18));
         // The same broad light, dark and dry patches as on the ground (world/materials.ts)

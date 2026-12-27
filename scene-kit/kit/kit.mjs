@@ -20,6 +20,7 @@ Look for things
   place <street, city>       latitude,longitude for a film's \`place\`
   scout <latitude,longitude> pictures of a street with metres on them, where its pavements are, who walks there    --out scout.jpg
   people <place|country>     who walks there, for S.actor({ like })    --month 1-12
+  sfx [filter]               local sound effects by name, category or description    --json
   voices                     speech is off by default; list installed online providers
 
 Characters: the same person in every shot and every film
@@ -106,6 +107,10 @@ const DO = {
     const { isoAt } = await import('./library/who.mjs'); let where = words.join(' ') || stop('Which country? Two letters, or latitude,longitude'); const at = /^(-?[\d.]+),\s*(-?[\d.]+)$/.exec(where), month = Number(opts.month ?? 6) - 1
     if (!at && !/^[a-z]{2}$/i.test(where)) stop('Give two letters such as jp, or latitude,longitude from: kit place'); const l = castFor(at ? { code: isoAt(+at[1], +at[2]), lat: +at[1], lon: +at[2], month } : { code: where })
     const n = [...new Set(l.map((m) => `${m.head}/${m.wear}`))]; say(n, `${n.join('\n')}\n\nS.actor('anna', { like: '${n[0]}' })   ·   somebody of your own instead: kit character new anna`) },
+  async sfx() {
+    const { listSfx } = await import('./sound.mjs'), rows = listSfx(words.join(' '))
+    say(rows, rows.map(q => `${q.id.padEnd(28)} ${q.category} · ${q.duration} s · ${q.loop ? 'loop' : 'one-shot'} · ${q.description}`).join('\n') || 'No matching sound effects. Try: kit sfx')
+  },
   async voices() {
     const { SERVICES, installed } = await import('./voice.mjs')
     const online = Object.keys(SERVICES).filter(installed).map(service => {

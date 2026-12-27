@@ -3,6 +3,7 @@ import { expect, it } from 'vitest'
 import { open } from '../src/textures/openings'
 import { facade, grime } from '../src/world/facade'
 import { env } from '../src/world/materials'
+import { ridges } from '../src/world/ridges'
 
 function patched() {
   const shader = { ...THREE.ShaderLib.standard, uniforms: {} } as Parameters<typeof facade.onBeforeCompile>[0]
@@ -53,5 +54,7 @@ it('uses the glazed area, shared weather and camera height for daylight, reflect
   expect(frag).toContain('aperture = openA(layer).z')
   expect(frag).toContain('skyGradient(r.y)')
   expect(frag).toContain('vPos.y - cameraPosition.y')
-  expect(frag).toContain('skyGradient(up), smoothstep(fogNear, fogFar, dist)')
+  expect(uniforms.uRidges).toBe(ridges)
+  expect(frag).toContain('distantLand(skyGradient(up), normalize(vPos - cameraPosition))')
+  expect(frag).toContain('backdrop, smoothstep(fogNear, fogFar, dist)')
 })

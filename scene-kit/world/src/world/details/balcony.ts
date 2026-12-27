@@ -105,6 +105,7 @@ export function balconies(t: Site) {
   const slab: Paint = code === 'in' || hood === 'flats' ? wallOf([0.42, 0.41, 0.38], p.surface('concrete')) : st.stone
   for (const f of t.fronts) {
     if (f.grade === 0 && hood !== 'flats') continue
+    if (f.machiya && t.region === 'jp-ky') continue
     const { l } = f.q, first = f.b.ground > 0 ? 0 : 1, n = f.b.floors, put = (s0: number, s1: number, k: number, b: Balcony) => {
       const y = f.floor(k) + 0.03
       s0 = Math.max(0.12, s0); s1 = Math.min(l - 0.12, s1)

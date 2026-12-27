@@ -8,6 +8,12 @@ import { machiya } from './machiya'
 /** Big things on a front that only some places have. They hide windows, so they come before those. */
 export function local(t: Site) {
   const { p, region } = t, f = t.main, { code, hood } = p
+  if (region === 'jp-ky' && hood === 'old' && !p.min) {
+    // Corner houses can have windows on two lanes, with the entrance on just one.
+    for (const side of t.fronts) if (side !== f && !side.bent && !side.office && side.q.run.street < 6 && spare(t)) {
+      on(t, side); machiya(t, side)
+    }
+  }
   if (!f || p.kind < 0 || p.min > 0.5 || f.office || f.bent) return
   on(t, f)
   if (code === 'jp' && machiya(t, f)) return

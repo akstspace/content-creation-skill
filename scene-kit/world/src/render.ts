@@ -6,6 +6,7 @@ import { AO, AO_BLUR } from './effects/occlusion'
 import { BLOOM_DOWN, BLOOM_UP, BLOOM_COMPOSITE } from './effects/bloom'
 import { VOLUME } from './effects/volume'
 import { FOG } from './effects/fog'
+import type { Precipitation } from './effects/precipitation'
 import { GRADE, GRADE_CONSTANTS } from './effects/grade'
 import { GRAIN, FIXED_OVERLAY } from './effects/grain'
 
@@ -34,6 +35,12 @@ const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(positio
 const pass = (uniforms: Record<string, THREE.IUniform>, fragmentShader: string, more: THREE.ShaderMaterialParameters = {}) =>
   new THREE.ShaderMaterial({ uniforms, vertexShader: VS, fragmentShader, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false, ...more })
 const u = <T>(value: T) => ({ value })
+
+/** Optional GPU resources must not consume the simulation's seeded randomness. */
+export function renderCache<T>(build: () => T): T {
+  const cache = (Math.random as {renderCache?: (fn:()=>T)=>T}).renderCache
+  return cache ? cache(build) : build()
+}
 
 const DEPTH = /* glsl */ `
   uniform sampler2D tDepth; uniform vec2 uClip, uK;
@@ -89,9 +96,11 @@ export class Pipeline {
     tSeen: u<THREE.Texture | null>(null), tMap: u<THREE.Texture | null>(null), tAo: u<THREE.Texture | null>(null), tGlow: u<THREE.Texture | null>(null), tRays: u<THREE.Texture | null>(null),
     ...this.atmosphere, ...fx, uStudio: this.ao.uniforms.uStudio, uHorizon: env.uHorizon, uWeatherTime: env.uTime, uGrainTime: env.uTime,
     tGrade: u<THREE.Texture | null>(null), tOverlay: u<THREE.Texture | null>(null),
+    tWeather: u<THREE.Texture | null>(null), uPrecipitation: u(false),
     uOn: u(new THREE.Vector3()), uPx: u(new THREE.Vector2()), uSharp: u(0),
   }, /* glsl */ `
     uniform sampler2D tMap, tAo, tGlow, tRays, tSeen, tGrade, tOverlay; uniform vec3 uOn, uSunCol; uniform float uNight, uSharp, uExposure, uAoStrength, uBloomStrength; uniform vec2 uPx; varying vec2 vUv;
+    uniform sampler2D tWeather; uniform bool uPrecipitation;
     ${DEPTH}
     ${LENS}
 ${FOG}
@@ -112,6 +121,10 @@ ${BLOOM_COMPOSITE}
         c *= mix(vec3(a), vec3(1.), .12 * vec3(1.15, 1., .85));
       }
       if (uFogDensity > 0.) c = applyFog(c, viewAt(vUv));
+      if (uPrecipitation) {
+        vec4 drops = texture2D(tWeather, vUv);
+        c = c * (1. - drops.a) + drops.rgb;
+      }
       if (uOn.z > 0.) c += texture2D(tRays, vUv).rgb;
       if (uOn.y > 0.) c = bloomLight(c, texture2D(tGlow, vUv).rgb, uNight, uBloomStrength);
       c *= 1. + uNight * 1.3; // eyes adapt after dark
@@ -137,8 +150,7 @@ ${BLOOM_COMPOSITE}
     this.ao.uniforms.uStudio.value = studio
     this.quad.frustumCulled = false
     if (film && gl.extensions.has('EXT_color_buffer_float')) {
-      const {renderCache} = Math.random as {renderCache?: (build:typeof filmLayers)=>ReturnType<typeof filmLayers>}
-      const cache = this.cache = renderCache ? renderCache(filmLayers) : filmLayers()
+      const cache = this.cache = renderCache(filmLayers)
       this.last.defines.FILM_LAYERS = 1
       this.last.uniforms.tGrade.value = cache.grade.texture
       this.last.uniforms.tOverlay.value = cache.overlay.texture
@@ -186,7 +198,7 @@ ${BLOOM_COMPOSITE}
   }
 
   private toSun = new THREE.Vector3()
-  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, tier: Tier, sharp = 0, captureReady = false) {
+  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, tier: Tier, sharp = 0, captureReady = false, rain?: Precipitation) {
     const { gl } = this
     this.fit(tier)
     gl.setRenderTarget(this.main)
@@ -230,9 +242,9 @@ ${BLOOM_COMPOSITE}
       this.draw(this.meter, b)
       this.seen = [b, a]
     }
-    let rays = 0
-    if (tier.shafts && fx.uVolume.value > 0 && fx.uFogDensity.value > 0) {
-      let n = 0
+    const shafts = tier.shafts && fx.uVolume.value > 0 && fx.uFogDensity.value > 0
+    let rays = 0, n = 0
+    if (shafts || rain) {
       scene.traverseVisible(o => {
         const lamp = o as THREE.PointLight
         if (n >= this.beams.length || !lamp.isPointLight || lamp.intensity <= 0 || !camera.layers.test(lamp.layers)) return
@@ -240,6 +252,8 @@ ${BLOOM_COMPOSITE}
         this.beams[n].set(m[12], m[13], m[14], lamp.distance || 30)
         this.colours[n++].copy(lamp.color).multiplyScalar(lamp.intensity)
       })
+    }
+    if (shafts) {
       this.shaft.uniforms.uBeamCount.value = n
       const s = this.toSun.copy(env.uSunDir.value).transformDirection(camera.matrixWorldInverse)
       this.sunUv.value.set(0, 0, 0)
@@ -267,6 +281,8 @@ ${BLOOM_COMPOSITE}
       cache.dirty = false
     }
     l.uLens.value.set(this.focus, blurRadius(this.focus, this.aperture, k, h))
+    l.tWeather.value = rain ? renderCache(() => rain.draw(gl, camera, this.main.depthTexture!, l.uLens.value, this.beams, this.colours, n)) : null
+    l.uPrecipitation.value = !!l.tWeather.value
     l.tMap.value = this.main.texture; l.tAo.value = this.occ[0].texture; l.tGlow.value = this.glow[0].texture; l.tRays.value = this.rays.texture; l.tSeen.value = this.seen[0].texture
     l.uOn.value.set(ao ? 1 : 0, bloom ? 1 : 0, rays); l.uPx.value.set(1 / w, 1 / h); l.uSharp.value = sharp
     this.draw(this.last, null)
