@@ -2,7 +2,7 @@
 
 ## Direct the weather
 
-Mapped streets and custom sets with `lighting:'daylight'` accept `weather` on the film, a shot and `S.weather` in `frame`. Use a preset string or an object. A new preset replaces the previous weather; a partial object changes just the named fields. Set `S.weather = undefined` to release frame overrides. The closed studio keeps its indoor lighting and ignores outdoor presets.
+Set `weather` on the film or shot and assign `S.weather` in `frame`. Use a preset string or an object. A new preset replaces the previous weather; a partial object changes just the named fields. Set `S.weather = undefined` to release frame overrides. Mapped streets and custom sets with `lighting:'daylight'` use outdoor presets. A closed studio ignores those presets but still applies explicit `weather.wetness` and `weather.wind`, for example `weather:{wetness:.4, wind:0}`.
 
 | Preset | What to look for |
 | --- | --- |
@@ -28,10 +28,10 @@ Mapped streets and custom sets with `lighting:'daylight'` accept `weather` on th
 
 - `rain`, `hail`, `snow`, `snowCover`, `gusts`, `overcast`, `waterRain` and `wetness` range from 0 to 1. `wind` ranges from 0 to 2. `windDirection` is the direction **towards** which air moves, in degrees clockwise from world −Z (north on maps); 90 is east. `seed` is an unsigned 32-bit integer. Use the same `seed` and continuous `startTime` across related shots.
 - `fogDensity` is extinction per metre. `groundY` is the ground plane height in world metres. Inspect elevated roads, bridges and sheltered angles: a single ground plane cannot model every overhang, drainage path or interior. Snow cover is a shading effect. It does not change collision geometry. Use explicit `snowCover` or `wetness` to keep residue as precipitation stops.
-- Existing `wind` and `wetness` fields take priority at their level. `S.wind` and `S.wetness` are absolute overrides; assigning `undefined` releases them. Explicit `effects` fields, including zeros, take precedence over weather defaults. `S.resolvedWeather` reports conditions after each step.
+- To read conditions before a draw, use `S.weatherAt().wetness` or `S.weatherAt().wind` after assigning any frame overrides. `S.resolvedWeather` reports conditions from the last step. Explicit `effects` fields, including zeros, take precedence over weather defaults.
 - A precipitation ramp keeps the shot's cloud cover while it rains or snows. With no starting cloud or precipitation setting, a frame-only shower uses `.8` overcast. Set `overcast` explicitly to direct a sky transition; each change rebuilds the environment map.
 - Steady presets sample wind at absolute time. Animated wind speed and direction are integrated on each simulation tick. Use `kit frames` to review those changes: it steps through the intervening frames even when saving only a few. A direct jump to a later time cannot recover an arbitrary scripted wind history.
-- The old controls still work independently. For a wet street after a shower, use `weather:'cloudy', wetness:.85`. For a dry gust use `weather:'windy'`. A bare studio shadow receiver has no physical surface: supply textured paving for a courtyard. Check the first frame after each cut, then consecutive frames. Run `node tools/weather-stage-review.mjs out/weather-study` from the kit for a fixed-camera test.
+- For a wet street after a shower, use `weather:{preset:'cloudy', wetness:.85}`. For a dry gust use `weather:'windy'`. A bare studio shadow receiver has no physical surface: supply textured paving for a courtyard. Check the first frame after each cut, then consecutive frames. Run `node tools/weather-stage-review.mjs out/weather-study` from the kit for a fixed-camera test.
 
 ## Trigger a sound from the action
 

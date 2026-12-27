@@ -44,7 +44,7 @@ test('physics validates options in the dry run without a renderer or WASM', () =
 test('studio bodies inherit wetness and an explicit dry solver still wins', async t => {
   for (const [options, expected] of [[{},.68], [{ wetness:0 },1]]) {
     const sim = await setup(t, options)
-    sim.stage.wetness = 1
+    sim.stage.weather = {wetness:1}
     const prop = box(sim,[0,1,0],[1,1,1],{ friction:.8,material:'wood' })
     sim.advance(0)
     near(prop.colliders[0].friction(), .8*expected)
@@ -164,7 +164,7 @@ test('a scripted vehicle advances the cabin once across a fractional-frame relea
   const samples = [], dt = 1/24
   const car = Object.assign(Object.create(Thing.prototype), {
     set:stage,id:'sedan',show:true,scale:1,up:0,turn:0,heading:0,group:new T.Group(),
-    rig:{step:(...args)=>samples.push(args)},
+    rig:{geometry:new T.BufferGeometry(),step:(...args)=>samples.push(args)},
   })
   stage.scene.add(car.group)
   const body = sim.body(car,{mode:'kinematic',linearDamping:0})

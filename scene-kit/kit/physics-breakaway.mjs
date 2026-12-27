@@ -73,8 +73,8 @@ export function unfasten(rt) {
 
 export function restoreBounce(rt,predicted) {
   if (!predicted) return
-  for (const h of predicted.keys()) for (const c of h.colliders) {
-    c.setRestitution(h.spec.restitution)
+  for (const h of predicted.keys()) for (const [i,c] of h.colliders.entries()) {
+    c.setRestitution(h.surfaces[i].restitution)
     c.setRestitutionCombineRule(rt.R.CoefficientCombineRule.Average)
   }
 }

@@ -46,6 +46,19 @@ export function swellHeight(x: number, z: number) {
   return height
 }
 
+/** Sample a solver substep before drawing the next frame. Leave the wave
+ * clock untouched so the number of hulls or buoyancy probes has no effect. */
+export function waveOffset(x:number, z:number, time:number, rough:number) {
+  const dt = time - previous
+  const at = dt >= 0 && dt < .5 ? phase + dt * speed : time * speed
+  let displacement = 0
+  for (const {k,turn,start,frequency,height} of trains) {
+    const along = x * Math.cos(angle+turn) + z * Math.sin(angle+turn)
+    displacement += height * Math.sin(k*along + start - frequency*at)
+  }
+  return displacement * swellUniforms.uWaveStrength.value * (.075 + .925*rough)
+}
+
 // xy is the exact gradient of height z. Use the same trains for lighting,
 // displacement and mooring motion. The camera never enters the phase.
 export const SWELL = /* glsl */ `

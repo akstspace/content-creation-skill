@@ -19,7 +19,7 @@ try {
   await p.evaluate(async library => {
     const { Set } = await import('/kit/director.mjs')
     const S = new Set({ studio: 0xc9d2d6, lighting: 'daylight', hour: 11.25, captions: false,
-      wind: 0, effects: { grain: 0, fogDensity: 0 } }, 24, library)
+      physics: false, weather: { wind: 0 }, effects: { grain: 0, fogDensity: 0 } }, 24, library)
     await S.start()
     // Static props, no physics or occupants. Keep each subject in its own column.
     S.put('lamp-paris', -.25, 3.1, { scale: .8 })
@@ -33,7 +33,7 @@ try {
     const ctx = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d', { willReadFrequently: true })
     let dry
     window.capture = stage => {
-      S.wetness = stage === 'wet' ? 1 : 0
+      S.weather = { wetness: stage === 'wet' ? 1 : 0 }
       S.step(true, 0)
       if (gt.renderer.getContext().isContextLost()) throw new Error('WebGL context lost')
       ctx.drawImage(gt.renderer.domElement, 0, 0, w, h)

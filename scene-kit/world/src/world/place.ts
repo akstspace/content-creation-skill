@@ -260,12 +260,18 @@ export function furnish(p: PlaceInput) {
     if (p.country.region === 'kansai' && f.street < 5) {
       const offset = Math.min(.74, Math.max(.56,f.street-2.02))
       const from = f.entry === undefined && f.door ? .48*f.l : .67
+      let previous = ''
       for (let s = from; s < f.l-.35; s += .84) {
         if (f.entry !== undefined && Math.abs(f.entry-s) < 1.35) continue
         if (f.l > 8 && (s/3.6)%1 > .62) continue
         const x = f.ax + ux*s + f.nx*offset, z = f.az + uz*s + f.nz*offset, r = H(x,z,11)
         if (r > .82 || !free(x,z,ux,uz,.46,.39) || inTheWay(x,z,.23)) continue
-        const kind = r < .29 ? 'pot-olive' : r < .46 ? 'pot-fern' : r < .67 ? 'pot-flowers' : 'pot-hosta'
+        // Keep the accepted locations, but mix heights and silhouettes
+        // along one garden. Use a separate draw for species and placement.
+        const variety = H(z,x,387)
+        let kind = variety < .27 ? 'pot-olive' : variety < .54 ? 'pot-fern' : variety < .72 ? 'pot-flowers' : 'pot-hosta'
+        if (kind === previous) kind = kind === 'pot-olive' ? 'pot-hosta' : kind === 'pot-fern' ? 'pot-cypress' : 'pot-olive'
+        previous = kind
         sure.add(kind,x,z,6.28*H(x,z,14), (kind === 'pot-olive' ? .64 : .74) + H(x,z,12)*.17,H(x,z,13))
         post(x,z)
       }

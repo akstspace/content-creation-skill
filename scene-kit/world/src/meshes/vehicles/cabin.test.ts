@@ -9,6 +9,17 @@ import { Traffic } from '../../world/traffic'
 
 const count = (mask: ArrayLike<number>) => Array.from(mask).reduce((sum, word) => sum + word.toString(2).replaceAll('0', '').length, 0)
 
+test('physics tyre commands reach the steering rack and brake lights during a skid',()=>{
+  const rig = scriptedCar(vehicle('sedan').near,.35,true)!
+  rig.step(.3,-.03,1/24,{steer:.22,brake:.7})
+  const drive = rig.geometry.attributes.drive
+  expect(drive.getW(0)).toBeCloseTo(.22)
+  expect(drive.getY(0)).toBeCloseTo(.7)
+  rig.step(.2,.07,1/24,{steer:0,brake:0})
+  expect(drive.getW(0)).toBe(0)
+  expect(drive.getY(0)).toBe(0)
+})
+
 test.each(['sedan', 'taxi-gb', 'truck-box', 'delivery-us', 'bus-gb', 'school-bus-us', 'tuktuk-in', 'tuktuk-th'] as const)('%s uses one driver and stable passenger seats through stops, turns and LOD changes', id => {
   const model = vehicle(id), near = model.near, mid = model.mid!
   const seats = near.userData.seats as CabinSeat[]

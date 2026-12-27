@@ -15,7 +15,7 @@ For a set of fixed cameras, put a `cameras.mjs` in the film directory. Export an
 ```js
 export default {
   lane: {
-    place:'35.003,135.775', compass:true, hour:16.3, wetness:.45,
+    place:'35.003,135.775', compass:true, hour:16.3, weather:{wetness:.45},
     crowd:0, traffic:0, animals:0, exposure:1.04, effects:{overcast:.35},
     frame(S) { S.shoot({x:6.3,z:-8.1,y:1.58}, {x:25.5,z:-9.6,y:1.94}, 40) },
   },
@@ -24,7 +24,7 @@ export default {
 
 From the Scene Kit directory run `node tools/world-review.mjs films/study/cameras.mjs films/study/before --only lane`. Rebuild the stage, then repeat with output `films/study/after` and `--baseline films/study/before`. Each run uses one browser at a time, saves PNG and JSON per camera and refuses to overwrite a take. The default width is 1280 at 16:9. Use the same `--width` on both runs.
 
-`STAGE=/absolute/path/to/stage` selects only the compiled world. The director, library, models and materials still come from the current checkout. To compare complete releases, run the tool from each corresponding checkout. The tool checks the camera, film modules, survey availability and light settings. Keep the same map cache, material files and models for both. Use `kit frames` for action and timing.
+`STAGE=/absolute/path/to/stage` selects only the compiled world. The director, library, models and materials still come from the current checkout. To compare complete releases, run the tool from each corresponding checkout. The tool checks the camera, film modules, survey availability, resolved weather and lighting. Keep the same map cache, material files and models for both. Use `kit frames` for action and timing.
 
 ### Measuring an optimization
 

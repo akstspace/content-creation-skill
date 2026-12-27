@@ -39,7 +39,7 @@ try {
     const {Set} = await import('/kit/director.mjs'), film = (await import(`/film/${file}`)).default
     const shot = film.shots.find(q=>q.id===id), S = new Set(film,fps,await (await fetch('/library/index.json')).json())
     await S.start(); S.shot = shot; S.long = shot.min; S.cues = []; S.cue = ()=>0
-    await document.fonts.ready; await film.setup?.(S); await shot.setup?.(S); await S.ready(); S.setupComplete=true
+    await document.fonts.ready; await film.setup?.(S); await shot.setup?.(S); await S.finishSetup()
     const pre = Math.round(fps*(shot.preRoll??1.5)), start = shot.startTime??0, settle = fps*(film.studio ? .5 : 5)
     S.weatherTime=start-pre/fps; shot.frame(S,-pre/fps,0)
     const w=gt.world
@@ -56,7 +56,7 @@ try {
     }
     for(let i=0;i<settle;i++) { S.step(false,start-(pre+settle-i)/fps); if(i%6===5) await new Promise(resolve=>setTimeout(resolve,0)) }
     if (!shot.keep && !film.studio) S.strike(shot)
-    for(let i=pre;i>0;i--) {S.weatherTime=start-i/fps; shot.frame(S,-i/fps,0); S.step(i===1 && S.wetness>0,S.weatherTime)}
+    for(let i=pre;i>0;i--) {S.weatherTime=start-i/fps; shot.frame(S,-i/fps,0); S.step(i===1 && S.weatherAt().wetness>0,S.weatherTime)}
     if(pre) S.simulation?.runtime?.rehearse(1/fps)
     if(!film.studio && !gt.lockScene()) throw new Error('Map lock failed')
     gt.resetExposure(shot.exposure??film.exposure)
@@ -64,7 +64,7 @@ try {
       S.live=true; S.speechTime=i/fps; S.weatherTime=start+i/fps
       shot.frame(S,i/fps,i/fps/shot.min); S.say(''); S.step(draw,start+i/fps)
       const {calls,triangles} = gt.renderer.info.render
-      return {i,calls,triangles,camera:{...S.cam},culling:gt.culling?.stats}
+      return {i,calls,triangles,camera:{...S.cam},culling:gt.culling.stats}
     }
     for(let i=0;i<first;i++) window.sample(i,i===0 || i===first-1)
   },[encodeURIComponent(basename(file)),shot.id,fps,frames[0]])
@@ -98,7 +98,7 @@ try {
     assert.deepEqual(settings,base.settings);assert.equal(browserVersion,base.browserVersion)
     assert.deepEqual(samples.map(s=>s.camera),base.samples.map(s=>s.camera))
     assert.deepEqual(encoded,base.encoded,'Decoded video pixels differ')
-    if (base.mp4Sha256) assert.equal(result.mp4Sha256,base.mp4Sha256,'Encoded files differ')
+    assert.equal(result.mp4Sha256,base.mp4Sha256,'Encoded files differ')
     assert.deepEqual(rgb,base.rgb,'Source pixels differ')
     console.log('Identical camera, source and encoded frames')
   }

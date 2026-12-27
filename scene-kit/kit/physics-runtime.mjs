@@ -3,8 +3,11 @@
 // pivot; Rapier computes a separate centre of mass for compound colliders.
 import { physicsProfile } from './physics-profiles.mjs'
 import { collisionShapes } from './physics-shapes.mjs'
-import { createJoint } from './physics-joints.mjs'
-import { buoyancy } from './physics-water.mjs'
+import { createJoint, stressJoints } from './physics-joints.mjs'
+import { buoyancy, prepareFluid } from './physics-water.mjs'
+import { traction } from './physics-tyres.mjs'
+import { materialParts } from './physics-parts.mjs'
+import { livingShapes, updateLiving } from './physics-living.mjs'
 import { damage, shatter } from './physics-damage.mjs'
 import { impacts } from './physics-contact.mjs'
 import { breakaway, unfasten, restoreBounce } from './physics-breakaway.mjs'
@@ -32,8 +35,23 @@ const rot = ([x,y,z,w]) => ({ x,y,z,w })
 const array = p => [p.x,p.y,p.z]
 const zero = [0,0,0]
 const identity = [0,0,0,1]
-const volume = p => p.size ? p.size[0]*p.size[1]*p.size[2]
-  : Math.PI * p.radius**2 * ((p.height ?? 0) + (p.type === 'cylinder' ? 0 : 4*p.radius/3))
+const grip = (part, wet) => part.friction * (1 - wet * (part.material === 'rubber' ? .19 : .32))
+
+// Float32 hull reconstruction can discard a very slender strut. Fracture
+// already supplies a closed, outward-wound convex boundary. Weld identical
+// corners and pass the exact topology directly to the solver.
+function convex(C, vertices) {
+  const points = [], indices = new Uint32Array(vertices.length/3), corners = new Map()
+  for (let i=0; i<vertices.length; i+=3) {
+    const x=vertices[i], y=vertices[i+1], z=vertices[i+2], key=`${x},${y},${z}`
+    if (!corners.has(key)) {
+      corners.set(key,points.length/3)
+      points.push(x,y,z)
+    }
+    indices[i/3]=corners.get(key)
+  }
+  return C.convexMesh(new Float32Array(points),indices)
+}
 
 function descriptor(R, part) {
   const C = R.ColliderDesc
@@ -43,7 +61,7 @@ function descriptor(R, part) {
     case 'cylinder': return C.cylinder(part.height/2, part.radius)
     case 'capsule': return C.capsule(part.height/2, part.radius)
     case 'ball': return C.ball(part.radius)
-    case 'hull': return C.convexHull(part.vertices)
+    case 'hull': return convex(C,part.vertices)
     default: throw new Error(`Unknown collision shape: ${part.type}`)
   }
 }
@@ -105,13 +123,17 @@ function geometry(T, h) {
   h.scale = scale; h.parts = parts; h.root = root
   const profile = physicsProfile(entry.size ? entry : { ...entry, size: h.size.map(n => n/scale) }, scale)
   const spec = h.spec = { ...profile, ...o }
-  if (h.living) { spec.mode = 'kinematic'; spec.response = 'none' }
+  if (h.living) {
+    spec.mode = 'kinematic'; spec.response = 'none'
+    if (!o.shapes) h.parts = livingShapes(h,parts)
+  }
   if (spec.sensor) spec.response = 'none'
   if (spec.waterline !== undefined) {
     const hull = entry.kind === 'boat' && parts[0].size ? parts[0] : h
     const draft = spec.draft ?? Math.min(hull.size[1]*.6, Math.max(hull.size[1]*.3, -(entry.base ?? 0)*scale))
     if (draft >= hull.size[1]) throw new RangeError(`${h.name}: draft must be below hull height`)
     h.fluid = { center: hull.center, size: hull.size, mass: spec.mass, waterline: spec.waterline, draft, drag: spec.drag ?? 1, gravity: h.sim.gravity * (spec.gravityScale ?? 1) }
+    h.fluid = prepareFluid(h,h.fluid)
   }
   h.mode = spec.mode
 }
@@ -127,11 +149,24 @@ class Runtime {
     this.owners = new Map(); this.moving = new Set(); this.debris = new Set()
     this.pendingQuery = new Set()
     this.anchors = new Set()
+    this.forces = new Set(); this.wetness = 0
+    this.contacts = new Set()
+    this.wave = (x,z) => sim.stage.waveOffset(x,z,(sim.stage.shot?.startTime ?? 0) + (this.tick+.5)*this.dt)
     this.tick = 0; this.last = 0; this.next = 0; this.cursor = 0
   }
 
+  setWetness(wet) {
+    if (wet === this.wetness) return
+    this.wetness = wet
+    // Include sleeping props and static receivers; traction handles tyres.
+    for (const h of this.contacts) {
+      for (const [i,c] of h.colliders.entries()) {
+        if (!h.wheels?.includes(i)) c.setFriction(grip(h.surfaces[i],wet))
+      }
+    }
+  }
   add(h, p, q) {
-    const { R, sim } = this, { spec, mode } = h
+    const { R } = this, { spec, mode } = h
     if (![...p,...q].every(Number.isFinite)) throw new Error(`${h.name}: nonfinite position or rotation`)
     const D = R.RigidBodyDesc
     const desc = mode === 'fixed' ? D.fixed() : mode === 'kinematic' ? D.kinematicPositionBased() : D.dynamic()
@@ -140,34 +175,40 @@ class Runtime {
       .setGravityScale(spec.gravityScale ?? 1)
     if (spec.lockRotation) desc.lockRotations()
     if (mode === 'dynamic') desc.setLinvel(...(spec.velocity ?? zero)).setAngvel(xyz(spec.spin ?? zero))
-    const weights = h.parts.map(p => p.volume ?? volume(p)), total = weights.reduce((s,n) => s+n,0)
-    const wet = sim.wetness ?? sim.stage.wetness ?? 0
-    const friction = spec.friction * (1 - wet * (spec.material === 'rubber' ? .19 : .32))
+    const surfaces = h.surfaces = materialParts(h.entry ?? {}, h.parts, spec, h.options ?? {})
+    const total = surfaces.reduce((s,p)=>s+p.weight,0)
     const contacts = R.ActiveCollisionTypes.ALL & ~R.ActiveCollisionTypes.FIXED_FIXED
     const groups = (((spec.group ?? 1) << 16) | (spec.mask ?? 65535)) >>> 0
     const descriptors = h.parts.map((part, i) => {
       const shape = descriptor(R, part)
       if (!shape) throw new Error(`Cannot form a convex hull for ${h.name}`)
+      const surface = surfaces[i]
+      surface.mass = spec.mass * surface.weight/total
       shape.setTranslation(...part.center).setRotation(rot(part.rotation ?? identity))
-        .setFriction(friction).setRestitution(spec.restitution).setMass(spec.mass * weights[i]/total)
+        .setFriction(grip(surface,this.wetness)).setRestitution(surface.restitution).setMass(surface.mass)
         .setSensor(!!spec.sensor).setCollisionGroups(groups).setActiveCollisionTypes(contacts)
         .setActiveEvents(R.ActiveEvents.COLLISION_EVENTS | R.ActiveEvents.CONTACT_FORCE_EVENTS)
       // Free-rolling tyres lose much less energy along the axle's normal
       // than a solid block sliding flat over the ground.
       if (h.entry?.kind === 'vehicle' && part.type === 'cylinder' && part.rotation && part.center[1] <= part.radius+.001) {
-        shape.setFriction(.018).setFrictionCombineRule(R.CoefficientCombineRule.Min)
+        shape.setFriction(Math.min(.018,surface.friction)).setFrictionCombineRule(R.CoefficientCombineRule.Min)
         ;(h.wheels ??= []).push(i)
       }
       return shape
     })
     const rb = h.rb = this.world.createRigidBody(desc)
+    // A rejected hull must not leave a half-registered body behind. Publish
+    // ownership only once the complete compound has solver mass properties.
+    try {
+      h.colliders = descriptors.map(shape => this.world.createCollider(shape, rb))
+      rb.recomputeMassPropertiesFromColliders()
+    } catch (error) {
+      this.world.removeRigidBody(rb)
+      throw new Error(`${h.name}: could not build collision geometry`, {cause:error})
+    }
     h.serial = this.next++
-    h.colliders = descriptors.map(shape => {
-      const c = this.world.createCollider(shape, rb)
-      this.owners.set(c.handle, h)
-      return c
-    })
-    rb.recomputeMassPropertiesFromColliders()
+    for (const c of h.colliders) this.owners.set(c.handle,h)
+    this.contacts.add(h)
     if (h.target || h.fragmentOf) {
       const com = new this.T.Vector3().copy(rb.localCom())
       h.reach = Math.max(...h.parts.map(part=>{
@@ -184,8 +225,8 @@ class Runtime {
     if (h.target?.show === false || h.root?.visible === false) rb.setEnabled(false)
   }
   obstacle(part) {
-    const { id, material, center, rotation, ...shape } = part
-    const spec = { material, friction: .78, restitution: .04, response:'none', mass:1, ccd:false }
+    const { id, material, center, rotation, friction = .78, restitution = .04, ...shape } = part
+    const spec = { material, friction, restitution, response:'none', mass:1, ccd:false }
     this.add({ name:id, spec, mode:'fixed', parts:[{ ...shape, center:zero }] }, center, rotation ?? identity)
   }
   rehearse(dt) {
@@ -197,9 +238,10 @@ class Runtime {
     // A very large cuboid loses contact precision against small curved
     // shapes. A plane provides continuous support at any map coordinate.
     if (y !== false) this.obstacle({ id:'floor', type:'floor', center:[0,y,0], volume:1, material:'stone' })
-    if (sim.map) for (const p of this.mapColliders(sim.stage.world ?? globalThis.gt.world, sim.map)) this.obstacle(p)
+    if (sim.map) for (const p of this.mapColliders(sim.stage.world ?? globalThis.gt.world, sim.map, sim.stage.library)) this.obstacle(p)
     for (const h of sim.bodies) {
       geometry(T,h)
+      if (h.mode === 'dynamic' && h.target.rig) h.target.liftChassis()
       const pose0 = h.sample = pose(T,h)
       this.add(h, pose0.p.toArray(), pose0.q.toArray())
       if (h.mode === 'kinematic' && h.rehearsal) motion(T,h,h.rehearsal.pose,pose0,h.rehearsal.dt)
@@ -217,31 +259,44 @@ class Runtime {
     rb.setLinvel(spec.velocity ? xyz(spec.velocity) : v,true); rb.setAngvel(spec.spin ? xyz(spec.spin) : w,true)
     rb.enableCcd(spec.ccd ?? true)
     h.mode = 'dynamic'; h.detached = true; this.moving.add(h)
+    if (h.target.rig) h.target.liftChassis()
     this.anchors.delete(h)
     return true
   }
   commands() {
     const { commands } = this.sim
     while (this.cursor < commands.length && commands[this.cursor].tick <= this.tick) {
-      const { body:h, type, value, point } = commands[this.cursor++]
+      const command = commands[this.cursor++]
+      const { body:h, type, value, point } = command
       if (h.broken) continue
       if (type === 'release') this.release(h)
-      if (type === 'impulse') {
-        if (h.mode !== 'dynamic') throw new Error(`${h.name}: release the body before applying an impulse`)
-        if (point) h.rb.applyImpulseAtPoint(xyz(value),xyz(point),true)
+      if (type === 'wheels') Object.assign(h.spec,value)
+      if (type === 'impulse' || type === 'torque' || type === 'force') {
+        if (h.mode !== 'dynamic') throw new Error(`${h.name}: release the body before applying an impulse or force`)
+        if (type === 'force') this.forces.add(command)
+        else if (type === 'torque') h.rb.applyTorqueImpulse(xyz(value),true)
+        else if (point) h.rb.applyImpulseAtPoint(xyz(value),xyz(point),true)
         else h.rb.applyImpulse(xyz(value),true)
       }
-      if (type === 'break') shatter(this,h,point ?? array(h.rb.worldCom()),value)
+      if (type === 'break') {
+        const at = point ?? array(h.rb.worldCom())
+        this.sim.changed(h,shatter(this,h,at,value) ? 'fracture' : 'budget',at)
+      }
     }
   }
   remove(h) {
+    this.contacts.delete(h)
+    for (const j of this.sim.joints) if (!j.broken && (j.a === h || j.b === h)) {
+      j.broken = true; j.brokenAt = this.tick*this.dt; j.reason = 'body removed'
+      j.joint = null
+    }
     this.anchors.delete(h)
     this.pendingQuery.delete(h)
     for (const c of h.colliders) this.owners.delete(c.handle)
     this.world.removeRigidBody(h.rb); this.moving.delete(h)
     if (this.debris.delete(h)) {
       h.root.removeFromParent(); h.root.geometry.dispose()
-      if (!h.sharedMaterial) h.root.material.dispose()
+      if (!h.sharedMaterial) for (const m of [h.root.material].flat()) m.dispose()
       if (h.root.isInstancedMesh) h.root.dispose()
     }
   }
@@ -253,6 +308,7 @@ class Runtime {
       const active = h.target.isMesh ? h.root.visible : h.target.show !== false
       if (!h.target.isMesh && h.root) h.root.visible = active
       if (h.mode === 'kinematic') {
+        if (h.living && !h.options.shapes && updateLiving(this,h)) this.pendingQuery.add(h)
         h.goal = pose(T,h)
         if (!h.rb.isEnabled() && active) {
           h.sample = h.goal; h.rb.setTranslation(h.goal.p,true); h.rb.setRotation(h.goal.q,true)
@@ -264,6 +320,14 @@ class Runtime {
       }
     }
     while (this.tick < end) {
+      for (const f of this.forces) {
+        const remaining = f.seconds - (this.tick-f.tick)*dt
+        if (f.body.broken || remaining <= 1e-12) { this.forces.delete(f); continue }
+        if (!f.body.rb.isEnabled()) continue
+        const impulse = xyz(f.value.map(n => n*Math.min(dt,remaining)))
+        if (f.point) f.body.rb.applyImpulseAtPoint(impulse,xyz(f.point),true)
+        else f.body.rb.applyImpulse(impulse,true)
+      }
       const alpha = Math.min(1, ((this.tick+1)*dt-this.last) / (t-this.last))
       for (const h of this.moving) {
         const { rb } = h
@@ -273,18 +337,27 @@ class Runtime {
           const p = h.sample.p.clone().lerp(h.goal.p,alpha), q = h.sample.q.clone().slerp(h.goal.q,alpha)
           rb.setNextKinematicTranslation(p); rb.setNextKinematicRotation(q)
           motion(T,h,{ p:new T.Vector3().copy(rb.translation()), q:new T.Quaternion().copy(rb.rotation()) },{ p,q },dt)
-        } else {
-          if (h.fluid) buoyancy(rb,h.fluid,dt)
-          if (h.wheels && !rb.isSleeping()) this.traction(h)
-          h.v = rb.linvel(); h.w = rb.angvel(); h.com = rb.worldCom()
-        }
+        } else if (h.fluid) buoyancy(rb,h.fluid,dt,h.spec.waves ? this.wave : undefined)
+      }
+      // Establish every prescribed surface velocity before any tyre reads
+      // it. Registration order must not introduce a tick of platform lag.
+      for (const h of this.moving) if (h.mode === 'dynamic' && h.rb.isEnabled()) {
+        const {rb} = h
+        if (h.wheels && !rb.isSleeping()) traction(this,h)
+        h.v = rb.linvel(); h.w = rb.angvel(); h.com = rb.worldCom()
       }
       const predicted = unfasten(this)
       this.world.step(this.queue); this.tick++; this.pendingQuery.clear()
       restoreBounce(this,predicted)
       for (const event of impacts(this)) {
         if (event.a.broken || event.b.broken) continue
+        for (const [body,index,suffix] of [[event.a,event.partA,'A'],[event.b,event.partB,'B']]) {
+          const part = body.surfaces[index]
+          event['material'+suffix] = part.material
+          event['role'+suffix] = part.role
+        }
         if (!event.sensor) {
+          if (sim.joints.length) stressJoints(this,event)
           const a = predicted?.get(event.a), b = predicted?.get(event.b)
           damage(this,event.a,event,-1,a?.source===event.b ? a.hit : undefined)
           damage(this,event.b,event,1,b?.source===event.a ? b.hit : undefined)
@@ -301,31 +374,17 @@ class Runtime {
     for (const h of this.moving) if (h.mode === 'dynamic') this.sync(h,t-this.last,Math.max(0,t-end*dt))
     this.last = t
   }
-  traction(h) {
-    const { T, world, dt } = this, { rb } = h
-    const axle = new T.Vector3(1,0,0).applyQuaternion(rb.rotation())
-    if (Math.abs(axle.y) > .5) return
-    axle.y = 0; axle.normalize()
-    let load = 0
-    for (const i of h.wheels) {
-      const tyre = h.colliders[i]
-      world.contactPairsWith(tyre, c => world.contactPair(tyre,c,m => {
-        if (Math.abs(m.normal().y) < .7) return
-        for (let k=0;k<m.numContacts();k++) load += m.contactImpulse(k)
-      }))
-    }
-    if (!load) return
-    const wet = this.sim.wetness ?? this.sim.stage.wetness ?? 0
-    const limit = Math.min(load,h.spec.mass*this.sim.gravity*dt*2) * h.spec.friction * (1-.32*wet)
-    const lateral = axle.dot(rb.linvel())*rb.mass()
-    rb.applyImpulse(axle.multiplyScalar(-Math.sign(lateral)*Math.min(limit,Math.abs(lateral))),false)
-  }
   roll(h,x,z,heading,elapsed) {
     const from = h.previous
     if (from && elapsed > 0) {
       const turn = heading-from.heading
       const distance = (x-from.x)*Math.sin(heading) - (z-from.z)*Math.cos(heading)
-      h.target.rig.step(distance/h.scale, Math.atan2(Math.sin(turn),Math.cos(turn)),elapsed)
+      const speed = Math.hypot(x-from.x,z-from.z)/elapsed
+      h.target.rig.step(distance/h.scale,Math.atan2(Math.sin(turn),Math.cos(turn)),elapsed,h.mode === 'dynamic' ? h.spec : undefined,speed)
+    } else if (!from && h.mode === 'dynamic') {
+      // Initial velocity is already live at frame zero, before any wheel travel.
+      const v = h.rb.linvel()
+      h.target.rig.step(0,0,this.dt,h.spec,Math.hypot(v.x,v.z))
     }
     h.previous = { x,z,heading }
   }
@@ -376,6 +435,6 @@ class Runtime {
   }
   dispose() {
     for (const h of this.debris) this.remove(h)
-    this.moving.clear(); this.owners.clear(); this.pendingQuery.clear(); this.anchors.clear(); this.queue.free(); this.world.free()
+    this.forces.clear(); this.contacts.clear(); this.moving.clear(); this.owners.clear(); this.pendingQuery.clear(); this.anchors.clear(); this.queue.free(); this.world.free()
   }
 }

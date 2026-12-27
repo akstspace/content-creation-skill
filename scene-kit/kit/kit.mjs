@@ -82,7 +82,10 @@ const DO = {
     if (entry.kind === 'material') stop('Choose a model or prop, not a texture')
     if (!Number.isFinite(scale) || scale <= 0) stop('Scale must be positive')
     const [{ physicsProfile }, { collisionShapes }] = await Promise.all([import('./physics-profiles.mjs'), import('./physics-shapes.mjs')])
-    const profile = physicsProfile(entry, scale), shapes = collisionShapes(entry, scale)
+    const { materialParts } = await import('./physics-parts.mjs')
+    const profile = physicsProfile(entry, scale), parts = collisionShapes(entry, scale)
+    const surfaces = materialParts(entry,parts,profile,{}), total = surfaces.reduce((n,p)=>n+p.weight,0)
+    const shapes = parts.map((p,i)=>({ ...p, ...surfaces[i], mass:profile.mass * surfaces[i].weight/total }))
     say({ id:entry.id, scale, ...profile, shapes }, [
       `${entry.id} × ${scale}: ${profile.mode}, ${profile.material}, ${profile.mass.toPrecision(5)} kg`,
       `friction ${profile.friction}, restitution ${profile.restitution}, damage: ${profile.response}${profile.response === 'none' ? '' : ` at ${profile.threshold.toPrecision(5)} J`}`,

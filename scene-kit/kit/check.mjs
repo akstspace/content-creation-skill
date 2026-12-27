@@ -39,6 +39,8 @@ export async function check(path) {
   if (film.compass !== undefined && (typeof film.compass !== 'boolean' || (film.compass && film.studio))) errors.push('compass requires a mapped location and a boolean value')
   if (film.foliage !== undefined && typeof film.foliage !== 'boolean') errors.push('foliage must be true or false')
   for (const q of [film, ...film.shots]) {
+    if (q.physics !== undefined && typeof q.physics !== 'boolean') errors.push(`${q.id ?? 'film'}: physics must be boolean; configure the solver in setup with S.physics(options)`)
+    for (const key of ['wind','wetness']) if (Object.hasOwn(q,key)) errors.push(`${q.id ?? 'film'}: use weather.${key}`)
     try { resolveWeather(q); weatherGain(q.weatherSound) } catch (e) { errors.push(`${q.id ?? 'film'}: ${e.message}`) }
     if (q.lighting !== undefined && (!film.studio || !['studio', 'daylight'].includes(q.lighting))) errors.push(`${q.id ?? 'film'}: lighting needs a studio set and either 'studio' or 'daylight'`)
     try { effectsFor(q.effects); if (q.hour !== undefined) solarHour(q.hour) } catch (e) { errors.push(`${q.id ?? 'film'}: ${e.message}`) }
@@ -72,11 +74,12 @@ export async function check(path) {
     const long = Math.max(s.min ?? 0, end + (s.tail ?? 0.45)); total += long
     if (long > 14) once(warnings, `${s.id} is ${long.toFixed(0)} s long; one idea per shot, 4 to 10 s`)
     const S = Object.assign(Object.create(Stage.prototype), { film, fps: 12, actors: new Map(), props: [], tags: [], things: [], sights: film.studio || film.landmarks === false ? [] : sights, waiting: [], library: new Map(library().map((q) => [q.id, q])), o: { x: 0, z: 0, h: 0 }, floor: 0, tall: H > W, cam: { x: 0, y: 3, z: 0, tx: 0, ty: 1.5, tz: -5, fov: 40, roll: 0 }, cues, long, cue: (i) => cues[i]?.at ?? 0, shot: s })
-    S.actor = (name, { like = '', outfit } = {}) => {
+    S.actor = (name, { like = '', outfit, physics } = {}) => {
+      if (physics !== undefined && typeof physics !== 'boolean') throw new TypeError('Actor physics must be boolean; use S.body for options')
       if (outfit !== undefined && !film.characters.some((c) => c.name === name && (c.outfit ?? '') === outfit)) once(errors, `${s.id}: ${name}@${outfit} is not in characters`)
       const own = film.characters.some((c) => c.name === name)
       if (!own && !names.some((n) => n.startsWith(like))) once(errors, `${s.id}: nobody in ${code.toUpperCase()} is like "${like}". There are ${names.join(', ')}. For somebody of your own: kit character new ${/^[a-z][\w-]*$/.test(name) ? name : 'mara'}`)
-      const a = { name, actor: true, act: {}, p: { act: {}, y: 0 }, x: 0, z: 0, heading: 0, face: null, show: true }; S.actors.set(name, a); if (S.actors.size > 24) once(errors, `${s.id}: no more than 24 actors in one shot`); return a
+      const a = { name, actor: true, physics, act: {}, p: { act: {}, y: 0 }, x: 0, z: 0, heading: 0, face: null, show: true }; S.actors.set(name, a); if (S.actors.size > 24) once(errors, `${s.id}: no more than 24 actors in one shot`); return a
     }
     S.put = (id, d = 0, q = 0, o = {}) => {
       if (o.passengers !== undefined && (!Number.isInteger(o.passengers) || o.passengers < 0)) once(errors, `${s.id}: passengers must be a nonnegative integer`)
@@ -86,7 +89,8 @@ export async function check(path) {
       const e = find(id); if (/^\.|\.gl(b|tf)$/.test(id) ? !near(id) : !e || e.kind === 'material') once(errors, `${s.id}: there is no "${id}".${suggest(models(), id)}`)
       if (film.studio && film.foliage === false && ['tree','plant'].includes(e?.kind)) once(errors, `${s.id}: remove foliage:false to use ${id}`)
       const t = Object.assign(Object.create(Thing.prototype), { set: S, id: e?.id ?? id, scale: o.scale ?? 1, up: o.up ?? 0, show: true, heading: 0, x: 0, z: 0, v: 0, ground: 0, size: (e?.size ?? [1, 1, 1]).map((v) => v * (o.scale ?? 1)), group: dummy(), loaded: Promise.resolve(), moves: e?.moves || e?.kind === 'animal', play: () => t, do: 'stand', beast: e?.kind === 'animal' && !e.file }); S.things.push(t)
-      if (o.physics !== undefined && o.physics !== false) S.body(t, o.physics === true ? {} : o.physics)
+      if (o.physics === false) t.physics = false
+      else if (o.physics !== undefined) S.body(t, o.physics === true ? {} : o.physics)
       return t.to(d, q, facing(o.turn, q, film.studio || ['vehicle', 'animal', 'boat'].includes(e?.kind)))
     }
     S.paint = (t, look = {}) => {
@@ -106,7 +110,7 @@ export async function check(path) {
       // underlying set, just like the Things allocated by this dry run.
       S.physics = Stage.prototype.physics.bind(S)
       await film.setup?.(safe); await s.setup?.(safe)
-      S.setupComplete = true
+      await S.finishSetup()
       if (typeof s.frame !== 'function') throw new Error('needs frame(S, t, k)')
       const seesAny = [], where = []
       const progress = t => long > 0 ? Math.max(0, Math.min(1, t / long)) : 0
@@ -114,6 +118,7 @@ export async function check(path) {
         S.weatherTime = (s.startTime ?? 0) + t
         S.live = t >= 0; S.speechTime = t
         s.frame(safe, t, progress(t))
+        for (const field of ['wind','wetness']) if (Object.hasOwn(S,field)) throw new Error(`Use S.weather.${field}`)
         S.resolvedWeather = S.weatherAt()
         effectsFor(S.resolvedWeather.effects, S.effects)
       }

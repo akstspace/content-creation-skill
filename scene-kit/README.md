@@ -6,7 +6,9 @@ A 3D world, people, things and cameras for making films from a script, for peopl
 
 **[Direct a performance](skills/story-3d-video/references/presets.md)** · [Review a take](skills/story-3d-video/references/shot-review.md) · [Review all 21 faces](tools/portrait-review.mjs) · [Animal motion inventory](world/src/meshes/animals/README.md)
 
-**[Collisions, breakable props and water](skills/story-3d-video/references/physics.md)** · `node kit/kit.mjs physics sedan --json` · [Render the asset library](tools/asset-review.mjs)
+**[Collisions, breakable props and water](skills/story-3d-video/references/physics.md)** · `node kit/kit.mjs physics sedan --json` · [Audit solver contacts](tools/physics-catalog-review.mjs) · [Render the asset library](tools/asset-review.mjs)
+
+The director automatically registers catalog placements and actors after setup. Use `physics:false` on a shot to register only selected bodies, or on a placement to exclude it. `S.physics({sfx:.5})` enables material-specific collision sounds. Configure weather in `weather:{wind:1,wetness:.4}`. Outdoor grading adapts to sun height, weather and the surroundings; `effects:{locationGrade:0}` disables that adjustment. Explicit effect values take precedence.
 
 Mapped films and custom sets with `lighting:'daylight'` share [outdoor lighting defaults](kit/exterior.json). The clock defaults to 16.58 solar hours. Exposure follows the sun through dusk and night. Set `effects:{sunRotation:0}` for the geographic sun direction or `exposure:'auto'` to meter the opening frame. [Lighting controls](skills/story-3d-video/references/api.md#lighting-and-reflections) · [Test a new exterior](tools/exterior-review.mjs)
 
@@ -34,7 +36,7 @@ Link the folders in `skills/` into the skill folder of an agent; each has `scrip
 - `tools/build-library.mjs`: measure and photograph the stage's things again; names are in `tools/words.txt`
 - `tools/landmarks/`: offline recipes and shared textures. Keep these with the kit. The local server builds self-contained GLBs when requested, retaining up to 32 MiB for reuse. `node tools/landmarks/make.mjs tokyo-tower` exports a GLB to `models/landmarks/` for use in other software. Omit the ID to export all 100. To change the map after editing recipes run `node tools/landmarks/make.mjs --survey`, then `tools/build-stage.sh` and `node tools/build-library.mjs --only <id>`.
 - `tools/asset-review.mjs`: capture lit studio contact sheets and framing checks in an output directory. For a small review use `node tools/asset-review.mjs --only sedan,crates,tree:oak --out out/review`.
-- `kit/physics.mjs`: optional per-shot physics. The local stage loads the pinned [Rapier 3D](https://rapier.rs/) WebAssembly module on demand. After updating, refresh dependencies with `npm ci --ignore-scripts` in `scene-kit/`.
+- `kit/physics.mjs`: automatic per-shot physics for placed assets and actors. The local stage loads the pinned [Rapier 3D](https://rapier.rs/) WebAssembly module on demand. After updating, refresh dependencies with `npm ci --ignore-scripts` in `scene-kit/`.
 - `tools/physics-review.mjs`: run a collision twice in the stage, compare simulation results with and without skipped draws, and save sample frames for inspection.
 - `tools/build-stage.sh`: tests `world/` and builds `stage/` from it. First run `npm ci --prefix world --ignore-scripts` from `scene-kit/`.
 - `kit.json`: the command that turns a prompt into a PNG, for `kit texture --prompt`. Or set `SCENE_KIT_IMAGE`

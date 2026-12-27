@@ -26,8 +26,9 @@ import { ridges } from './world/ridges'
 import { land } from './world/land'
 import { env } from './world/materials'
 import { Mirror, ripples, settle, setWaterPlace, stir, waterLook } from './world/water'
-import { advanceWaves, configureWaves } from './world/swell'
+import { advanceWaves, configureWaves, waveOffset } from './world/swell'
 import { configureEffects, effectValue, filmLighting, fx as lighting, type Effects } from './effects/controls'
+import { locationLight, type LocationLight } from './effects/location'
 import { AutoProbe } from './effects/auto-probe'
 import { Precipitation } from './effects/precipitation'
 import { prepareSunAtlas, ShadowCache } from './effects/shadow-cache'
@@ -93,8 +94,9 @@ let mirror: Mirror | null = null, roadMirror: Mirror | null = null
 let waterX = Infinity, waterZ = Infinity
 const receivers = new Set<PlanarSurface>()
 let autoProbe = new AutoProbe()
-type Weather = Parameters<Precipitation['update']>[2] & { snowCover: number }
+type Weather = Parameters<Precipitation['update']>[2] & { snowCover: number; wetness: number }
 let weather: Weather | undefined, precipitation: Precipitation | undefined
+let shotLight: LocationLight | undefined
 const probePoint = new THREE.Vector3()
 let probe: ReflectionProbe | undefined, probeStrength = 0, probeSubject: THREE.Object3D | undefined
 let grass: GrassField | null = null, grown = 0, sown = -1
@@ -247,6 +249,7 @@ async function enter(p: LatLon) {
     traffic.setPlace(country, drivesOnLeft(p), p)
   }
   if (film) world.unlockScene()
+  shotLight = undefined
   origin = p
   sky.set(p.lat, hour, indoor)
   const w = world
@@ -519,6 +522,7 @@ function tick(ms: number, draw = true, filmTime?: number) {
   const facing = view === 'first' ? pose.heading - look.yaw : chase.yaw
 
   env.uTime.value = filmTime ?? now
+  sky.tick(env.uTime.value)
   if (world) {
     const w = world, k = Math.min(1, pose.speed / 4)
     camera.updateWorldMatrix(true, false)
@@ -555,6 +559,7 @@ function tick(ms: number, draw = true, filmTime?: number) {
     autoProbe.update(renderer, scene, camera, filmTime ?? now, reflection, film, !indoor, false)
   }
   if (draw) try {
+    Mirror.beginFrame()
     // Newly built props can allocate more cells after the initial images
     // decoded. Commit the sheet before *any* camera sees this film frame.
     if (film) flushSheet()
@@ -785,29 +790,35 @@ function hud(ms: number, pose: Pose, distance: number) {
     lockScene() {
       if (!film || !landed || !world) return false
       world.lockScene()
+      shotLight = undefined
       return true
     },
     unlockScene() { if (film) world?.unlockScene() },
     lens(focus: number, aperture: number) { pipeline.focus = focus; pipeline.aperture = aperture },
-    weather(wetness: number, wind: number, state?: Weather) {
+    weather(state: Weather) {
       weather = state
-      env.uWetness.value = THREE.MathUtils.clamp(wetness, 0, 1)
-      env.uWind.value = THREE.MathUtils.clamp(wind, 0, 2)
-      env.uWindDirection.value = state?.windDirection ?? 120
-      env.uGusts.value = state?.gusts ?? 0
-      env.uRain.value = state?.rain ?? 0
-      env.uHail.value = state?.hail ?? 0
-      env.uSnowCover.value = state?.snowCover ?? 0
+      env.uWetness.value = state.wetness
+      env.uWind.value = state.wind
+      env.uWindDirection.value = state.windDirection
+      env.uGusts.value = state.gusts
+      env.uRain.value = state.rain
+      env.uHail.value = state.hail
+      env.uSnowCover.value = state.snowCover
     },
+    waveOffset(x:number,z:number,time:number) { return waveOffset(x,z,time,studio ? .4 : waterLook.rough.value) },
     resetExposure(gain?: number | 'auto') { pipeline.resetExposure(gain) },
     waves: configureWaves,
-    effects(options: Effects) {
-      const { effects, gain } = filmLighting(options, indoor, sky.altitude, env.uWetness.value)
+    effects(options: Effects, eye: { x:number; y:number; z:number }) {
+      if (!studio && world && landed && !shotLight) {
+        const {x,y,z} = eye
+        shotLight = locationLight(world.country,origin.lat,world.enclosureAt(x,y,z),!!world.waterNear(x,z,36))
+      }
+      const { effects, gain } = filmLighting(options, indoor, sky.altitude, env.uWetness.value,shotLight,env.uSnowCover.value)
       const exposure = pipeline.setLighting(indoor, gain)
       sky.direct(effects)
       waterLook.rain.value = effectValue(effects, 'waterRain')
       sky.setShadowSoftness(configureEffects(effects, indoor, env.uWetness.value))
-      return { effects, exposure }
+      return { effects, exposure, location:shotLight }
     },
     planar(...args: [number, number, number, number, number, number, number, number, number, number]) {
       const plane = new PlanarSurface(scene, ...args)

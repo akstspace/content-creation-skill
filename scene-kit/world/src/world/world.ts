@@ -260,6 +260,13 @@ export class World {
   }
   /** What can be seen from the eye; `eye` is set before every update. */
   readonly sight = new Sight()
+
+  /** Meter the opening camera without disturbing the live visibility cache. */
+  enclosureAt(x: number, y: number, z: number) {
+    const meter = new Sight()
+    meter.update(x, y, z, this.views(), this.changes)
+    return meter.skyObstruction()
+  }
   readonly eye = { x: 0, y: 1.6, z: 0 }
   /** Parts of buildings in reach, and how many of them are hidden behind others */
   seen = { parts: 0, hidden: 0 }

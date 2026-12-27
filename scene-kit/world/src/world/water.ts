@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { fx } from '../effects/controls'
 import { CAUSTICS } from '../effects/caustics'
+import { IMPACT_GLSL } from '../effects/weather-surface'
 import algaeUrl from '../textures/water/algae.webp?inline'
 import foamUrl from '../textures/water/foam.webp?inline'
 import { texture } from '../textures/load'
@@ -8,6 +9,7 @@ import { SURF_GLSL, layer, surf } from '../textures/surfaces'
 import { setBoatPlace } from '../meshes/boats/skin'
 import { env, pavement, ground, groundLow, lowDepth, groundDepth } from './materials'
 import { STEP } from './kerbs'
+import { shoreLayer } from './shore'
 import type { Wet } from './types'
 import { SWELL, swellUniforms } from './swell'
 
@@ -103,6 +105,7 @@ const own = {
   uWaveA: { value: sea.textures[0] }, uWaveB: { value: sea.textures[1] },
   uFoam: { value: texture(foamUrl, { srgb: false, repeat: true }) },
   uAlgae: { value: texture(algaeUrl, { repeat: true }) },
+  uShoreLayer: { value: layer('quay') },
   /** Current in m/s. */
   uFlow: { value: new THREE.Vector2(0.04, 0.02) },
   /** 0 a sheltered pond, 0.25 a canal, 0.45 a river, 1 a harbour in the wind. */
@@ -140,7 +143,11 @@ const LOCAL: Record<string, Partial<Record<Wet, Partial<Kind>>>> = {
 }
 let here = '', leafy = 1
 /** Country code, two letters, and latitude: decides the colour of the water and whether leaves fall on it. */
-export function setWaterPlace(code: string, lat: number) { here = code.toLowerCase(); setBoatPlace(code); leafy = Math.abs(lat) < 30 ? 0.25 : 1 }
+export function setWaterPlace(code: string, lat: number) {
+  here = code.toLowerCase(); setBoatPlace(code); leafy = Math.abs(lat) < 30 ? 0.25 : 1
+  // Continue the worker's masonry below the waterline, including at a cut between countries.
+  own.uShoreLayer.value = shoreLayer(code)
+}
 /** Moves the look a share `k` (0..1) of the way towards water of this kind. Call every frame, so that a canal turns into a harbour gradually. */
 export function settle(kind: Wet, k: number) {
   const w = { ...KINDS[kind], ...LOCAL[here]?.[kind] }, ease = (a: number, b: number) => a + (b - a) * k, L = waterLook
@@ -153,12 +160,14 @@ const WAVES = /* glsl */ `
   uniform float uWaveTime, uWaveStrength; uniform vec2 uWaveTurn;
   // Four stretchers by ten courses: roughly 22 x 7 cm including joints.
   const vec2 brickScale = vec2(1.2, 1.45);
-  uniform sampler2D uWaveA, uWaveB, uNoise; uniform float uTime, uRough; uniform vec2 uFlow;
+  uniform sampler2D uWaveA, uWaveB, uNoise; uniform float uRough; uniform vec2 uFlow;
   vec2 turn(vec2 v, vec2 r) { return vec2(v.x * r.x - v.y * r.y, v.x * r.y + v.y * r.x); }
+  vec2 downwind(vec2 p) {
+    return turn(turn(p, uWaveTurn * vec2(1., -1.)), vec2(${Math.cos(WIND).toFixed(6)}, ${(-Math.sin(WIND)).toFixed(6)}));
+  }
   /** Strength of the long waves and of the ripples, which come and go in patches as gusts brush the water. */
   vec2 windy(vec2 p) {
-    vec2 q = turn(p, uWaveTurn * vec2(1.,-1.)) - vec2(${Math.cos(WIND).toFixed(3)}, ${Math.sin(WIND).toFixed(3)}) * uWaveTime * .8;
-    q = turn(q, vec2(${Math.cos(WIND).toFixed(3)}, ${(-Math.sin(WIND)).toFixed(3)}));
+    vec2 q = downwind(p) - vec2(.8 * uWaveTime, 0.);
     float n = texture2D(uNoise, q * vec2(.0071, .0127)).r * .62 + texture2D(uNoise, q.yx * vec2(.041, .023) + .3).g * .38;
     float g = smoothstep(.36, .64, n);
     // Exposed ripples break the reflection into short bands even between gusts.
@@ -179,15 +188,13 @@ const FOCUS = /* glsl */ `
   ${CAUSTICS}
   uniform float uCaustics, uCloud;
   float daylightFocus() {
-    return uCaustics * min(1.,uWaveStrength) * (1. - uNight) * smoothstep(.03, .38, uSunDir.y);
+    return uCaustics * min(1., uWaveStrength) * (1. - uNight) * (1. - .65 * uRain) * smoothstep(.03, .38, uSunDir.y);
   }
-  float submergedFocus(vec2 surface, vec3 viewRay, float depth) {
+  // The same moving field illuminates suspended particles, the bed and the quay.
+  float focusedSun(vec2 entry, float path) {
     if (daylightFocus() <= 0.) return 0.;
-    // Trace the view to the receiver, then trace sunlight back to its entry point.
-    vec3 ray = refract(-uSunDir, vec3(0., 1., 0.), .75);
-    float path = depth / max(-ray.y, .65);
-    vec2 bed = surface + viewRay.xz * depth / max(-viewRay.y, .55);
-    return daylightFocus() * causticLight(bed - ray.xz * path, uWaveTime, path) * exp(-1.65 * uCloud * path);
+    vec2 p = downwind(entry - uFlow * uWaveTime);
+    return daylightFocus() * causticLight(p, uWaveTime, path);
   }`
 
 /** What falls on the water: sun through the shadow map, and the sky. */
@@ -197,6 +204,7 @@ const LIGHT = /* glsl */ `
   #include <lights_pars_begin>
   #include <shadowmap_pars_fragment>
   #include <shadowmask_pars_fragment>
+  ${IMPACT_GLSL}
   uniform float uNight; uniform vec3 uSunDir, uSunCol, uHorizon, uZenith; uniform vec2 uFog;
   varying vec3 vW;
   vec3 sunlight() {
@@ -207,6 +215,41 @@ const LIGHT = /* glsl */ `
     #endif
   }
   vec3 skylight() { return mix(uHorizon, uZenith, .4); }`
+
+const OPTICS = /* glsl */ `
+  uniform vec3 uMurk;
+  // Dissolved matter absorbs the colours missing from the local water. Even clear
+  // water loses reds first. Path is the sum of the incident and exit legs in metres.
+  vec3 transmission(float path) {
+    vec3 tint = uMurk / max(.001, max3(uMurk));
+    vec3 extinction = vec3(.38, .08, .045) + uCloud * (2.65 - tint);
+    return exp(-extinction * max(path, 0.));
+  }
+  float waterFresnel(vec3 N, vec3 V, float variance) {
+    // At grazing angles rough water presents the fronts of the waves to the eye.
+    float sig = sqrt(variance), facing = clamp(dot(N, V), .015, 1.);
+    return .02 + .98 * pow(1. - facing, 5. * exp(-2.69 * sig)) / (1. + 22.7 * pow(sig, 1.5));
+  }
+  // Resolve the nearest impacts as paired slopes and a splash. The independent
+  // waterRain control already includes any hail; an explicit zero wins.
+  vec3 rainRipples(vec2 p, float px) {
+    if (uRain <= 0. || px >= .066) return vec3(0.);
+    vec3 drops = impact(p / .44, px / .44, 1.85, uRain, uHail);
+    if (px < .042) {
+      const mat2 rot = mat2(.8, .6, -.6, .8);
+      vec3 fine = impact(rot * p / .28 + 7.4, px / .28, 2.4, uRain, uHail);
+      drops += vec3(fine.xy * rot, fine.z);
+    }
+    return vec3(-drops.xy * 3.6, drops.z);
+  }
+  float slopeVariance(vec2 s, float lost, float px) {
+    // Include unresolved wakes and swell. For a linear variation across a
+    // pixel the variance is the sum of the two squared differences / 12.
+    vec2 dx = dFdx(s), dy = dFdy(s);
+    float footprint = (dot(dx, dx) + dot(dy, dy)) / 12.;
+    float rain = uRain * mix(.00055, .0025, smoothstep(.004, .055, px));
+    return .000012 + rain + min(.16, max(lost, footprint));
+  }`
 
 const VERTEX = /* glsl */ `
   #include <common>
@@ -235,18 +278,21 @@ const uniforms = () => ({ ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights)
 export const water = new THREE.ShaderMaterial({
   uniforms: uniforms(), lights: true, side: THREE.DoubleSide, vertexShader: VERTEX,
   fragmentShader: /* glsl */ `
-    ${LIGHT} ${WAVES} ${FOCUS}
-    uniform sampler2D uFoam, uMirror, uMirrorZ; uniform mat4 uMirrorM; uniform float uHasMirror, uMirrorPx, uRain;
-    uniform vec3 uMurk; uniform vec4 uRings[${RINGS}], uWakes[${WAKES}]; uniform float uBulk[${WAKES}];
+    ${LIGHT} ${WAVES} ${FOCUS} ${OPTICS}
+    uniform sampler2D uFoam, uMirror, uMirrorZ; uniform mat4 uMirrorM; uniform float uHasMirror, uMirrorPx;
+    uniform vec4 uRings[${RINGS}], uWakes[${WAKES}]; uniform float uBulk[${WAKES}];
 
-    /** Slopes of rings, wakes and rain. */
+    /** Slopes of rings and wakes. */
     vec2 stirred(vec2 p, float px) {
       vec2 s = vec2(0.);
+      vec2 dx = dFdx(p), dy = dFdy(p);
+      float noiseAtWake = -1.;
       for (int i = 0; i < ${RINGS}; i++) {
         vec4 r = uRings[i];
         if (r.w <= 0.) continue;
         vec2 d = p - r.xy; float l = length(d) + 1e-4, x = l - .42 * r.z, w = .07 + .09 * r.z;
         float wavelength = .1 + .05 * r.z;
+        if (abs(x) > 3. * w || px >= .55 * wavelength) continue;
         s += d / l * r.w * .5 * exp(-x * x / (w * w) - r.z * .55) / (1. + r.z * 1.5) * cos(x * ${tau.toFixed(3)} / wavelength) * (1. - smoothstep(.2, .55, px / wavelength));
       }
       for (int i = 0; i < ${WAKES}; i++) {
@@ -254,66 +300,75 @@ export const water = new THREE.ShaderMaterial({
         if (size <= 0. || v < .03) continue;
         vec2 d = p - w.xy, f = w.zw / v; float a = -dot(d, f), c = d.x * -f.y + d.y * f.x, m = abs(c);
         float reach = .9 + size * 4.5;
-        if (a < -size || a > reach * 4.) continue;
+        if (a < -.6 * size || a > reach * 4. || m > .5 * a + size + .15) continue;
         // Every wake opens at the same angle; only the length of its waves depends on the speed.
-        float n = texture2D(uNoise, p * .23).r, k = min(8. / (v * v), 60. / (.9 + size)), arm = (m - .354 * a - size * .3) / (.03 + size * .16 + .035 * a);
+        if (noiseAtWake < 0.) noiseAtWake = textureGrad(uNoise, p * .23, dx * .23, dy * .23).r;
+        float n = noiseAtWake, k = min(8. / (v * v), 60. / (.9 + size)), arm = (m - .354 * a - size * .3) / (.03 + size * .16 + .035 * a);
         float fade = smoothstep(-size * .6, size * .8, a) * exp(-a / reach) * (1. - smoothstep(.3, 1.1, px * k * .4)) * (.35 + n);
         vec2 q = vec2(-.816, sign(c) * .577) * (cos(1.5 * k * (a * .816 + m * .577) + n * 9.) * .22 - .12 * arm) * exp(-arm * arm);
         q.x -= cos(k * a) * .06 * (1. - smoothstep(.2 * a, .36 * a + size * .5, m));
         s += (f * q.x + vec2(-f.y, f.x) * q.y) * fade * min(1., .35 + size);
       }
-      if (uRain > .001) for (int k = 0; k < 2; k++) {
-        vec2 c = p * (k == 0 ? 4.5 : 3.1) + float(k) * 7.7, id = floor(c);
-        float n = fract(sin(dot(id, vec2(127.1, 311.7))) * 43758.5), t = uTime * (.9 + n * .4) + n * 9.;
-        vec3 h = fract(sin(vec3(dot(id, vec2(12.9, 78.2)), dot(id, vec2(39.3, 11.1)), dot(id, vec2(73.1, 52.7))) + floor(t)) * 43758.5);
-        vec2 d = fract(c) - .5 - (h.xy - .5) * .4; float l = length(d) + 1e-3, x = l - fract(t) * .42;
-        s += d / l * step(h.z, uRain) * .8 * (1. - fract(t)) * exp(-x * x * 500.) * cos(x * 90.) * (1. - smoothstep(.01, .045, px));
-      }
       return s;
+    }
+
+    vec3 reflectedSky(vec3 R) {
+      float h = saturate(R.y), s = saturate(dot(R, uSunDir));
+      vec3 sky = mix(uHorizon, uZenith, 1. - pow(1. - h, 3.2));
+      return sky * (1.6 - .6 * uNight) + uSunCol * (pow(s, 5.) * .16 * (1. - h) + pow(s, 24.) * .6) * (1. - uNight);
     }
 
     /** Sky, and a dark row of houses and trees some way off, for when there is no mirror to look in. */
     vec3 around(vec3 R) {
-      float h = max(R.y, 0.), s = max(dot(R, uSunDir), 0.);
-      vec3 c = mix(uHorizon, uZenith, 1. - pow(1. - h, 3.2)) + uSunCol * (pow(s, 5.) * .1 * (1. - h) + pow(s, 24.) * .16) * (1. - uNight * .8);
       const float D = 42.;
-      vec2 q = cameraPosition.xz + normalize(R.xz + 1e-5) * D; float up = h / max(length(R.xz), .04) * D - 1.2; // seen from the viewer, so that streaks run towards the viewer
+      vec2 q = cameraPosition.xz + R.xz * (D / max(length(R.xz), .04));
+      float up = R.y / max(length(R.xz), .04) * D - 1.2;
       // Soft shapes: with nothing real to show, anything sharp would look like a mistake.
       vec4 n = texture2D(uNoise, q * .0061), n2 = texture2D(uNoise, q * .037 + .5);
       float roof = 1. + 13. * smoothstep(.3, .66, n.r * .7 + n2.g * .3);
       vec3 wall = mix(vec3(.1, .085, .066), vec3(.25, .22, .18), smoothstep(.35, .65, n2.r)) * (skylight() * .6 + uSunCol * .3 * (1. - uNight));
       wall = mix(wall, vec3(.03, .042, .016) * skylight() * 1.6, smoothstep(.5, .58, n.b)); // trees
-      float bay = atan(R.z, R.x) * 31., lamp = fract(sin(floor(bay) * 41.3) * 9731.3);
-      wall += vec3(1., .57, .24) * step(.66, lamp) * smoothstep(.5, .2, abs(fract(bay) - .5)) * smoothstep(.35, .6, texture2D(uNoise, vec2(lamp * 7., up * .045)).g) * uNight * 1.3;
-      return mix(c, wall, smoothstep(roof + 2.5, roof - 2.5, up) * .85);
+      float bay = atan(R.z, R.x + 1e-6) * 31., lamp = impactSeed(vec3(floor(bay), 1., 0.)).x;
+      float panes = step(.66, lamp) * (1. - smoothstep(.2, .5, abs(fract(bay) - .5)));
+      wall += vec3(1., .57, .24) * mix(panes, .22, smoothstep(.15, .95, fwidth(bay)))
+        * smoothstep(.35, .6, texture2D(uNoise, vec2(bay * .013, up * .045)).g) * uNight * 1.3;
+      return mix(reflectedSky(R), wall, (1. - smoothstep(roof - 2.5, roof + 2.5, up)) * .85);
     }
 
     /** Look up the mirror picture along the direction the wave throws the view. */
     vec3 mirrored(vec3 P, vec3 V, vec2 s, float var, float dist) {
       vec4 at = uMirrorM * vec4(P, 1.), to = uMirrorM * vec4(-V.x, V.y, -V.z, 0.);
       // How far away is the thing being reflected? Close to a wall waves hardly shift its image, far away they do a lot.
-      float z = texture2D(uMirrorZ, at.xy / at.w).r;
-      float t = clamp((at.z - z * at.w) / (z * to.w - to.z), .05, 70.);
-      if (z > .99999) t = 70.;
+      // Solve for inverse range in homogeneous coordinates. Empty depth is sky at
+      // infinity; only the reflected direction matters, even on a wide river.
+      float z = textureLod(uMirrorZ, clamp(at.xy / max(at.w, .001), 0., 1.), 0.).r;
+      float invRange = z >= .99999 ? 0. : clamp((to.z - z * to.w) / max(z * at.w - at.z, .00001), 0., 20.);
       float sig = sqrt(var); vec2 f = V.xz / (length(V.xz) + 1e-4);
       // At grazing incidence a crosswise slope only deflects the ray by V.y
       // times as much as a lengthwise one. Keep the mip narrow across the
       // streak and integrate its length separately, with overlapping taps.
-      float spread = uMirrorPx * sig * t / (dist + t);
+      float spread = uMirrorPx * sig / (1. + dist * invRange);
       float width = spread * mix(.68, 1.65, clamp(V.y, 0., 1.));
-      float lod = .5 * log2(1. + width * width);
+      vec2 size = vec2(textureSize(uMirror, 0));
+      float support = min(sqrt(1. + width * width), max(1., .25 * min(size.x, size.y)));
+      float lod = log2(support);
+      vec2 inset = support / size;
       vec3 sum = vec3(0.); float all = 0.;
       // Several looks along the line of sight: this is what draws lights and house fronts out into long streaks.
       for (int i = 0; i < 7; i++) {
         float k = float(i - 3) * .48, w = exp(-k * k);
         vec2 e = s + f * (k * sig);
         vec3 R = reflect(-V, normalize(vec3(-e.x, 1., -e.y)));
-        R.y = max(abs(R.y), .012);
-        vec4 m = uMirrorM * vec4(P + R * t, 1.); vec2 uv = m.xy / max(m.w, .01);
-        vec2 edge = min(uv, 1. - uv);
-        float in1 = smoothstep(-.01, .03, min(edge.x, edge.y));
-        vec3 c = textureLod(uMirror, clamp(uv, .002, .998), lod).rgb;
-        if (in1 < 1.) c = mix(mix(uHorizon, uZenith, 1. - pow(1. - R.y, 3.2)), c, in1);
+        // A facet facing away is screened by the next wave. Prefer the visible
+        // facets instead of flipping the sky upside down beneath each trough.
+        w *= mix(.045, 1., smoothstep(-sig, sig + .015, R.y));
+        R.y = max(R.y, .005);
+        vec4 m = at * invRange + uMirrorM * vec4(R, 0.);
+        vec2 uv = m.xy / max(m.w, .001);
+        vec2 edge = min(uv, 1. - uv) - inset;
+        float coverage = smoothstep(0., .035, min(edge.x, edge.y)) * smoothstep(.001, .02, m.w);
+        vec3 c = textureLod(uMirror, clamp(uv, 0., 1.), lod).rgb;
+        if (coverage < 1.) c = mix(reflectedSky(R), c, coverage);
         sum += c * w; all += w;
       }
       // Filter in linear HDR first. Limit exceptional peaks together to preserve the hue of lamps.
@@ -321,60 +376,76 @@ export const water = new THREE.ShaderMaterial({
       return radiance * (24. / max(24., max(radiance.r, max(radiance.g, radiance.b))));
     }
 
+    // Beckmann slopes about the resolved normal. Integrate the unresolved
+    // slopes and the finite solar disc, with a broader tail along the wind.
+    float sunGlitter(vec3 V, vec2 slope, float variance) {
+      vec3 halfRay = V + uSunDir;
+      float len = max(.001, length(halfRay)), nh = max(.05, halfRay.y / len);
+      vec2 miss = downwind(-halfRay.xz / max(.001, halfRay.y) - slope);
+      float chop = saturate(uRough * uWaveStrength);
+      vec2 spread = variance * (1. + vec2(.28, -.28) * chop) + .00024 + .00048 * chop;
+      float facets = exp(-dot(miss / spread, miss)) / (PI * sqrt(spread.x * spread.y) * pow4(nh));
+      float vh = saturate(len * .5);
+      float visible = saturate(2. * nh * min(V.y, uSunDir.y) / max(vh, .001));
+      float shine = .02 + .98 * pow(1. - vh, 5.);
+      float peak = facets * shine * visible / (4. * max(V.y, .04));
+      return (1. - uNight) * 7. * peak / (7. + peak);
+    }
+
     void main() {
-      vec3 to = cameraPosition - vW; float dist = length(to); vec3 V = to / dist;
+      vec3 to = cameraPosition - vW; float dist = max(length(to), .001); vec3 V = to / dist;
       vec2 p = vW.xz - uFlow * uWaveTime; float px = max(length(dFdx(p)), length(dFdy(p)));
       vec2 amp = windy(p);
       vec4 w = waves(p, amp, .4); // a touch blurred: reflections multiply every bit of noise
-      vec3 swell = swellAt(vW.xz);
-      vec2 s = w.xy + stirred(vW.xz, px) + swell.xy * (1. - smoothstep(.35, 1.6, px));
-      float var = w.w + .000012 + uRain * .0025;
+      vec3 swell = swellAt(vW.xz) * (1. - smoothstep(.35, 1.6, px));
+      vec3 rain = rainRipples(vW.xz, px);
+      vec2 s = w.xy + stirred(vW.xz, px) + rain.xy + swell.xy;
+      float variance = slopeVariance(s, w.w, px);
       vec3 N = normalize(vec3(-s.x, 1., -s.y));
-
-      // Rough water far away reflects less than a flat mirror would, because the wave fronts face the viewer.
-      float sig = sqrt(var), facing = max(dot(N, V), .015);
-      float fres = .02 + .98 * pow(1. - facing, 5. * exp(-2.69 * sig)) / (1. + 22.7 * pow(sig, 1.5));
-
+      float fres = waterFresnel(N, V, variance);
       vec3 sun = sunlight(), sky = skylight();
       vec3 seen;
-      if (uHasMirror > .5) seen = mirrored(vW, V, s, var, dist);
-      else { vec3 R = reflect(-V, N); R.y = abs(R.y); seen = around(R); }
+      if (uHasMirror > .5) seen = mirrored(vW, V, s, variance, dist);
+      else { vec3 R = reflect(-V, N); R.y = max(R.y, .005); seen = around(R); }
 
-      // Light that went in, was scattered by silt and algae and came back out. Cloudier in some places than in others.
-      float silt = texture2D(uNoise, p * .013 + .2).b + .5 * texture2D(uNoise, (p - V.xz / max(V.y, .3) * .4) * .061).r - .75;
+      // Sample suspended silt along the refracted view. Clear water lets us
+      // see deeper; the moving patches travel with the current.
+      vec3 into = refract(-V, N, .75), ray = refract(-uSunDir, vec3(0., 1., 0.), .75);
+      float depth = .55 / (.55 + uCloud);
+      float exitPath = depth / max(-into.y, .55), sunPath = depth / max(-ray.y, .65);
+      vec2 sampleAt = vW.xz + into.xz * exitPath;
+      float silt = texture2D(uNoise, p * .013 + .2).b + .5 * texture2D(uNoise, (p + into.xz * exitPath) * .061).r - .75;
       vec3 murk = uMurk * (1. + silt * vec3(1.1, .8, .5));
-      // Sunlight is bundled by the waves on its way down, which shows as faint moving light inside cloudy water.
-      float beam = submergedFocus(vW.xz, refract(-V, N, .75), .55 / (.55 + uCloud));
-      vec3 body = murk * (sky + sun * uSunDir.y * .32 * (1. + .48 * beam));
-      // Thin crests let the sun shine through.
-      body += murk * sun * .5 * clamp(dot(s, normalize(uSunDir.xz + 1e-4)) * 3.5, 0., .6);
+      float beam = focusedSun(sampleAt - ray.xz * sunPath, sunPath);
+      vec3 directSun = sun * uSunDir.y * .32, lit = sky + directSun;
+      vec3 body = murk * (lit + directSun * beam * transmission(sunPath + exitPath) * .85);
+      // Backlit crests transmit light; very steep ones begin to break.
+      float crest = smoothstep(.006, .085, w.z + swell.z);
+      float rim = saturate(dot(w.xy + swell.xy, uSunDir.xz) * 5.) * saturate(dot(-V, uSunDir));
+      body += murk * sun * crest * rim * .55;
 
       // Things that float along: bubbles, seeds and dust, drawn into broken lines by wind and current.
-      vec2 q = turn(p, vec2(.86, -.51)) + (texture2D(uNoise, p * .05).rg - .5) * 2.2;
+      vec2 q = downwind(p) + (texture2D(uNoise, p * .05).rg - .5) * 2.2;
       float line = texture2D(uNoise, q * vec2(.012, .085)).g * .65 + texture2D(uNoise, q * vec2(.05, .23) + .5).r * .35;
       float much = smoothstep(.55, .72, line) * smoothstep(.1, 1.2, uRough + length(uFlow));
-      vec2 fp = p + s * .1;
+      float breaking = crest * smoothstep(.4, 1.1, uRough * uWaveStrength) * smoothstep(.06, .23, length(w.xy));
+      vec2 fp = p + w.xy * .1;
       float f1 = texture2D(uFoam, fp / 1.72).r, f2 = texture2D(uFoam, turn(fp, vec2(.6, .8)) / .74 + .3).r;
-      float foam = (f1 * .8 + f2 * .5) * much * smoothstep(1. - much, 1.35 - much, texture2D(uNoise, fp * .19 + .4).b + f1 * .3) * .7;
-      vec2 cell = floor(p * 14.), at = fract(p * 14.) - .5; float h = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
-      vec2 off = vec2(fract(h * 91.7), fract(h * 517.3)) - .5; float size = .06 + .2 * pow(fract(h * 33.3), 3.);
-      float bit = step(1. - .004 - .07 * smoothstep(.53, .7, line), h) * smoothstep(size, size * .4, length((at - off * .5) * vec2(1., 1. + 2. * fract(h * 77.))))
-        * smoothstep(.06, .012, px);
-      vec3 lit = sky + sun * uSunDir.y * .32;
-      vec3 dust = mix(vec3(.2, .17, .09), vec3(.36, .36, .3), step(.7, fract(h * 211.))) * lit;
+      float flecks = much * smoothstep(1. - much, 1.35 - much, texture2D(uNoise, fp * .19 + .4).b + f1 * .3);
+      float foam = min(.85, (f1 * .8 + f2 * .5) * (.7 * flecks + .9 * breaking) + rain.z);
 
       vec3 c = mix(body, seen, fres);
-      c = mix(c, vec3(.55, .55, .49) * lit, min(foam, .85));
-      c = mix(c, dust, bit * .7);
-
-      // Sun glitter: how many of the tiny facets in this pixel throw the sun at the viewer? Finer slopes than the picture
-      // resolves are used on purpose, that is the twinkle.
-      vec3 H = normalize(V + uSunDir); vec2 want = -H.xz / H.y;
-      vec4 fine = waves(p, amp * 1.15, -1.6);
-      float v2 = fine.w * .8 + .0007; vec2 miss = want - fine.xy - (s - w.xy);
-      float glint = exp(-dot(miss, miss) / v2) / (3.1416 * v2) / (4. * pow(H.y, 4.) * max(V.y, .06));
-      float shine = .02 + .98 * pow(1. - max(dot(V, H), 0.), 5.);
-      c += sun * min(glint * shine, 7.) * (1. - foam);
+      c += sun * sunGlitter(V, s, variance);
+      c = mix(c, vec3(.55, .55, .49) * lit, foam);
+      if (px < .035) {
+        vec2 cell = p * 14.; vec3 h = impactSeed(vec3(floor(cell), 1.7));
+        vec2 at = fract(cell) - .5 - (h.xy - .5) * .45;
+        float size = .06 + .2 * pow3(fract(h.x * 33.3)), aa = max(.015, px * 8.);
+        float bit = step(1. - .004 - .07 * smoothstep(.53, .7, line), h.z) * (1. - smoothstep(.008, .035, px));
+        bit *= 1. - smoothstep(size - aa, size + aa, length(at * vec2(1., 1. + 2. * h.y)));
+        vec3 dust = mix(vec3(.2, .17, .09), vec3(.36, .36, .3), step(.7, fract(h.y * 11.))) * lit;
+        c = mix(c, dust, bit * .7);
+      }
 
       c = mix(c, uHorizon, smoothstep(uFog.x, uFog.y, dist));
       gl_FragColor = vec4(c, 1.);
@@ -394,50 +465,85 @@ export const lap = new THREE.ShaderMaterial({
   uniforms: uniforms(), lights: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: VERTEX, defines: { HAS_LAP: '' },
   polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
   fragmentShader: /* glsl */ `
-    ${LIGHT} ${WAVES} ${FOCUS} ${SURF_GLSL}
-    uniform sampler2D uFoam; uniform vec3 uMurk; uniform float uLitter; varying vec2 vUv;
+    ${LIGHT} ${WAVES} ${FOCUS} ${OPTICS} ${SURF_GLSL}
+    uniform sampler2D uFoam; uniform int uShoreLayer; uniform float uLitter; varying vec2 vUv;
     void main() {
-      vec3 to = cameraPosition - vW; float dist = length(to); vec3 V = to / dist;
+      vec3 to = cameraPosition - vW; float dist = max(length(to), .001); vec3 V = to / dist;
       vec2 p = vW.xz - uFlow * uWaveTime; vec2 amp = windy(p); vec4 w = waves(p, amp, .4);
-      w.xyz += swellAt(vW.xz);
-      bool bank = vUv.y > 1.5; float v = bank ? vUv.y - 2. : vUv.y, wide = bank ? 1.6 : .95, d = v * wide;
-      // The water climbs the wall and falls back.
+      vec2 dx = dFdx(vW.xz), dy = dFdy(vW.xz), tx = dFdx(vUv), ty = dFdy(vUv);
+      float px = max(length(dx), length(dy));
+      w.xyz += swellAt(vW.xz) * (1. - smoothstep(.35, 1.6, px));
+      vec3 rain = rainRipples(vW.xz, px);
+      vec2 slope = w.xy + rain.xy;
+      vec3 N = normalize(vec3(-slope.x, 1., -slope.y));
+      float fres = waterFresnel(N, V, slopeVariance(slope, w.w, px));
+
+      // Reconstruct the local shore frame for either winding. Bank ribbons start
+      // 10 cm inland and the worker narrows them to 35% in ditches.
+      bool bank = vUv.y > 1.5; float v = bank ? vUv.y - 2. : vUv.y;
+      vec2 tangent = dx * ty.y - dy * tx.y;
+      float len = max(1e-10, length(tangent)), det = dx.x * dy.y - dx.y * dy.x;
+      vec2 along = tangent * sign(tx.x * ty.y - tx.y * ty.x) / len;
+      vec2 across = vec2(-tangent.y, tangent.x) * sign(det) / len;
+      float wide = bank ? clamp(abs(det) / len, .56, 1.6) : .95;
+      float d = max(0., v * wide - (bank ? .1 : 0.));
       float push = clamp(w.z * 2.7, -.14, .14);
       vec3 directSun = sunlight() * uSunDir.y * .32;
       vec3 lit = skylight() + directSun;
-      float fres = .02 + .98 * pow(1. - max(dot(normalize(vec3(-w.x, 1., -w.y)), V), .02), 5.);
 
-      // Bottom: bricks going down into the murk, or mud and pebbles.
-      vec2 bent = bank ? vec2(vUv.x, -d) : vec2(vUv.x + 1., ${LEVEL} - d * 3.);
-      bent += w.xy * min(.7, d * 6.);
-      vec3 bed = bank ? surfColor(bent, ${layer('earth')}) * vec3(.2, .19, .135) : surfColor(bent * brickScale, ${layer('quay')}) * vec3(.4, .5, .3);
-      float clear = exp(-d * (bank ? 2.1 : 9.) * uCloud) * (1. - smoothstep(.75, 1., v));
-      vec3 into = refract(-V, normalize(vec3(-w.x, 1., -w.y)), .75);
-      float net = submergedFocus(vW.xz, into, max(d, 0.) * (bank ? 1. : 3.));
-      vec4 o = vec4(mix(uMurk, bed, .8) * (lit + directSun * net), clear * (1. - fres) * .85);
+      // Intersect the refracted view with a sloping bed or steep quay foot.
+      // Cap the path for rays nearly parallel to the slope. The bed stays put
+      // while the light arriving there travels with the surface.
+      vec3 into = refract(-V, N, .75), ray = refract(-uSunDir, vec3(0., 1., 0.), .75);
+      float grade = bank ? .68 : 3.;
+      float exitPath = min(3., d * grade / max(.48, -into.y - grade * dot(into.xz, across)));
+      float depth = exitPath * max(.55, -into.y), sunPath = depth / max(.65, -ray.y);
+      vec2 receiver = vW.xz + into.xz * exitPath;
+      vec2 bent = bank ? receiver : vec2(vUv.x + 1. + dot(along, into.xz) * exitPath, ${LEVEL} - depth);
+      bool brick = !bank && uShoreLayer == ${layer('quay')};
+      if (brick) bent *= brickScale;
+      vec3 tone = bank ? vec3(.082, .056, .031) : brick ? vec3(.045, .034, .019) : vec3(.076, .079, .062);
+      vec3 bed = tone * surfTone(bent, bank ? ${layer('earth')} : uShoreLayer);
+      float net = focusedSun(receiver - ray.xz * sunPath, sunPath);
+      vec3 through = transmission(sunPath + exitPath);
+      float clear = max3(through);
+      vec3 bottom = mix(uMurk * lit, bed * (lit + directSun * net), through / max(clear, .001));
+      // Composite in premultiplied space so sparse foam is visible even over
+      // deep water. Convert back to straight alpha once at the end.
+      vec4 o = vec4(bottom, 1.) * (clear * (1. - fres) * .82);
 
       // Foam gathers against the shore in some places and not in others, stretched along it.
-      float here = texture2D(uNoise, vec2(vUv.x * .021, .31)).r * .7 + texture2D(uNoise, vec2(vUv.x * .13 - uWaveTime * .004, .77)).g * .3;
+      vec3 patchNoise = texture2D(uNoise, vW.xz * .042).rgb;
+      vec3 fleck = texture2D(uNoise, p * .19 + .77).rgb;
+      float here = patchNoise.r * .7 + fleck.g * .3;
+      float lip = max(0., d + (fleck.r - .5) * .048 + (patchNoise.g - .5) * (bank ? .17 : .035));
+      float line = (1. - smoothstep(.0, .065 + push * .2 + min(.08, px), lip)) * (bank ? .41 : .79);
+      o = mix(o, vec4(uMurk * lit * .29, 1.), line);
       float reach = (.05 + .3 * smoothstep(.45, .7, here) * (.35 + uRough)) * wide * 1.6 + push * .5;
       reach = max(reach, .01);
-      float much = (1. - smoothstep(reach * .1, reach, d)) * (.35 + .55 * smoothstep(.42, .68, here));
-      vec2 fuv = vec2(vUv.x * .42 - uWaveTime * uFlow.x * .1, d * .58 + push * .35) + w.xy * .25;
-      float f = texture2D(uFoam, fuv).r * .75 + texture2D(uFoam, fuv * 2.3 + .4).r * .45;
-      float foam = smoothstep(1. - much, 1.3 - much * .8, f + .2) * mix(.18, .8, uRough) * (1. - smoothstep(.6, 1., v));
+      float much = (1. - smoothstep(reach * .1, reach, lip)) * (.35 + .55 * smoothstep(.42, .68, here));
+      vec2 fuv = vec2(vUv.x * .42, d * .58 + push * .35) + w.xy * .25 + (patchNoise.gb - .5) * .28;
+      float f = texture2D(uFoam, fuv).r * .75 + texture2D(uFoam, p * .97 + w.xy * .2).r * .45;
+      float foam = smoothstep(1. - much, 1.3 - much * .8, f + .2) * mix(.18, .8, uRough);
+      foam = min(.91, foam + rain.z * o.a);
       o = mix(o, vec4(vec3(.48, .48, .42) * lit, 1.), foam);
-      float line = (1. - smoothstep(0., .06 + push * .2, d)) * (bank ? .35 : .85);
-      o.rgb = mix(o.rgb, uMurk * lit * .3, line * (1. - foam)); o.a = max(o.a, line);
 
       // What the wind has blown together here: leaves, twigs and seeds, thickest right at the wall.
-      float px = fwidth(vUv.x); vec2 at = vec2(vUv.x - uWaveTime * uFlow.x * .02, d + push * .3) * 9.5, id = floor(at), c = fract(at) - .5;
-      vec3 h = fract(sin(vec3(dot(id, vec2(127.1, 311.7)), dot(id, vec2(269.5, 183.3)), dot(id, vec2(419.2, 371.9)))) * 43758.5453);
-      float many = uLitter * smoothstep(.44, .66, here) * smoothstep(wide * (.25 + .5 * here), 0., d), ca = cos(h.x * 6.28), sa = sin(h.x * 6.28);
-      vec2 l = vec2(c.x * ca - c.y * sa, c.x * sa + c.y * ca) / (.2 + .24 * h.y); l.y *= 1.5 + h.z;
-      float leaf = step(h.z, many) * smoothstep(1., 1. - clamp(px * 40., .08, .9), length(l)) * smoothstep(.06, .02, px);
-      vec3 dye = mix(mix(vec3(.2, .13, .035), vec3(.085, .045, .02), step(.4, h.y)), vec3(.06, .075, .02), step(.82, fract(h.y * 7.7)));
-      o = mix(o, vec4(dye * lit * (.75 + .5 * smoothstep(.12, .0, abs(l.y))), 1.), leaf);
+      if (px < .055 && uLitter > 0.) {
+        vec2 at = (vW.xz - uFlow * uWaveTime * .025 + across * push * .2) * 9.5;
+        vec3 h = impactSeed(vec3(floor(at), 8.3)); vec2 c = fract(at) - .5;
+        float many = uLitter * smoothstep(.44, .66, here) * (1. - smoothstep(0., wide * (.25 + .5 * here), d));
+        float ca = cos(h.x * PI2), sa = sin(h.x * PI2);
+        vec2 l = vec2(c.x * ca - c.y * sa, c.x * sa + c.y * ca) / (.2 + .24 * h.y); l.y *= 1.5 + h.z;
+        float edge = clamp(px * 24., .05, .75);
+        float leaf = smoothstep(0., .09, many * 1.09 - h.z) * (1. - smoothstep(.014, .055, px));
+        leaf *= 1. - smoothstep(1. - edge, 1. + edge, length(l));
+        vec3 dye = mix(mix(vec3(.2, .13, .035), vec3(.085, .045, .02), step(.4, h.y)), vec3(.06, .075, .02), step(.82, fract(h.y * 7.7)));
+        o = mix(o, vec4(dye * lit * (1.25 - .5 * smoothstep(.0, .12 + edge, abs(l.y))), 1.), leaf);
+      }
 
-      o.a *= smoothstep(90., 45., dist);
+      o.rgb /= max(o.a, .001);
+      o.a *= (1. - smoothstep(.68, 1., v)) * (1. - smoothstep(45., 90., dist));
       if (o.a < .004) discard;
       gl_FragColor = vec4(mix(o.rgb, uHorizon, smoothstep(uFog.x, uFog.y, dist)), o.a);
       #include <tonemapping_fragment>
@@ -462,7 +568,7 @@ quay.onBeforeCompile = (s) => {
       vSurf = surf; vOp = position; vOn = normal; vWp = (modelMatrix * vec4(position, 1.)).xyz;`)
   s.fragmentShader = s.fragmentShader
     .replace('#include <common>', `#include <common>\n${SURF_GLSL} ${WAVES}
-      uniform sampler2D uAlgae; uniform vec3 uSunDir; uniform float uNight, uWetness; varying vec4 vSurf; varying vec3 vOp, vOn, vWp;
+      uniform sampler2D uAlgae; uniform vec3 uSunDir; uniform float uNight, uWetness, uRain; varying vec4 vSurf; varying vec3 vOp, vOn, vWp;
       ${FOCUS}`)
     .replace('#include <color_fragment>', `#include <color_fragment>
       vec3 qa = abs(vOn); int ql = int(vSurf.x + .5); bool stone = ql == ${layer('quay')} || ql == ${layer('limestone')} || ql == ${layer('concrete')}, mud = ql == ${layer('earth')}, plant = vSurf.w > .4 && vSurf.w < .6;
@@ -480,7 +586,7 @@ quay.onBeforeCompile = (s) => {
       float n1 = texture2D(uNoise, vec2(qu * .037, vWp.y * .05)).r, n2 = texture2D(uNoise, vec2(qu * .31, vWp.y * .22 + .4)).g, n3 = texture2D(uNoise, vec2(qu * 1.7, vWp.y * .09)).b;
       if (vSurf.x > -.5) {
         // Damp, soot and years: broad patches, and streaks where rain runs down.
-        diffuseColor.rgb *= (.62 + n1 * .8) * mix(1., .55 + n3 * .85, smoothstep(.3, .1, qa.y) * (vWp.y > .12 ? .2 : .7));
+        diffuseColor.rgb *= (.62 + n1 * .8) * mix(1., .55 + n3 * .85, (1. - smoothstep(.1, .3, qa.y)) * (vWp.y > .12 ? .2 : .7));
         if (mud) {
           // Grass hangs over the top of the bank.
           float turf = smoothstep(.72, .84, hi + (n2 - .5) * .55 + (n3 - .5) * .35);
@@ -499,11 +605,15 @@ quay.onBeforeCompile = (s) => {
         diffuseColor.rgb *= (1. - .32 * exp(-abs(vWp.y + .16) * 17.)) * mix(.78, 1., smoothstep(.18, .52, qb.z));
         qb.xy *= 1.16;
       }
-      float damp = 1. - smoothstep(.04, .16 + .18 * n2, stain);
-      float exposure = mix(.3 + .42 * n3, 1., max(vOn.y, 0.));
+      float filmWidth = .018 + min(fwidth(hi), .12);
+      float film = 1. - smoothstep(.0, filmWidth, abs(hi));
+      float damp = max(film, 1. - smoothstep(.04, .16 + .18 * n2, stain));
+      float run = smoothstep(.47, .71, n3 * .75 + n2 * .25) * (1. - smoothstep(.25, .75, qa.y));
+      float exposure = mix(.27 + .34 * n3 + .39 * run, 1., max(vOn.y, 0.));
       float wet = plant ? 0. : max(damp, clamp(uWetness * exposure, 0., 1.));
       diffuseColor.rgb *= mix(1., .56, wet) * mix(plant ? .8 : .42, 1., smoothstep(-.01, .06, hi));
-      qRough = mix(qRough - green * .12, mud ? .48 : .24 + .12 * qb.w, wet);`)
+      qRough = mix(qRough - green * .12, mud ? .48 : .24 + .12 * qb.w, wet);
+      qRough = mix(qRough, .14, wet * max(film, run * uWetness) * (mud ? .3 : .8));`)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(qRough, .04, 1.);')
     .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.z * (1. - green);')
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (vSurf.x > -.5) normal = surfBend(normal, -vViewPosition, qp, qb.xy);')
@@ -511,13 +621,13 @@ quay.onBeforeCompile = (s) => {
       #if NUM_SUN_LIGHTS > 0
       if (daylightFocus() > 0.) {
         // The sun thrown up from the water: find the spot on the surface it came from and take the light gathered there.
-        vec3 up = vec3(uSunDir.x, -uSunDir.y, uSunDir.z), wn = normalize(vOn);
+        vec3 up = vec3(uSunDir.x, -uSunDir.y, uSunDir.z), wn = normalize(gl_FrontFacing ? vOn : -vOn);
         float height = max(vWp.y - (${LEVEL}), 0.);
         float path = height / max(uSunDir.y, .12);
-        float net = causticLight(vWp.xz + uSunDir.xz * path, uWaveTime, path);
-        float face = max(dot(up, wn), 0.), back = min(.26 + 6.2 * pow(1. - uSunDir.y, 5.), .85);
+        float net = focusedSun(vWp.xz + uSunDir.xz * path, path);
+        float face = max(dot(up, wn), 0.), back = min(.26 + 6.2 * pow(1. - saturate(uSunDir.y), 5.), .85);
         float fade = smoothstep(0., .12, hi) * exp(-path * .48) * (1. - smoothstep(1.4, 2.8, height));
-        reflectedLight.directDiffuse += BRDF_Lambert(material.diffuseColor) * directLight.color * face * back * net * daylightFocus() * fade;
+        reflectedLight.directDiffuse += BRDF_Lambert(material.diffuseColor) * directLight.color * face * back * net * fade;
       }
       #endif`)
 }
@@ -532,6 +642,13 @@ quay.customProgramCacheKey = () => 'quay'
 export class Mirror {
   private static drawing = false
   private static readonly receivers = new Set<THREE.Object3D>()
+  private static readonly flags = new Set<{ value: number }>()
+  /** The cube pass precedes the planar passes. Only a successful capture
+   * this frame may re-enable its sampler, even after a cut or culled plane. */
+  static beginFrame() {
+    own.uHasMirror.value = pavement.uHasMirror.value = 0
+    for (const flag of Mirror.flags) flag.value = 0
+  }
   private disposed = false
   /** Scenery further away than this is left out. */
   far = 900
@@ -551,7 +668,7 @@ export class Mirror {
     uMirror: { value: THREE.Texture | null }; uMirrorM: { value: THREE.Matrix4 }; uHasMirror: { value: number }
   }) {
     width = Math.max(1, width); height = Math.max(1, height)
-    if (surface) Mirror.receivers.add(surface.receiver)
+    if (surface) { Mirror.receivers.add(surface.receiver); Mirror.flags.add(surface.uHasMirror) }
     const depthTexture = surface ? null : new THREE.DepthTexture(width, height, THREE.UnsignedInt248Type)
     if (depthTexture) {
       depthTexture.format = THREE.DepthStencilFormat
@@ -657,7 +774,7 @@ export class Mirror {
   dispose() {
     if (this.disposed) return
     this.disposed = true
-    if (this.surface) Mirror.receivers.delete(this.surface.receiver)
+    if (this.surface) { Mirror.receivers.delete(this.surface.receiver); Mirror.flags.delete(this.surface.uHasMirror) }
     const view = this.surface ?? (this.road ? pavement : own)
     if (view.uMirror.value === this.rt.texture) {
       view.uHasMirror.value = 0; view.uMirror.value = null

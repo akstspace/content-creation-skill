@@ -22,6 +22,10 @@ const LOOKS = [
 
 const STUDIO_WHITE = new THREE.Color(0xfff8ef)
 const NIGHT_KEY = new THREE.Color(0xa6c2f4)
+// Clear-air colour ratios in linear light. The low swatch also colours the
+// extinction on geometry; the diffuse probe keeps the original light meter.
+const CLEAR_HORIZON = new THREE.Color(.55, .85, 1.24)
+const CLEAR_ZENITH = new THREE.Color(.50, .92, 1.44)
 const { smoothstep, lerp } = THREE.MathUtils
 
 /** Direction to the sun for a latitude and local solar hour, using a mild spring declination. */
@@ -35,19 +39,35 @@ export function sunDirection(lat: number, hour: number, out = new THREE.Vector3(
 
 const DOME = /* glsl */ `
   uniform vec3 uHorizon, uZenith, uSunDir, uSunCol;
-  uniform float uNight, uTime, uForEnv, uOvercast, uDaylight, uTwilight;
+  uniform vec3 uFillHorizon, uFillZenith;
+  uniform float uNight, uTime, uBakeTime, uForEnv, uOvercast, uDaylight, uTwilight, uClearDay;
   uniform sampler2D uClouds, uNoise;
   ${RIDGES}
   varying vec3 vD;
+
+  // Two cloud heights in world metres. Round off the slant range through
+  // the haze at grazing angles, so the repeat never runs off to infinity.
+  vec2 cloudPoint(vec2 slant, float height, vec2 velocity) {
+    return cameraPosition.xz - velocity * mix(uTime, uBakeTime, uForEnv) + slant * max(1., height - cameraPosition.y);
+  }
+  float cloudDensity(vec2 lower, vec2 upper) {
+    float a = texture2D(uClouds, lower).r, b = texture2D(uClouds, upper).r;
+    return a + (1. - a) * .62 * b;
+  }
   void main() {
-    vec3 d = normalize(vD); float h = max(d.y, 0.);
-    // Let more of the blue zenith reach street-level views at clear noon.
-    float clear = 1. - uOvercast, highSun = clear * smoothstep(.42, .85, uSunDir.y);
+    vec3 d = normalize(vD); float h = clamp(d.y, 0., 1.);
+    float clear = 1. - uOvercast, blue = uClearDay * (1. - uForEnv);
+    float highSun = clear * smoothstep(.42, .85, uSunDir.y);
+    vec3 zenith = mix(uZenith, uFillZenith, uForEnv), horizon = mix(uHorizon, uFillHorizon, uForEnv);
     // At twilight the long red path is confined to a narrow strip under the
     // blue sky. Keep some peach light on clouds facing the setting/rising sun.
     float air = pow(1. - h, 3.2 + 1.4 * highSun), low = air * air;
-    vec3 c = mix(uZenith, uHorizon, mix(vec3(air), vec3(low * low, low, air), uTwilight));
-    float s = clamp(dot(d, uSunDir), 0., 1.);
+    vec3 path = mix(vec3(air), vec3(low * low, low, air), uTwilight);
+    // At street level the pale aerosol layer falls away much faster than
+    // the blue molecular scatter. The deepest blue is across the sun.
+    path = mix(path, vec3(low, air, sqrt(air)), blue);
+    float cosine = clamp(dot(d, uSunDir), -1., 1.), s = max(cosine, 0.);
+    vec3 c = mix(zenith, horizon, path) * (1. - .15 * blue * (1. - cosine * cosine) * (1. - low));
     float s2 = s * s, s4 = s2 * s2, s8 = s4 * s4, s24 = s8 * s8 * s8;
     float day = (1. - uNight * .8) * clear * uDaylight;
     vec3 glow = vec3(.28, .064, .012) * (uTwilight * s4 * air * clear);
@@ -56,22 +76,27 @@ const DOME = /* glsl */ `
     float blur = clamp(fwidth(s), .000003, .00005);
     c += uSunCol * smoothstep(.999989 - blur, .999989 + blur, s) * 36. *
       smoothstep(-.001, .001, d.y) * clear * clear * (1. - uForEnv);
-    vec2 q = d.xz / (h + .2);
-    vec2 drift = uTime * vec2(.0011, .0006);
-    float a = texture2D(uClouds, q * .19 + drift).r, b = texture2D(uClouds, q.yx * .083 - drift * .4 + .37).r;
-    float cl = clamp(max(a, b * .8) * 1.25 - .05, 0., 1.);
-    // Light from the sun side: compare density with a step towards the sun.
+    // Prevailing winds aloft travel steadily even during a street-level gust.
+    vec2 slant = d.xz * inversesqrt(h * h + .04);
+    vec2 lower = cloudPoint(slant, 1800., vec2(11., 6.)) * (.14 / 1800.);
+    vec2 upper = cloudPoint(slant, 4800., vec2(19., 8.)).yx * (.061 / 4800.) + .37;
+    float cl = cloudDensity(lower, upper);
+    // Trace a short distance towards the light. The difference picks out
+    // the illuminated shoulders and the cool shadow below a dense crown.
     vec2 azimuth = uSunDir.xz / max(.05, length(uSunDir.xz));
-    vec2 to = azimuth * .012;
-    float shade = clamp(.62 + (cl - max(texture2D(uClouds, q * .19 + drift + to).r, texture2D(uClouds, q.yx * .083 - drift * .4 + .37 + to.yx * .5).r * .8) * 1.25) * 1.6, .25, 1.15);
-    vec3 lit = (uZenith * .35 + uHorizon * .5 + uSunCol * .5 * shade) * (1. - uNight * .9);
-    lit = mix(uZenith * .48 + uHorizon * .09 + glow * shade, lit, uDaylight);
-    lit += uSunCol * s8 * .5 * (1. - cl) * day;
-    float veil = smoothstep(.0, .16, h);
-    c = mix(c, lit, smoothstep(.03, .62, cl) * veil * .92);
-    // A thick deck is lit from overhead by day, from the horizon after dark.
-    float deck = (.89 + .21 * cl + .13 * (shade - .62)) * (1. + mix(-.55, 1.45, uDaylight) * h);
-    c = mix(c, uHorizon * deck, uOvercast);
+    vec2 toward = uSunDir.xz * (.015 / (.65 + max(0., uSunDir.y)));
+    float ahead = cloudDensity(lower + toward, upper + toward.yx * .45);
+    float shade = clamp(.31 + .53 * cl + 1.85 * (cl - ahead), .05, 1.35);
+    vec3 lit = (uFillZenith * .4 + uFillHorizon * .32 + uSunCol * .8 * shade) * (1. - uNight * .9);
+    lit = mix(zenith * .48 + horizon * .09 + glow * shade, lit, uDaylight);
+    lit += uSunCol * s8 * (.48 + .9 * s24) * (1. - cl) * day;
+    float opacity = smoothstep(.025, .76, cl) * smoothstep(.0, .16, h);
+    c = mix(c, lit, opacity);
+    // Keep the fill from the bright top of a deck. From the street we see
+    // its grey underside, losing contrast down the long path to the horizon.
+    float underside = mix(1., .94 - .38 * sqrt(cl) + .1 * (shade - .62), smoothstep(.0, .13, h));
+    float deck = mix(.89 + .21 * cl + .13 * (shade - .62), underside, uDaylight * (1. - uForEnv));
+    c = mix(c, horizon * deck * (1. + mix(-.55, 1.45, uDaylight) * h), uOvercast);
     if (uNight > .9 && uForEnv < .5 && clear > 0.) {
       vec2 g = d.xz / (h + .35) * 150.; vec2 id = floor(g);
       float r = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
@@ -82,19 +107,22 @@ const DOME = /* glsl */ `
     // surfaces. Keep that range in the HDR reflection and background passes;
     // the diffuse environment is metered separately below.
     if (uForEnv < .5) {
-      float halo = s24 * s8 * s4 + .19 * s4 * s2 * s;
-      c = mix(c, vec3(dot(c, vec3(.2126, .7152, .0722))), (.24 - .14 * highSun) * (1. - uNight));
-      c *= 1. + (1. - uNight) * (.6 + 4.2 * halo * clear * uDaylight);
+      float halo = (s24 * s8 * s4 + .19 * s4 * s2 * s) * (1. - .94 * opacity);
+      float neutral = mix(.24 - .14 * highSun, .035, blue);
+      c = mix(c, vec3(dot(c, vec3(.2126, .7152, .0722))), neutral * (1. - uNight));
+      // Join the range fade at the horizon, then recover open-sky radiance.
+      float lift = .6 * (1. - blue * (1. - smoothstep(0., .34, h)) - uOvercast * uDaylight);
+      c *= 1. + (1. - uNight) * (lift + 4.2 * halo * clear * uDaylight);
       c = distantLand(c, d);
     } else {
       // As a light source: a camera set to daylight sees the blue of the sky much paler than it is ...
       c = mix(c, vec3(dot(c, vec3(.2126, .7152, .0722))) * vec3(1.03, 1., .95), .45);
       // ... low down there are houses, lit on the side that faces the sun, and trees ...
       float facing = max(0., dot(normalize(d.xz + 1e-4), -azimuth));
-      vec3 wall = uHorizon * vec3(.3, .285, .26) + uSunCol * vec3(.34, .3, .25) * facing * day * smoothstep(0., .25, uSunDir.y);
+      vec3 wall = horizon * vec3(.3, .285, .26) + uSunCol * vec3(.34, .3, .25) * facing * day * smoothstep(0., .25, uSunDir.y);
       c = mix(c, wall, (1. - smoothstep(.1, .5, d.y)) * .72);
       // ... and the lower half is street.
-      c = mix(c, uHorizon * vec3(.2, .19, .175) + uSunCol * vec3(.2, .185, .16) * max(0., uSunDir.y) * day, 1. - smoothstep(-.12, .02, d.y));
+      c = mix(c, horizon * vec3(.2, .19, .175) + uSunCol * vec3(.2, .185, .16) * max(0., uSunDir.y) * day, 1. - smoothstep(-.12, .02, d.y));
     }
     gl_FragColor = vec4(c, 1.);
     #include <tonemapping_fragment>
@@ -139,8 +167,13 @@ export class Sky {
   private solarColor = new THREE.Color()
   private daylight = { value: 1 }
   private twilight = { value: 0 }
+  private clearDay = { value: 0 }
+  private fillHorizon = { value: new THREE.Color() }
+  private fillZenith = { value: new THREE.Color() }
   private grey = new THREE.Color()
   private forEnv = { value: 0 }
+  private bakeTime = { value: 0 }
+  private phasePending = true
   private overcast = { value: 0 }
   private capture = new THREE.Scene()
   private source: THREE.Mesh
@@ -157,7 +190,8 @@ export class Sky {
       new THREE.ShaderMaterial({
         uniforms: {
           ...env, uRidges:ridges, uSunDir: { value: this.solar }, uSunCol: { value: this.solarColor },
-          uDaylight: this.daylight, uTwilight: this.twilight, uForEnv: this.forEnv, uOvercast: this.overcast,
+          uDaylight: this.daylight, uTwilight: this.twilight, uForEnv: this.forEnv, uBakeTime: this.bakeTime, uOvercast: this.overcast,
+          uClearDay: this.clearDay, uFillHorizon: this.fillHorizon, uFillZenith: this.fillZenith,
           uClouds: { value: texture(baseUrl('clouds'), { srgb: false, repeat: true }) },
         } as never, side: THREE.BackSide, depthWrite: false, depthTest: false,
         vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); gl_Position = p.xyww; }',
@@ -272,6 +306,15 @@ export class Sky {
         this.skyPower *= 1 + .30 * cover * (1 - this.night)
       }
     }
+    // Keep the fill swatches independent of the visible clear-air gradient.
+    // Ease in after the last twilight key; a solid deck retains its own curve.
+    this.fillHorizon.value.copy(env.uHorizon.value)
+    this.fillZenith.value.copy(env.uZenith.value)
+    this.clearDay.value = indoor ? 0 : smoothstep(alt, 6, 22) * (1 - this.overcast.value)
+    if (this.clearDay.value > 0) {
+      env.uHorizon.value.multiply(CLEAR_HORIZON).lerp(this.fillHorizon.value, 1 - this.clearDay.value)
+      env.uZenith.value.multiply(CLEAR_ZENITH).lerp(this.fillZenith.value, 1 - this.clearDay.value)
+    }
     if (this.rotation) {
       this.dir.applyAxisAngle(THREE.Object3D.DEFAULT_UP, -this.rotation * DEG)
       this.solar.applyAxisAngle(THREE.Object3D.DEFAULT_UP, -this.rotation * DEG)
@@ -280,12 +323,20 @@ export class Sky {
     this.fog.color.copy(env.uHorizon.value)
     env.uSunDir.value.copy(this.dir).normalize()
     this.sun.position.copy(env.uSunDir.value)
-    this.stale = true
+    this.stale = this.phasePending = true
+  }
+
+  /** Latch the cloud phase on the simulation tick that changed the light,
+   * even when a sparse review defers the actual environment capture. */
+  tick(time: number) {
+    if (this.phasePending) this.bakeTime.value = time
+    this.phasePending = false
   }
 
   /** Turn the current sky into ambient light and reflections. Cheap to call every frame; it only works when the sky changed. */
   bake(gl: THREE.WebGLRenderer) {
     if (!this.stale) return
+    this.tick(env.uTime.value)
     // The closed-stage radiance shader consumes only these two vectors.
     // Outdoor skies also use time-dependent clouds and cannot share this key.
     const key = this.indoor ? [...env.uSunDir.value.toArray(),...this.sun.color.toArray()].join(',') : ''

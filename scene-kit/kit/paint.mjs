@@ -13,6 +13,17 @@ const SIDES = ['front', 'back', 'right', 'left', 'top']
 export const materialRepeat = (id, library) => library.get(id)?.size?.[0] ?? materials.find(m => m.id === id)?.size[0] ?? 1
 let three
 const pictures = new Map()
+
+/** Three resets standard-material defines and omits the per-draw hooks on
+ * clone. Keep the shader contract (including moving cabins and leaf cutoffs). */
+export function cloneFinish(source) {
+  const material = source.clone()
+  if (source.defines) material.defines = { ...source.defines }
+  material.onBeforeCompile = source.onBeforeCompile
+  material.onBeforeRender = source.onBeforeRender
+  material.customProgramCacheKey = source.customProgramCacheKey
+  return material
+}
 /** Names of the parts of a model that can be painted on their own */
 export const parts = (thing) => { const out = new Set(); thing.group.traverse((o) => { if (o.isMesh) for (const m of [o.material].flat()) out.add(m.name || o.name || 'body') }); return [...out] }
 
@@ -84,7 +95,7 @@ export async function cover(thing, look, library, accept) {
       if (accept && !accept(old, o)) return old
       if (want && !want.test(old.name || o.name || 'body')) return old
       n++
-      const q = old.clone(), first = old.onBeforeCompile, key = old.customProgramCacheKey(), layer = (layers.get(old) ?? 0) + 1, mine = Object.fromEntries(Object.entries({ ...U, pObject: { value: m } }).map(([k, v]) => [`${k}_${layer}`, v]))
+      const q = cloneFinish(old), first = old.onBeforeCompile, key = old.customProgramCacheKey(), layer = (layers.get(old) ?? 0) + 1, mine = Object.fromEntries(Object.entries({ ...U, pObject: { value: m } }).map(([k, v]) => [`${k}_${layer}`, v]))
       layers.set(q, layer)
       if (uv && !o.geometry.attributes.uv) throw new Error(`${thing.id} has no UV layout; leave out uv: true`)
       q.name = old.name; q.customProgramCacheKey = () => `${key}|paint${layer}|${D}`

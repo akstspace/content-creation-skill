@@ -95,9 +95,13 @@ test('Kansai lane pots respect the door bay; service drops stop at tall opposing
       fronts:[{ax:10,az:47,bx:26,bz:47,l:16,nx:0,nz:1,street:3,green:true,door:true,entry:5,height}],
       upkeep:upkeepAt('jp','jp',35,135), junctions:[], nearJunction:()=>false, cable:(_,end)=>ends.push(end), bay(){},
       hash:(_a,_b,k)=>k===14 ? .2 : .4 })
-    const pots=placed.find(p=>p.id.startsWith('pot-'))!.list
-    expect(pots.length).toBeGreaterThan(5)
-    for (let i=0;i<pots.length;i+=5) expect(Math.abs(pots[i]-15)).toBeGreaterThan(1.34)
+    const pots=placed.filter(p=>p.id.startsWith('pot-')).flatMap(({id,list})=>
+      Array.from({length:list.length/5},(_,i)=>({id,x:list[5*i]}))).sort((a,b)=>a.x-b.x)
+    expect(pots.length).toBeGreaterThan(1)
+    for (const [i,pot] of pots.entries()) {
+      expect(Math.abs(pot.x-15)).toBeGreaterThan(1.34)
+      if (i) expect(pot.id).not.toBe(pots[i-1].id)
+    }
     expect(ends).toHaveLength(height>5.6 ? 2 : 0)
     for (const [,y,z] of ends) { expect(z).toBeCloseTo(47); expect(y).toBeLessThan(height) }
   }

@@ -58,7 +58,7 @@ try {
   }, library)
   const results = {}
   for (const [name, shot] of Object.entries({
-    defaults: {}, explicit: { hour:profile.hour, exposure:profile.exposure.day, effects:profile.effects },
+    defaults: {}, explicit: { hour:profile.hour, exposure:profile.exposure.day, effects:{ ...profile.effects,locationGrade:0 } },
     'no-ao': { effects:{ ao:0 } }, 'no-probe': { effects:{ reflections:0 } },
     'no-haze': { effects:{ fogDensity:0 } }, 'metered': { exposure:'auto' },
     'fixed-day': { hour:9, frameHour:15, exposure:.83 }, 'fixed-night': { hour:9, frameHour:0, exposure:.83 },
@@ -73,7 +73,8 @@ try {
   }
   writeFileSync(join(out, 'report.json'), JSON.stringify(results, null, 2) + '\n')
   const { defaults, explicit, indoor, night, restored } = results
-  assert.deepEqual(defaults.effects, profile.effects)
+  assert.deepEqual(explicit.effects, { ...profile.effects,locationGrade:0 })
+  assert.ok(explicit.changed > 10, 'Automatic daylight grade did not affect the set')
   assert.equal(defaults.hour, profile.hour)
   assert.equal(defaults.exposure, profile.exposure.day)
   assert.equal(defaults.shadowRange, 140)
@@ -89,5 +90,5 @@ try {
   // The cold-start draw also primes the HDR targets. Compare warm draws.
   assert.equal(explicit.views - results['no-probe'].views, 6)
   for (const key of ['no-ao','no-probe','no-haze']) assert.ok(results[key].changed > 10, key)
-  for (const key of ['explicit', 'after-night', 'restored']) assert.ok(results[key].max <= 1, `${key}: default exposure or rig drifted`)
+  for (const key of ['after-night', 'restored']) assert.ok(results[key].max <= 1, `${key}: default exposure or rig drifted`)
 } finally { await browser?.close(); server.close() }

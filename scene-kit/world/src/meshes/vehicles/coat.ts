@@ -93,7 +93,7 @@ const STREET = /* glsl */ `
     // Crowns of trees beside the road
     if (!afloat && d.y > .06) {
       float lod = log2(max(max(gw.x, gw.y) * 256. * .35, 1.));
-      float n = textureLod(uNoise, g * .045 + vPose.w, 1.).r, leaf = textureLod(uNoise, g * .35, lod).g - .5;
+      float n = textureLod(uNoise, g * .045 + vPose.w, max(1., lod - 3.)).r, leaf = textureLod(uNoise, g * .35, lod).g - .5;
       float band = (1. - smoothstep(1.4, 3.4, abs(abs(g.x - .6) - 4.2))) * smoothstep(.04, .3, d.y);
       float c = smoothstep(.52, .6, n + leaf * .5) * band * mix(.85, .98, coatDay);
       // Foliage above the roofline covers sky directly. Return straight colour
@@ -105,7 +105,12 @@ const STREET = /* glsl */ `
     }
     if (d.y < 0.) {
       float tg = (max(vOp.y, .02) + (afloat ? .02 : 0.)) / max(-d.y, 1e-3); vec2 q = vOp.xz + d.xz * tg, e = max(abs(q) - vec2(.95, 2.1), 0.);
-      vec3 road = mix(vec3(.15, .145, .138), vec3(.27, .255, .235), smoothstep(1.35, 1.6, q.x)) * (.8 + .4 * textureLod(uNoise, q * .21, 1.).g) * (amb * 1.15 + uSunCol * day * max(s.y, 0.) * .75);
+      // The occlusion follows the body; the aggregate passes underneath it.
+      #ifdef MOVING
+        q.y -= vTravel.x;
+      #endif
+      float roadLod = log2(max(2., rough * tg * (256. * .21)));
+      vec3 road = mix(vec3(.15, .145, .138), vec3(.27, .255, .235), smoothstep(1.35, 1.6, q.x)) * (.8 + .4 * textureLod(uNoise, q * .21, roadLod).g) * (amb * 1.15 + uSunCol * day * max(s.y, 0.) * .75);
       road *= mix(.2, 1., smoothstep(0., .95, length(e)));
       if (afloat) road = mix(vec3(.02, .035, .03), uHorizon * .4, .5);
       // Where the ground ends the fronts begin
@@ -124,7 +129,10 @@ const LOOK = /* glsl */ `
   bool paint = vSurf.w < -.5;
   bool lacquer = paint && fx < 0;
   // The studio has its own strip lights; keep their balance and the night response.
-  float coatDay = (lacquer || fx == -2) ? uExteriorCoat * (1. - smoothstep(.08, .7, uNight)) : 0.;
+  float outdoorDay = uExteriorCoat * (1. - smoothstep(.08, .7, uNight));
+  bool optics = fx == -3 || fx == -12 || fx == -15;
+  float coatDay = (lacquer || fx == -2 || optics) ? outdoorDay : 0.;
+  float bareMetal = 0.;
   float wetFace = uWetness * smoothstep(-.2, .3, vOn.y), run = 0., waterCover = 0., rainRoughness = 0.;
   if (fx >= 0) {
     // A quarter on top of the layer turns the grain by 90 degrees where the surface faces up.
@@ -142,12 +150,17 @@ const LOOK = /* glsl */ `
     // weak channels, before adding road dust and the colourless top reflection.
     vec3 dye = cb / max(hi, 1e-3);
     cb *= 1. - coatDay * smoothstep(.04, .48, hi) * (.08 + sat * (.58 - .29 * dye));
-    // White lacquer swallows more light than paper does; without this a white car is one bright patch.
-    cb *= 1. - .34 * smoothstep(.35, .8, dot(cb, vec3(.21, .72, .07)));
-    float near = 1. - smoothstep(.0006, .0035, cw);
-    vec2 cell = floor(kp * 1100.), r2 = fract(sin(vec2(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)))) * 43758.5453) - .5;
-    if (fx < 0) { slope = r2 * .16 * met * near; cCoat = 1.; cCoatR = (own ? .14 : .197) - .042 * coatDay; wavy = (texture2D(uNoise, kp * 5.5).rg - .5) * .012; }
-    cb *= 1. + r2.x * .22 * met * near;
+    // Keep daylight white around 75-80% reflectance before the outer layer.
+    cb *= 1. - mix(.34, .13, coatDay * (1. - sat)) * smoothstep(.35, .8, dot(cb, vec3(.21, .72, .07)));
+    if (lacquer) {
+      // Fine flakes under the clear film and much shallower orange peel on
+      // its surface. Mip-filter both in panel metres, including during pans.
+      vec4 peel = texture2D(uNoise, kp * 5.5 + cSeed) - .5;
+      slope = vec2(peel.a, grit.a - .5) * (.21 * met);
+      cb *= 1. + peel.a * .27 * met;
+      cCoat = 1.; cCoatR = (own ? .14 : .197) - .042 * coatDay;
+      wavy = peel.rg * .012 + (grit.gb - .5) * (.025 * coatDay);
+    }
     if (vSurf.z > 1.5) {
       // Shut line: a dark slot, and panel edges that roll into it. Farther away it fades instead of breaking up into dots.
       gapAt = (vSurf.z - 3.) * .0062; cMetal = 0.;
@@ -157,7 +170,8 @@ const LOOK = /* glsl */ `
       cCoat *= 1. - .72 * dark;
       cCoatR += edge * (.025 + .055 * grit.g);
     }
-    cMetal = max(cMetal, met * mix(.42, .6, smoothstep(.15, .45, hi))); cRough = mix(.5, .37, met);
+    cMetal = max(cMetal, met * mix(.42, .6, smoothstep(.15, .45, hi)));
+    cRough = mix(.5, .37 + coatDay * (.17 * (grit.b - .5) - .045), met);
     // Road film near the ground and behind the wheels, dried runs down the sides, a little dust on top. Some are washed, some never.
     float dirt = max(0., -vSurf.w - (own ? 1. : 2.)) * 2.5, soil = .25 + 1. * cSeed * cSeed, up = max(vOn.y, 0.);
     run = texture2D(uNoise, vec2(kp.x * 3.7, kp.y * .24) + cSeed).g;
@@ -166,7 +180,7 @@ const LOOK = /* glsl */ `
     float splash = (1. - smoothstep(.14, .42, vOp.y)) * .22 + dirt * .62;
     float damp = lacquer ? uWetness * (1. - smoothstep(.32, .85, vOp.y)) * (1. - up) : 0.;
     float spatter = smoothstep(.4, .72, grit.r + .5 * (run - .5) + .35 * (grit.a - .5));
-    splash *= mix(1., .42 + spatter, damp);
+    splash *= mix(1., .42 + spatter, max(.6 * coatDay, damp));
     float film = splash * (.3 + .9 * grit.g + .5 * (grit.a - .5)) + smoothstep(.5, .72, run) * (1. - up) * .045 * (1. - smoothstep(.5, 1.3, vOp.y)) + up * up * (.02 + grit.r * grit.g * .12);
     film = clamp(film * soil, 0., .8) * (1. - .6 * wetFace * coatDay);
     cb = mix(cb, vec3(.19, .168, .14) * (1. - .45 * damp), film); cMetal *= 1. - film; cCoatR += film * .5 + grit.b * .012; cCoat *= (1. - min(1., film * 1.3));
@@ -176,6 +190,7 @@ const LOOK = /* glsl */ `
     #ifdef MOVING
       fitting = vPerson < 0.;
     #endif
+    if (fitting) bareMetal = smoothstep(.2, .65, cMetal) * (1. - smoothstep(.43, .68, cRough));
     if (fitting && cMetal < .1 && cRough >= .55 && max(cb.r, max(cb.g, cb.b)) < .045) {
       float rubber = smoothstep(.62, .83, cRough);
       float bloom = (grit.r - .5) * .24 + (grit.g - .5) * .18;
@@ -187,10 +202,11 @@ const LOOK = /* glsl */ `
       float brush = texture2D(uNoise, kp * vec2(.38, 4.) + cSeed).g - .5;
       cb *= 1. + .09 * brush + .08 * (grit.r - .5);
       cRough += .105 * brush + .055 * (grit.g - .5);
+      cRough *= 1. - .24 * wetFace * bareMetal;
     }
   } else if (fx == -2) {
     float dust = grit.g * grit.r * .1 * cSeed * (1. - .6 * wetFace * coatDay);
-    cAlpha = saturate(vSurf.z + dust); cMetal = 0.; cCoat = 1.; cCoatR = .105 - .048 * coatDay + dust; cRough = .04;
+    cAlpha = 1. - (1. - saturate(vSurf.z)) * (1. - dust); cMetal = 0.; cCoat = 1.; cCoatR = .105 - .048 * coatDay + dust; cRough = .04;
     cb = mix(cb, vec3(.3, .28, .25), min(1., dust * 4.)); wavy = (texture2D(uNoise, kp * 1.3).rg - .5) * .005;
   } else if (fx == -3) {
     // Lens: a smooth cover over a field of small prisms.
@@ -250,6 +266,10 @@ const LOOK = /* glsl */ `
     // Old headlamp: a reflector behind pressed glass with upright flutes
     float show = 1. - smoothstep(.002, .008, cw), v = kp.x * 95.;
     slope = vec2(sin(v * 6.2832) * .32 * show, step(.93, fract(kp.y * 19.)) * .2 * show); cMetal = .75; cRough = mix(.35, .16, show); cCoat = 1.; cCoatR = .02;
+  } else if (fx == -15) {
+    // Let the convex projector catch the surroundings over the smoked bowl,
+    // even with the bulb off. Preserve its authored substrate and emission.
+    cCoat = 1.; cCoatR = .065;
   }
   #ifdef MOVING
     if (vPerson >= 0.) {
@@ -272,7 +292,7 @@ const LOOK = /* glsl */ `
       float size = hash1(dot(floor(tile), vec2(7.93, 42.57)));
       vec2 droplet = fract(tile) - .5 - .3 * (vec2(size, fract(size * 7.7)) - .5);
       float bead = smoothstep(.15, .8, size) * (1. - smoothstep(.21, .31, length(droplet))) * (1. - smoothstep(.0008, .0028, cw));
-      float bend = wet * (fx == -2 ? .32 : 1.);
+      float bend = wet * (fx == -2 ? .62 : 1.);
       wavy += droplet * bead * bend;
       // Larger patches of water still bend reflected edges when individual
       // beads are subpixel. The noise follows the panel and filters with distance.
@@ -286,7 +306,17 @@ const LOOK = /* glsl */ `
         vec2 uv = kp * .32 + cSeed;
         float dx = texture2D(uNoise, uv + vec2(1./256., 0.)).a - water.a;
         float dy = texture2D(uNoise, uv + vec2(0., 1./256.)).a - water.a;
-        wavy -= vec2(dx, dy) * drops * (.16 * bend * coatDay);
+        wavy -= vec2(dx, dy) * drops * (.42 * bend * coatDay);
+      }
+      if (uRain > 0. && (lacquer || fx == -2)) {
+        // The small beads stick. Streams descend in height, even on a raked
+        // screen whose grain is projected from above. Suppress on flat roofs.
+        float drain = saturate(uRain) * (1. - smoothstep(.78, .995, abs(vOn.y)));
+        vec2 channel = vec2(kp.x + .009 * (water.r - .5), vOp.y + uTime * .13);
+        vec4 stream = texture2D(uNoise, channel * vec2(.42, .075) + cSeed);
+        float trail = smoothstep(.54, .74, stream.a) * drain * (1. - smoothstep(.014, .045, cw));
+        wavy += (stream.gb - .5) * vec2(.52, .13) * trail * bend;
+        drops = max(drops, trail);
       }
       if (lacquer) {
         // Water gathers in broad sheets on top and drains in narrow tracks
@@ -298,6 +328,7 @@ const LOOK = /* glsl */ `
         cb *= 1. - .085 * waterCover;
       } else {
         cCoatR = mix(cCoatR, mix(.095, fx == -2 ? .045 : .06, coatDay), wet * .7);
+        if (fx == -2) cCoatR += wet * drops * .11;
         cCoat = mix(cCoat, 1., wet);
       }
     }
@@ -339,7 +370,7 @@ coat.onBeforeCompile = (s, gl) => {
       #endif`)
   s.fragmentShader = s.fragmentShader
     .replace('#include <common>', `#include <common>\n${SURF_GLSL}\n${PRINT_GLSL}\nuniform float uNight, uTown, uExteriorCoat, uWetness; uniform vec3 uHorizon, uZenith, uSunDir, uSunCol; uniform sampler2D uNoise; varying vec4 vSurf; varying vec3 vOp, vOn, vPaint; varying float vShade; flat varying vec4 vPose;
-      uniform float uSnowCover;
+      uniform float uSnowCover, uTime, uRain;
       ${REST}
       vec2 kitUv() {
         #ifdef MOVING
@@ -363,17 +394,21 @@ coat.onBeforeCompile = (s, gl) => {
       #ifdef MOVING
         float vBrake = vTravel.y;
         float lowBeam = max(uNight, .38 * uWetness);
-        if (vBrake >= 0. && fx == -10) totalEmissiveRadiance += cb.r > cb.g * 7. ? cb * (.5 + lowBeam * 2.2 + vBrake * 9.) : cb.b > cb.r * .6 ? cb * (1.5 + uNight * 14.) : vec3(0.);
-        else if (vBrake >= 0. && fx == -15) totalEmissiveRadiance += vec3(.9, .95, 1.) * lowBeam * 9.;
+        // Projectors are directional; a guide or pressed lens scatters more
+        // widely. Use the actual lens surface, independent of prism grooves.
+        float lampCos = saturate(dot(nonPerturbedNormal, isOrthographic ? vec3(0., 0., 1.) : normalize(vViewPosition)));
+        float spread = .35 + .65 * pow2(lampCos);
+        if (vBrake >= 0. && fx == -10) totalEmissiveRadiance += cb.r > cb.g * 7. ? cb * (.5 + lowBeam * 2.2 + vBrake * 9.) : cb.b > cb.r * .6 ? cb * (1.5 + uNight * 14.) * spread : vec3(0.);
+        else if (vBrake >= 0. && fx == -15) totalEmissiveRadiance += vec3(.9, .95, 1.) * lowBeam * 9. * (.12 + .88 * pow4(lampCos));
         else if (vBrake >= 0. && (fx == -3 || fx == -12)) {
           if (cb.r > cb.g * 7. && vOp.z > 0.) totalEmissiveRadiance += cb * (lowBeam * 1.6 + vBrake * 7.);
-          if (cb.b > cb.r * .6 && vOp.z < 0.) totalEmissiveRadiance += cb * lowBeam * 12.;
+          if (cb.b > cb.r * .6 && vOp.z < 0.) totalEmissiveRadiance += cb * lowBeam * 12. * spread;
         }
       #endif
       if (cGlow > 0.) totalEmissiveRadiance += cb * (cGlow > 1. ? cGlow : cGlow * uNight * 6.);`)
     .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
       // Set the outer interface before Three evaluates direct GGX, environment
-      // lighting and transmission. Both faces of a pane reflect (~2F0 / (1 + F0)).
+      // lighting and transmission.
       // Clean lacquer and glass have a narrow lobe. Keep the extra spread
       // from road film and from normals varying within the pixel.
       float polish = 1. - smoothstep(.11, .23, cCoatR);
@@ -382,9 +417,15 @@ coat.onBeforeCompile = (s, gl) => {
       // shut lines and dirt intact, and keep the pixel's normal spread.
       if (lacquer) cCoatR = mix(cCoatR, rainRoughness, wetFace * polish);
       material.clearcoat = cCoat; material.clearcoatRoughness = min(max(cCoatR, .045) + geometryRoughness, 1.);
-      material.clearcoatF0 = mix(material.clearcoatF0, vec3(fx == -2 ? .077 : .056), coatDay);
-      // Air/water reflects less at normal incidence than air/lacquer. Keep
-      // Fresnel at grazing angles and the two glass interfaces unchanged.
+      // The inner reflection passes through the tint twice. Sum the internal
+      // bounces at normal incidence; only the outer interface gets wet.
+      float outerF0 = optics ? .047 : .056;
+      if (fx == -2) {
+        float front = mix(.04, .023, wetFace), back = .04 * pow2(1. - cAlpha);
+        outerF0 = front + pow2(1. - front) * back / (1. - front * back);
+      }
+      material.clearcoatF0 = mix(material.clearcoatF0, vec3(outerF0), coatDay);
+      // Air/water reflects less at normal incidence than air/lacquer.
       material.clearcoatF0 = mix(material.clearcoatF0, vec3(.024), waterCover);
       // Under lacquer the pigment itself has no shine; only the flakes do.
       if (lacquer) { material.specularColor *= .15; material.specularF90 = .08 + metalnessFactor * .4; material.specularColorBlended = mix(material.specularColor, diffuseColor.rgb, metalnessFactor); }`)
@@ -394,46 +435,74 @@ coat.onBeforeCompile = (s, gl) => {
     .replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps
       .replace('radiance += iblRadiance;', `
       bool glossy = cCoat > 0.;
-      vec3 panelRay = transformDirectionByInverseViewMatrix(reflect(-geometryViewDir, glossy ? geometryClearcoatNormal : geometryNormal), viewMatrix);
+      vec3 panelNormal = glossy ? geometryClearcoatNormal : geometryNormal;
+      float panelRough = glossy ? material.clearcoatRoughness : material.roughness;
+      // Match the broad-lobe direction used by Three's prefiltered environment.
+      vec3 panelRay = transformDirectionByInverseViewMatrix(mix(reflect(-geometryViewDir, panelNormal), panelNormal, pow4(panelRough)), viewMatrix);
       vec4 seen = vec4(0.);
       if (uTown > 0.) {
         // The GGX lobe width scales with squared perceptual roughness. Keep
         // gaps between leaves and window frames visible through a smooth coat.
-        float r = glossy ? material.clearcoatRoughness : material.roughness;
-        seen = street(panelRay, mix(r - .04, 2. * pow2(r), coatDay), coatDay);
+        seen = street(panelRay, mix(panelRough - .04, 2. * pow2(panelRough), coatDay), coatDay);
         seen.rgb *= envMapIntensity; seen.a *= uTown;
       }
-      // The flakes under glossy lacquer mustn't mirror the same crisp windows twice.
+      // Flakes and lamp reflectors behind a smooth film see a broader lobe.
       float baseStreet = seen.a * (1. - coatDay) * (1. - .85 * smoothstep(.25, .65, material.roughness));
+      baseStreet *= 1. - .45 * bareMetal * outdoorDay * smoothstep(.12, .38, material.roughness);
       radiance += mix(iblRadiance, seen.rgb, baseStreet);`)
       .replace('clearcoatRadiance += getIBLRadiance( geometryViewDir, geometryClearcoatNormal, material.clearcoatRoughness );', `
       clearcoatRadiance += mix(getIBLRadiance(geometryViewDir, geometryClearcoatNormal, material.clearcoatRoughness), seen.rgb, seen.a);
       ${probe ? `// Measure adjacent rays before the per-fragment probe branch.
       float rayFootprint = .5 * max(length(dFdx(panelRay)), length(dFdy(panelRay)));
-      if (uVehicleProbe.w > 0. && glossy && (paint || fx == -2)) {
+      if (uVehicleProbe.w > 0. && ((glossy && (paint || fx == -2 || optics)) || bareMetal > 0.)) {
         vec3 panelAt = cameraPosition - vViewPosition * mat3(viewMatrix);
         float weight = uVehicleProbe.w * (1. - smoothstep(4., 16., distance(panelAt, uVehicleProbe.xyz)));
+        if (!glossy) weight *= bareMetal * (1. - smoothstep(.28, .75, material.roughness));
+        // A blank sweep in the cube must not erase the light panels in the
+        // prefiltered studio, especially on the bright metal fittings.
+        weight *= mix(fx == -2 ? .54 : paint ? .72 : 0., 1., uExteriorCoat);
         if (weight > 0.) {
-          // A blank sweep in the cube must not erase the light panels in the
-          // prefiltered studio. Retain the local scene on mirrors and metal.
-          weight *= mix(fx == -2 ? .54 : .72, 1., uExteriorCoat);
-          // Project upward rays to an approximate crown height above the
-          // probe. The roof and bonnet then sample different parts of the
-          // captured canopy. Ease back to distant rays near the horizon.
-          if (uExteriorCoat > 0. && panelRay.y > .05) {
+          // Project to the nearer of the canopy and the side of the street.
+          // Along the street the vanishing point stays at infinity. Fade the
+          // correction on neighbouring vehicles away from the capture point.
+          if (uExteriorCoat > 0.) {
             vec3 offset = panelAt - uVehicleProbe.xyz;
-            float t = max(6. - offset.y, 1.) / panelRay.y;
-            float local = smoothstep(.05, .35, panelRay.y) * (1. - smoothstep(5., 13., length(offset)));
-            panelRay = normalize(panelRay * t + offset * local);
+            vec2 across = vec2(vPose.y, -vPose.x);
+            float crossStreet = dot(panelRay.xz, across);
+            float side = uTown * abs(crossStreet) / max(6.5 - sign(crossStreet) * dot(offset.xz, across), 1.);
+            float overhead = max(panelRay.y, 0.) / max(6. - offset.y, 1.);
+            float local = 1. - smoothstep(3., 8., length(offset));
+            panelRay = normalize(panelRay + offset * (max(side, overhead) * local));
           }
-          float footprint = float(textureSize(uVehicleCube, 0).x) * max(pow2(material.clearcoatRoughness), rayFootprint);
-          float level = log2(max(1., footprint + (1. - coatDay)));
-          clearcoatRadiance = mix(clearcoatRadiance, textureLod(uVehicleCube, panelRay, level).rgb, weight);
+          // One lookup. Bare chrome, brushed rims and spokes use the base
+          // normal and lobe; only the outer surface of a coated part sees it.
+          float width = glossy ? max(pow2(material.clearcoatRoughness), rayFootprint) : max(pow2(material.roughness), rayFootprint);
+          float footprint = float(textureSize(uVehicleCube, 0).x) * width;
+          float level = log2(max(1., footprint + (1. - outdoorDay)));
+          vec3 localLight = textureLod(uVehicleCube, panelRay, level).rgb;
+          if (glossy) clearcoatRadiance = mix(clearcoatRadiance, localLight, weight);
+          else radiance = mix(radiance, localLight, weight);
         }
       }` : ''}`))
     // Houses hide the lower part of the sky, so sides get less of it than tops.
     .replace('#include <aomap_fragment>', `float open_ = mix(1., mix(.68, 1., smoothstep(-.35, .85, transformNormalByInverseViewMatrix(geometryNormal, viewMatrix).y)), uTown);
-      reflectedLight.indirectDiffuse *= cShade * open_; reflectedLight.indirectSpecular *= cShade * cShade; clearcoatSpecularIndirect *= cShade;
+      // Light paint returns some incident light into the creases. On metal
+      // use the view-dependent visibility of the lobe instead of squaring AO
+      // on recessed lamps, wheel rims and fittings. Never lift a black seam.
+      float finish = max(coatDay, outdoorDay * (fx == -7 ? 1. : bareMetal));
+      #ifdef MOVING
+        // Include indirect bounce on shaded faces and shoulders in the cabin.
+        if (vPerson >= 0.) finish = outdoorDay;
+      #endif
+      vec3 diffuseAO = vec3(cShade * open_);
+      float specAO = cShade * cShade;
+      if (finish > 0.) {
+        vec3 bounce = computeMultiBounceOcclusion(saturate(diffuseAO.r), material.diffuseContribution);
+        diffuseAO = mix(diffuseAO, min(bounce, vec3(1.)), finish);
+        float visibility = computeSpecularOcclusion(saturate(dot(geometryNormal, geometryViewDir)), saturate(cShade), material.roughness);
+        specAO = mix(specAO, visibility, finish);
+      }
+      reflectedLight.indirectDiffuse *= diffuseAO; reflectedLight.indirectSpecular *= specAO; clearcoatSpecularIndirect *= cShade;
       if (paint) { float cut = smoothstep(0., .75, cShade); reflectedLight.directDiffuse *= cut; reflectedLight.directSpecular *= cut; clearcoatSpecularDirect *= cut; }`)
     .replace('#include <opaque_fragment>', `${THREE.ShaderChunk.opaque_fragment.split('#ifdef USE_FOG')[0]}
       if (fx == -8) gl_FragColor.rgb = vec3(0.);
@@ -442,6 +511,10 @@ coat.onBeforeCompile = (s, gl) => {
         // Premultiplied glass: GGX already includes Fresnel. Only the remaining light
         // can pass through the pane or scatter in its tint and dust.
         float through = 1. - Fcc.r;
+        // Beer absorption along the refracted path (Snell, n = 1.5). At
+        // grazing incidence the internal path is still finite.
+        float glassPath = inversesqrt(1. - (1. - pow2(dotNVcc)) / 2.25);
+        cAlpha = 1. - pow(1. - cAlpha, glassPath);
         gl_FragColor.a = 1. - through * (1. - cAlpha);
         gl_FragColor.rgb = totalDiffuse * (through * cAlpha) + clearcoatSpecularDirect + clearcoatSpecularIndirect;
       }

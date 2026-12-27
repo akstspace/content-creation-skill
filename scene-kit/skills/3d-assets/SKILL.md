@@ -21,9 +21,9 @@ kit look taxi-gb taxi-jp taxi-mx            # one picture to compare
 
 386 things from all over the world: 107 pieces of street furniture, 45 vehicles, 22 boats, 37 trees, 26 plants, 32 animals, 17 detailed models for close-ups, 100 landmarks. All in metres.
 
-Start with `S.put(id,d,s)` in the actual set. The library supplies the surface treatment: wear on street furniture, tyre and trim detail, hull finishes, leaf transmission and bark, fur or feathers, and the original maps of imported props and landmarks. Use `wetness` (0–1) on the film for a consistent weather response across these materials. Check one dry and one wet angle before repainting. Preserve glass, eyes, hardware and lettering by targeting a named `part` when adding a finish. Keep object order, variants and seeds fixed across cuts. For a reusable scene test, see [Comparing world builds](../story-3d-video/references/shot-review.md#comparing-world-builds).
+Start with `S.put(id,d,s)` in the actual set. The library supplies the surface treatment: wear on street furniture, tyre and trim detail, hull finishes, leaf transmission and bark, fur or feathers, and the original maps of imported props and landmarks. Use `weather:{wetness:.7}` on the film for a consistent weather response across these materials. Check one dry and one wet angle before repainting. Preserve glass, eyes, hardware and lettering by targeting a named `part` when adding a finish. Keep object order, variants and seeds fixed across cuts. For a reusable scene test, see [Comparing world builds](../story-3d-video/references/shot-review.md#comparing-world-builds).
 
-Every library ID has a contact profile. For simulated motion, collisions, damage, joints and floating objects, read [Physics](../story-3d-video/references/physics.md). Use `physics:true` only on the assets that participate. A scripted figure or vehicle can push a dynamic body while following its path.
+Every library placement gets its contact profile automatically after setup. For simulated motion, collisions, damage, joints and floating objects, read [Physics](../story-3d-video/references/physics.md). Use `physics:false` to exclude a prop or `physics:{mode:'kinematic'}` to keep a scripted prop on its path while it pushes dynamic bodies.
 
 ## Choosing
 

@@ -21,7 +21,7 @@ for (let start=0; start<todo.length; start+=12) {
   const batch = todo.slice(start,start+12)
   const p = await open(b, s.url, { place: STUDIO, size: [480, 360], map: join(LIB, 'studio-map'), film:true, studio:true,
     cast:2, foliage:batch.some(q=>['plant','tree'].includes(q.kind)) })
-  await p.evaluate(async (l) => { const { Set } = await import('/kit/director.mjs'); window.S = new Set({ studio: true, hour: 11, captions: false }, 12, l); await S.start() }, all)
+  await p.evaluate(async (l) => { const { Set } = await import('/kit/director.mjs'); window.S = new Set({ studio: true, hour: 11, captions: false, physics: false }, 12, l); await S.start() }, all)
   for (const q of batch) {
     const got = await p.evaluate(async (id) => {
       try {

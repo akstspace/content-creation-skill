@@ -16,6 +16,7 @@ export function selection(studies, only) {
     if (!/^[\w-]+$/.test(id) || !Object.hasOwn(studies, id)) throw new Error(`Unknown camera: ${id}`)
     const film = studies[id]
     if (!film || !(film.studio || film.place) || typeof film.frame !== 'function') throw new Error(`${id}: provide a studio or place and frame(S)`)
+    for (const key of ['wind','wetness']) if (Object.hasOwn(film,key)) throw new Error(`${id}: use weather.${key}`)
     if (!film.studio && film.lockScene === false) throw new Error(`${id}: street studies require a locked scene`)
     const fps = film.fps ?? 24, pre = film.preRoll ?? 1.5
     if (!Number.isFinite(fps) || fps <= 0 || !Number.isFinite(pre) || pre < 0 || !Number.isSafeInteger(Math.round(fps * pre)) ||
@@ -42,8 +43,7 @@ export async function prepare([file, id]) {
   S.cues = []; S.cue = () => 0; S.long = 1; S.shot = film
   await document.fonts.ready
   await film.setup?.(S)
-  await S.ready()
-  S.setupComplete = true
+  await S.finishSetup()
   return { S, gt }
 }
 
@@ -91,7 +91,7 @@ export async function pose({ S, gt }) {
   for (let i = pre; i; i--) {
     S.weatherTime = startTime - i / fps
     film.frame(S, -i / fps, 0)
-    step(i === 1 && (S.wetness ?? film.wetness) > 0, startTime - i / fps)
+    step(i === 1 && S.weatherAt().wetness > 0, S.weatherTime)
   }
   if (pre) S.simulation?.runtime?.rehearse(1 / fps)
   if (!film.studio && !gt.lockScene()) throw new Error('Could not lock scene')
@@ -103,10 +103,8 @@ export async function pose({ S, gt }) {
   return { camera, fps, preRoll, startTime, focus: S.focus, aperture: S.aperture ?? film.aperture ?? 0,
     studio: film.studio, lighting: film.lighting, compass: film.compass, keep: film.keep, landmarks: film.landmarks,
     traffic: film.traffic, crowd: film.crowd, clearCrowd: film.clearCrowd, animals: film.animals,
-    hour: S.hour ?? film.hour ?? 9.5, exposure: S.resolvedLighting?.exposure ?? film.exposure,
-    effects: S.resolvedLighting?.effects ?? { ...film.effects, ...S.effects },
-    weather: film.weather !== undefined || S.weather !== undefined ? S.resolvedWeather : undefined,
-    wetness: S.wetness, wind: S.wind, details, map: film.studio ? undefined : world.status }
+    hour: S.hour, exposure: S.resolvedLighting.exposure, effects: S.resolvedLighting.effects, location: S.resolvedLighting.location,
+    weather: S.resolvedWeather, details, map: film.studio ? undefined : world.status }
 }
 
 async function main() {

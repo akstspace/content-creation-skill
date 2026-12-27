@@ -7,7 +7,7 @@ export default {
   shots: [
     { id: 'open', say: ['Where does an empty bottle go?'], tail: 0.8, setup(S) { S.j = S.actor('june'); S.b = S.put('wine-bottles', -0.2, 0.9) }, frame(S, t, k) { S.move(S.j, 0, 0); S.lookAt(S.j, S.at(-5, 0.6)); S.j.act.talk = 0.6; S.shoot({ d: -3.6 + k * 0.4, s: 0.5, y: 1.3 }, { d: 0, s: 0.45, y: 0.82 }, 34) } },
     {
-      id: 'steps', say: STEPS.map(([, , text]) => text), tail: 1, sfx: ({ cue }) => STEPS.map((_, i) => ['pop', cue(i)]),
+      id: 'steps', physics: false, say: STEPS.map(([, , text]) => text), tail: 1, sfx: ({ cue }) => STEPS.map((_, i) => ['pop', cue(i)]),
       setup(S) { S.all = STEPS.map(([word, id], i) => { const it = S.put(id, 0, at(i), { turn: 180 }); return [it, S.tag('label', it, `${i + 1}. ${word}`, 2)] }) },
       frame(S, t) { let to = 0; STEPS.forEach((_, i) => { const q = ease((t - S.cue(i)) * 2.2); S.all[i][0].scale = Math.max(0.001, q); S.all[i][1].show = q * (i === STEPS.length - 1 || t < S.cue(i + 1) - 0.3); if (i) to += ease((t - S.cue(i) + 0.3) / 0.8) }); const s = at(to); S.shoot({ d: -6.4, s, y: 1.9 }, { d: 0, s, y: 0.95 }, 34) },
     },

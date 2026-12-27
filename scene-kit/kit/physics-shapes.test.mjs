@@ -151,6 +151,7 @@ test('trunks and keels are separate from crowns and masts', () => {
     if (kind === 'boat') assert.ok(hits(id, 0, base + .1, 0), id)
   }
   assert.ok(!hits('tree:oak', 1, 1, 0) && hits('tree:oak', .2, 1, 0))
+  assert.throws(()=>collisionShapes({id:'oak',kind:'tree',size:[4,10,4]}),/tree:oak/)
   assert.ok(hits('boat-yacht', 0, 11, -.65) && !hits('boat-yacht', .5, 11, -.65))
   assert.ok(!hits('boat-longtail', 0, 1.5, 0) && hits('boat-longtail', 0, 2.26, 0))
 })

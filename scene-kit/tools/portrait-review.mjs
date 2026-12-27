@@ -26,8 +26,8 @@ try {
   p.on('console', m => { if (m.type() === 'error' && !/503/.test(m.text())) failures.push(m.text().slice(0, 500)) })
   await p.evaluate(async () => {
     const { Set } = await import('/kit/director.mjs')
-    window.S = new Set({ studio: 0x566872, hour: 10, captions: false }, 24, await (await fetch('/library/index.json')).json())
-    await S.ready()
+    window.S = new Set({ studio: 0x566872, hour: 10, captions: false, physics: false }, 24, await (await fetch('/library/index.json')).json())
+    await S.start()
   })
   for (let k = 0; k < cards.length; k += batch) {
     const group = cards.slice(k, k + batch)
@@ -45,7 +45,7 @@ try {
         const y = (b.face[1] + b.face[6]) / 2 - .007
         const rad = angle * Math.PI / 180
         S.shoot(angle === null ? { d: 1.1, s: .24, y } : { d: 1.12 * Math.cos(rad), s: 1.12 * Math.sin(rad), y }, { d: 0, s: 0, y }, 17)
-        gt.resetExposure?.()
+        gt.resetExposure()
         for (let i = 0; i < 12; i++) S.step(i === 11, i / 24)
       }, [card.name, angle])
       if (failures.length) throw new Error(failures.join('\n'))

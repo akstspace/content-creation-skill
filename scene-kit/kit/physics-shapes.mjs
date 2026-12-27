@@ -36,7 +36,9 @@ export function collisionShapes(entry = {}, scale = 1) {
   switch (kind) {
     case 'vehicle': parts = vehicle(id, w, h, d); break
     case 'boat': parts = boat(id, h); break
-    case 'tree': parts = tree(id.replace(/^tree:/, ''), w, h, d); break
+    case 'tree':
+      if (!id.startsWith('tree:') || id.length === 5) throw new Error('Use a catalog tree ID such as tree:oak')
+      parts = tree(id.slice(5), w, h, d); break
     case 'plant': parts = plant(id, w, h, d); break
     case 'animal': case 'person': parts = contact(kind, id, w, h, d); break
     case 'street': case 'model': parts = furniture(id, w, h, d); break

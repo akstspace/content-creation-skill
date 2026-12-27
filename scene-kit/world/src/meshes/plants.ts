@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { Proto } from './kit'
 import { cloud, frame, lumpy } from './trees/grow'
 import { Leafage } from './trees/leafage'
-import { cell, matOf, rng, tintOf } from './trees/pictures'
+import { cell, matOf, rng, tintOf, type Cell } from './trees/pictures'
 
 export { foliage, foliageDepth } from './trees/material'
 
@@ -16,6 +16,7 @@ export const PLANTS = [
 export type PlantId = (typeof PLANTS)[number]
 
 type V3 = THREE.Vector3
+interface Spray { first: number; phase: number; flutter: number }
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const UP = V(0, 1, 0), lerp = THREE.MathUtils.lerp
 const wish = new THREE.Color()
@@ -28,27 +29,39 @@ class Bush {
   constructor(readonly r: () => number, /** nearest level */ readonly near: boolean) {}
 
   /** One picture on a card, tinted towards an average colour (or left as pictured). */
-  put(id: string, at: V3, up: V3, face: V3, size: number, n: V3, o: { color?: number; filter?: THREE.Color; ao?: number; foot?: number; flutter?: number; sink?: number; wide?: number; bow?: number } = {}) {
-    const { r } = this, c = cell(id), k = 0.88 + 0.24 * r(), color = new THREE.Color(k, k, k), side = V().crossVectors(up, face)
+  put(id: string | Cell, at: V3, up: V3, face: V3, size: number, n: V3, o: { color?: number; filter?: THREE.Color; ao?: number; foot?: number; flutter?: number; sink?: number; wide?: number; bow?: number; branch?: number } = {}) {
+    const { r } = this, c = typeof id === 'string' ? cell(id) : id, k = 0.88 + 0.24 * r(), color = new THREE.Color(k, k, k), side = V().crossVectors(up, face)
     if (o.color !== undefined) { wish.set(o.color); color.setRGB((wish.r / c.mean.r) * k, (wish.g / c.mean.g) * k, (wish.b / c.mean.b) * k) }
     if (o.filter) color.multiply(o.filter)
     if (side.lengthSq() < 1e-4) side.set(1, 0, 0)
-    return this.g.card({ cell: c, at, up: up.normalize(), side: side.normalize(), size, n: n.normalize(), color, ao: o.ao ?? 1, fold: (r() - 0.5) * 0.14, mirror: r() < 0.5, phase: r(), branch: 0.004, flutter: o.flutter ?? 0.008, sink: o.sink ?? 0, wide: o.wide, foot: o.foot, round: 0.7 }, this.near ? o.bow ?? 0.065 : 0)
+    const fold = (r() - .5) * .14, mirror = r() < .5, phase = r(), flutter = o.flutter ?? .008
+    const first = this.g.card({ cell: c, at, up: up.normalize(), side: side.normalize(), size, n: n.normalize(), color, ao: o.ao ?? 1, fold, mirror, phase, branch: o.branch ?? .004, flutter, sink: o.sink ?? 0, wide: o.wide, foot: o.foot, round: .7 }, this.near ? o.bow ?? .065 : 0)
+    return { first, phase, flutter }
   }
   /** One leaf of its own, standing off the surface, close by only */
-  leaf(id: string, at: V3, out: V3, color: number, ao: number, size = 1) {
+  leaf(id: string, at: V3, out: V3, color: number, ao: number, size = 1, parent?: Spray, height = 0) {
     const { r } = this, [name, len] = LEAF[id], c = cell(`leaf-${name}`), k = 0.72 + 0.36 * r(), up = out.clone().multiplyScalar(0.55).add(V((r() - 0.5) * 1.5, 0.25 + r() * 0.5, (r() - 0.5) * 1.5)).normalize()
     wish.set(color)
     const tone = new THREE.Color((wish.r / c.mean.r) * k * (0.95 + 0.25 * r()), (wish.g / c.mean.g) * k, (wish.b / c.mean.b) * k * 0.9)
-    this.g.leaf(c, at, up, frame(up, V(r() - 0.5, 0.7, r() - 0.5).add(out), (r() - 0.5) * 0.8), len * size * (0.7 + 0.6 * r()), out.clone().add(V(0, 0.3, 0)).normalize(), tone, ao, 0.15 + 0.3 * r(), 0.1 + 0.4 * r(), r(), 0.004, 0.008)
+    const side = frame(up, V(r() - .5, .7, r() - .5).add(out), (r() - .5) * .8), length = len * size * (.7 + .6 * r())
+    const fold = .15 + .3 * r(), curl = .1 + .4 * r(), flutter = r()
+    // At the stem, match the motion interpolated on the parent card exactly.
+    this.g.leaf(c, at, up, side, length, out.clone().add(V(0, .3, 0)).normalize(), tone, ao, fold, curl, parent?.phase ?? flutter, .004, length * (.09 + .055 * flutter), (parent?.flutter ?? 0) * height)
   }
   /** A whole plant: its picture several times round the middle, leaning out so that it also fills from above. */
-  clump(id: string, x: number, y: number, z: number, size: number, cards: number, lean = 0.4, o: { color?: number; filter?: THREE.Color; ao?: number; wide?: number } = {}) {
-    const a0 = this.r() * 6.28
+  clump(id: string, x: number, y: number, z: number, size: number, cards: number, lean = 0.4, o: { color?: number; filter?: THREE.Color; ao?: number; wide?: number; skirt?: number } = {}) {
+    const a0 = this.r() * 6.28, c = cell(id), filter = o.filter ?? PETALS[id]
+    // The arching outer stems can carry leaves alone. Keep the same envelope
+    // and root on each card so this doesn't expand a pot or a window box.
+    const skirt = o.skirt === undefined ? undefined : { ...cell('hosta'), base: c.base, w: c.w, h: c.h }
     for (let i = 0; i < cards; i++) {
       // Every other card lies further out: we mostly look down on these.
       const a = a0 + i * 2.39996 + (this.r() - 0.5) * 0.5, out = V(Math.cos(a), 0, Math.sin(a)), up = V(0, 1, 0).addScaledVector(out, lean * (i % 2 ? 0.4 : 1.9) * (0.7 + 0.6 * this.r()))
-      this.put(id, V(x, y, z).addScaledVector(out, size * 0.05), up, V(out.x, -0.2, out.z), size * (0.85 + 0.3 * this.r()), V(out.x * 0.5, 1, out.z * 0.5), { ...o, foot: 0.3 })
+      const outer = i % 2 ? undefined : skirt, ao = (o.ao ?? 1) * (outer ? .78 : i % 2 ? 1 : .9)
+      this.put(outer ?? c, V(x, y, z).addScaledVector(out, size * 0.05), up, V(out.x, -0.2, out.z), size * (0.85 + 0.3 * this.r()), V(out.x * .5, 1, out.z * .5), {
+        color: outer ? o.skirt : o.color, filter: outer ? undefined : filter, wide: o.wide, ao, foot: .3,
+        branch: 0, flutter: outer ? .006 : filter ? size * .042 : Math.min(.017, size * .019),
+      })
     }
   }
   /**
@@ -58,6 +71,15 @@ class Bush {
   body(id: string, c: V3, R: V3, count: number, size: number, color: number, o: { core?: number; loose?: number; lumps?: number; flower?: [string, number, number, readonly number[]] } = {}) {
     const { r, near } = this, n = near ? count : Math.round(count * 0.16), big = near ? 1 : 2.1, core = o.core ?? 0.8, rows = near ? 9 : 5, lumps = o.lumps ?? 0
     const seed = r() * 9, bump = lumpy(seed, lumps), swell = (a: number, y: number) => (lumps ? bump(a, y * 4) : 1)
+    // On the loose shrubs one can see under the lowest sprays. Old canes
+    // start together at the root and fork out into the crown.
+    if (lumps) for (let i = 0; i < (near ? 5 : 3); i++) {
+      const a = i * 2.39996 + seed, d = V(R.x * Math.cos(a), 0, R.z * Math.sin(a))
+      const foot = V(c.x, 0, c.z).addScaledVector(d, .036)
+      const knee = foot.clone().addScaledVector(d, .12).setY(c.y * .56)
+      const tip = c.clone().addScaledVector(d, .59).setY(c.y * (.76 + .25 * (i % 2)))
+      this.stem([foot, knee, tip], .023, .006, 0x645441)
+    }
     const pts: V3[] = [], rad: number[] = []
     for (let i = 0; i <= rows; i++) { const t = (i / rows) * 2 - 1; pts.push(V(c.x, Math.max(0.01, c.y + t * R.y * core), c.z)); rad.push(Math.max(0.01, Math.sqrt(1 - t * t)) * R.x * core) }
     // The tube's ring runs towards -z; keep the bulges behind their corresponding sprays.
@@ -78,10 +100,12 @@ class Bush {
       const tip = V(c.x + d.x * R.x * w * (k + 0.2), c.y + d.y * R.y * high * (k + 0.2), c.z + d.z * R.z * w * (k + 0.2)), p = tip.clone().addScaledVector(up, -sz * (flat ? 0.45 : 0.85))
       p.y = Math.max(-0.05, p.y)
       const tone = bloom ? bloom[3][Math.floor(r() * bloom[3].length)] : r() < .4 * growth ? wish.set(color).multiplyScalar(1.35).getHex() : color
-      const first = this.put(bloom ? bloom[0] : id, p, up, d.clone().add(V(r() - .5, r() * .6, r() - .5).multiplyScalar(flat ? .4 : 1)), sz, d.clone().add(V(0, .25, 0)), { color: tone, ao, foot: lumps ? .42 : .6, wide: lumps ? .95 - ahead : 1, bow: flat ? .05 : .09 })
+      const spray = this.put(bloom ? bloom[0] : id, p, up, d.clone().add(V(r() - .5, r() * .6, r() - .5).multiplyScalar(flat ? .4 : 1)), sz, d.clone().add(V(0, .25, 0)), { color: tone, ao, foot: lumps ? .42 : .6, wide: lumps ? .95 - ahead : 1, bow: flat ? .05 : .09 })
       if (near && LEAF[id] && !bloom && y > -.6) for (let e = r() < .6 ? 1 : 2; e; e--) {
-        const base = lumps ? this.g.onSpray(first, .25 + .5 * r(), .61 + .24 * r()) : tip.clone().addScaledVector(d, -.05 * r()).add(V(r() - .5, r() - .5, r() - .5).multiplyScalar(size * .4))
-        this.leaf(id, base, d, color, ao)
+        if (lumps) {
+          const x = .25 + .5 * r(), t = .61 + .24 * r()
+          this.leaf(id, this.g.onSpray(spray.first, x, t), d, color, ao, 1, spray, t)
+        } else this.leaf(id, tip.clone().addScaledVector(d, -.05 * r()).add(V(r() - .5, r() - .5, r() - .5).multiplyScalar(size * .4)), d, color, ao)
       }
     }
   }
@@ -93,17 +117,29 @@ class Bush {
       : [[.7, 0], [.94, .8], [1.06, .82], [1.07, .98], [.92, 1], [.89, .84]]
     const sides = this.near ? 32 : 10
     this.g.tube(rows.map(([, y]) => V(x, y * H, z)), rows.map(([k]) => k * R), sides, 'plaster-worn', tintOf('plaster-worn', color), {
-      rigid: true, level: H + .01, round: 1.2,
-      ao: (p) => lerp(.46, 1, Math.min(1, p.y / (H * .35))),
+      // One turn in U, metres over the profile in V. Keep the seam at the
+      // same angle on both meshes, including the inside of the rolled lip.
+      rigid: true, level: H + .01, round: 1,
+      ao: (p) => lerp(.39, 1, Math.min(1, p.y / (H * .32))),
       tone: (c, p, a) => {
-        const y = p.y / H, worn = Math.sin(a * 5 + y * 2) * .04 + Math.sin(13 * a - y) * .03
-        c.multiplyScalar((y > .97 ? 1.18 : y > .74 && y < .81 ? .73 : 1) + worn)
+        const y = p.y / H, wear = cloud(Math.cos(a) * 3, y * 1.7, Math.sin(a) * 3, 54) - .5
+        const inside = y > .81 && Math.hypot(p.x - x, p.z - z) < R * .95
+        const shade = inside ? .58 : y > .97 ? 1.16 : y > .74 && y < .81 ? .72 : 1
+        c.multiplyScalar(shade * (1 + wear * .32))
+        // Pale rubbed edges, a darker damp foot even when the street is dry.
+        if (y > .97) c.lerp(wish.set(0xc5b59e), .065 + wear * .08)
+        if (y < .081) c.multiplyScalar(.72 + 2 * y)
       },
     })
-    this.g.tube([V(x, H * .85, z), V(x, H * .9, z), V(x, H * .92, z)], [R * .89, R * .913, R * .5], sides, 'earth', tintOf('earth', 0x493528), { rigid: true, cap: true, ao: () => .61 })
+    this.g.tube([V(x, H * .85, z), V(x, H * .9, z), V(x, H * .92, z)], [R * .89, R * .913, R * .5], sides, 'earth', tintOf('earth', 0x493528), { rigid: true, cap: true, ao: (p) => p.y > H * .91 ? .7 : .43 })
   }
   stem(pts: V3[], r0: number, r1: number, color: number) {
-    this.g.tube(pts, pts.map((_, i) => lerp(r0, r1, i / (pts.length - 1))), this.near ? 7 : 4, 'bark', tintOf('bark', color))
+    const tip = pts[pts.length - 1]
+    this.g.tube(pts, pts.map((_, i) => lerp(r0, r1, i / (pts.length - 1))), this.near ? 7 : 4, 'bark', tintOf('bark', color), {
+      level: pts[0].y === 0 ? 0 : undefined,
+      phase: cloud(tip.x * 9, tip.y * 5, tip.z * 9, 18),
+      ao: (p) => .48 + .46 * THREE.MathUtils.smoothstep(p.y - pts[0].y, 0, .13),
+    })
   }
 }
 
@@ -112,7 +148,7 @@ const FLOWERS = ['geranium', 'petunia', 'marigold', 'salvia'] as const
 // Petals and green leaves share a picture. Attenuate the brightest channels in linear light
 // instead of forcing both towards one average colour.
 const PETALS: Partial<Record<string, THREE.Color>> = {
-  geranium: new THREE.Color(.46, .71, .76), petunia: new THREE.Color(.82, .79, .75),
+  geranium: new THREE.Color(.42, .73, .78), petunia: new THREE.Color(.76, .73, .68),
   marigold: new THREE.Color(.68, .69, .65), salvia: new THREE.Color(.86, .77, .48),
 }
 
@@ -131,13 +167,14 @@ function hedge(b: Bush, height: number, depth: number) {
       const x = i / cols - .5, p = V(x, y, z), vigour = growth(p)
       // Keep exactly the same profile at both joins, including when the next piece is reversed.
       if (i && i < cols && y) p.addScaledVector(n, .065 * (vigour - .5))
-      return g.vert(p, n, tint, lerp(.28, .72, y / height) + .13 * vigour, x, v, mat)
+      // The clipped core is stationary across joins; only the outer shoots move.
+      return g.vert(p, n, tint, lerp(.28, .72, y / height) + .13 * vigour, x, v, mat, 0, 0, 0, true)
     }))
   })
   for (let k = 0; k < prof.length - 1; k++) for (let i = 0; i < cols; i++) g.tri(at[k][i], at[k + 1][i], at[k][i + 1], at[k][i + 1], at[k + 1][i], at[k + 1][i + 1])
   for (const s of [-1, 1]) { // ends
-    const m = g.vert(V(s * .5, height * .5, 0), V(s, 0, 0), tint, .58, 0, height / 2, mat)
-    const e = prof.map(([z, y]) => g.vert(V(s * .5, y, z), V(s, .5 * (y / height) ** 4, .45 * z / D).normalize(), tint, lerp(.3, .8, y / height), z, y, mat))
+    const m = g.vert(V(s * .5, height * .5, 0), V(s, 0, 0), tint, .58, 0, height / 2, mat, 0, 0, 0, true)
+    const e = prof.map(([z, y]) => g.vert(V(s * .5, y, z), V(s, .5 * (y / height) ** 4, .45 * z / D).normalize(), tint, lerp(.3, .8, y / height), z, y, mat, 0, 0, 0, true))
     for (let k = 0; k < e.length; k++) {
       const j = (k + 1) % e.length
       if (s > 0) g.tri(m, e[k], e[j]); else g.tri(m, e[j], e[k])
@@ -162,8 +199,11 @@ function hedge(b: Bush, height: number, depth: number) {
     p.addScaledVector(out, .062 * (vigour - .5) + .018 * (r() - .5))
     const face = out.clone().add(V(r() - .5, r() - .5, r() - .5).multiplyScalar(.48))
     const color = vigour + .4 * r() > .91 ? 0x597337 : PRIVET
-    const first = b.put('privet', p, up, face, sz, out.clone().addScaledVector(up, .38), { color, ao, foot: .46, sink: near ? .41 : .54, wide: .72 + .2 * r(), flutter: .004, bow: .1 })
-    if (near && i % 2) b.leaf('privet', g.onSpray(first, .28 + .44 * r(), .56 + .25 * r()), out, color, ao, .96)
+    const spray = b.put('privet', p, up, face, sz, out.clone().addScaledVector(up, .38), { color, ao, foot: .46, sink: near ? .41 : .54, wide: .72 + .2 * r(), flutter: .004, bow: .1 })
+    if (near && i % 2) {
+      const x = .28 + .44 * r(), t = .56 + .25 * r()
+      b.leaf('privet', g.onSpray(spray.first, x, t), out, color, ao, .96, spray, t)
+    }
   }
 }
 
@@ -195,7 +235,7 @@ function windowBox(b: Bush, kinds: readonly string[], color: number) {
   g.slab(1.07, 0.15, 0.18, 0, 0, -0.11, 'earth', tintOf('earth', 0x3a2e24), 0.6)
   for (let i = 0; i < 6; i++) {
     const x = (i + 0.5) / 6 - 0.5, id = kinds[(i + Math.floor(r() * 2)) % kinds.length]
-    b.clump(id, x * 1.02, 0.13, -0.11 + (r() - 0.5) * 0.03, 0.31, near ? 5 : 2, 0.5)
+    b.clump(id, x * 1.02, 0.13, -0.11 + (r() - 0.5) * 0.03, 0.31, near ? 5 : 2, 0.5, { skirt: i % 2 ? 0x4c6434 : 0x57713b })
   }
   // Something trailing over the front edge
   for (let i = 0; i < (near ? 9 : 3); i++) b.put('ivy', V((r() - 0.5) * 1, 0.02 - 0.1 * r(), -0.235 - 0.02 * r()), V((r() - 0.5) * 0.3, 1, 0.06), V(0, 0, -1), 0.2 + 0.14 * r(), V(0, 0.6, -1), { color: 0x4a6636, ao: 0.9 })
@@ -240,22 +280,35 @@ function build(id: PlantId, b: Bush) {
   else if (id === 'bougainvillea-wall') climber(b)
   else if (id === 'reeds') for (let i = 0; i < (near ? 9 : 3); i++) b.clump('reeds', (r() - 0.5) * 0.9, -0.1, (r() - 0.5) * 0.4, 1.25 * (0.75 + 0.5 * r()) * (near ? 1 : 1.2), near ? 3 : 2, 0.12)
   else if (id === 'pot-olive') {
-    b.pot(0, 0, 0.24, 0.42, 0xa9694a)
+    b.pot(0, 0, 0.24, 0.42, 0x996c51)
     b.stem([V(0, 0.36, 0), V(0.02, 0.6, 0.01), V(-0.01, 0.85, 0), V(0.01, 1.15, 0.01)], 0.024, 0.013, 0x7c766b)
+    // The open olive crown leaves its framework visible below the sprays.
+    b.stem([V(.01, 1.15, .01), V(-.04, 1.28, -.02), V(-.14, 1.41, -.1)], .014, .004, 0x7c766b)
+    b.stem([V(0, 1, 0), V(.1, 1.13, .02), V(.22, 1.34, .1)], .012, .004, 0x716656)
+    b.stem([V(.007, 1.1, .01), V(-.1, 1.22, .16)], .009, .004, 0x756b60)
     b.body('olive', V(0, 1.4, 0), V(0.42, 0.42, 0.42), 210, 0.3, 0x687760, { core: 0.42, loose: 0.25 })
   } else if (id === 'pot-topiary') {
-    b.g.slab(0.42, 0.42, 0.42, 0, 0, 0, 'metal-painted', tintOf('metal-painted', 0x3a3d3c))
+    const rim = tintOf('metal-painted', 0x3a3d3c)
+    for (const sign of [-1, 1]) {
+      b.g.slab(.42, .42, .018, 0, 0, sign * .201, 'metal-painted', rim)
+      b.g.slab(.018, .42, .384, sign * .201, 0, 0, 'metal-painted', rim)
+    }
+    b.g.slab(.384, .405, .384, 0, 0, 0, 'earth', tintOf('earth', 0x47372b), .61)
     b.stem([V(0, 0.4, 0), V(0, 0.95, 0)], 0.018, 0.016, 0x6b5d4f)
     b.body('privet', V(0, 1.18, 0), V(0.3, 0.3, 0.3), 280, 0.2, BOX, { core: 0.94 })
   } else if (id === 'pot-cypress') {
     b.pot(0, 0, 0.23, 0.4, 0x8e8a82)
+    b.stem([V(0, .35, 0), V(0, .8, -.02), V(0, 1.38, 0)], .017, .004, 0x665742)
     const n = near ? 170 : 34
     for (let i = 0; i < n; i++) {
       const t = i / n, a = i * 2.4, q = 0.19 * (1 - t ** 1.6) * (0.4 + 0.5 * r()), o = V(Math.cos(a), 0, Math.sin(a))
       b.put('cypress', V(o.x * q, 0.38 + t * 1.15, o.z * q), V(o.x * 0.35, 1, o.z * 0.35), o.clone().setY(0.2), (near ? 0.27 : 0.4) * lerp(1, 0.55, t), o.clone().setY(0.3), { color: 0x3c5232, ao: lerp(0.5, 1, t ** 0.5), foot: 0.5 })
     }
-  } else if (id === 'pot-flowers') { b.pot(0, 0, 0.2, 0.3, 0xa9694a); b.clump('geranium', 0, 0.24, 0, 0.42, near ? 8 : 3, 0.45); if (near) b.clump('petunia', 0.05, 0.23, -0.08, 0.3, 5, 0.9) }
-  else if (id === 'pot-fern') { b.pot(0, 0, 0.19, 0.3, 0x5f6a68); b.clump('fern', 0, 0.24, 0, 0.62, near ? 9 : 3, 0.55) }
+  } else if (id === 'pot-flowers') {
+    b.pot(0, 0, .2, .3, 0xa47559)
+    b.clump('geranium', 0, .24, 0, .42, near ? 8 : 4, .45, { skirt: 0x455f34, ao: .94 })
+    b.clump('petunia', .05, .23, -.08, .3, near ? 5 : 2, .9, { skirt: 0x587240, ao: .81 })
+  } else if (id === 'pot-fern') { b.pot(0, 0, 0.19, 0.3, 0x5f6a68); b.clump('fern', 0, 0.24, 0, 0.62, near ? 9 : 3, 0.55) }
   else if (id === 'pot-hosta') { b.pot(0, 0, 0.21, 0.32, 0xb7ab98); b.clump('hosta', 0, 0.26, 0, 0.55, near ? 8 : 3, 0.5) }
 }
 

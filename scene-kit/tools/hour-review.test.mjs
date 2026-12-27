@@ -21,10 +21,14 @@ test('each phase follows the stage sun at the study latitude', () => {
 })
 
 test('each hour settles at frame zero and meters a fresh draw with the authored wetness and grade', () => {
-  const calls = [], view = { camera: { x: 17 }, aperture: 0, wetness: .93, startTime: 3 }
-  const S = { cam: { ...view.camera }, wetness: view.wetness, hour: 18.48, fps: 24,
-    film: { exposure: 1.17, effects: { overcast: .34, skyLight: 1.15 } }, effects: { bloom: 1.18 },
-    step(draw, time) { calls.push([draw, time, this.hour, this.wetness, this.effects.overcast]) } }
+  const calls = [], view = { camera: { x: 17 }, aperture: 0, weather: { wetness: .93 }, startTime: 3 }
+  const S = { cam: { ...view.camera }, hour: 18.48, fps: 24,
+    film: { exposure: 1.17, weather: { ...view.weather }, effects: { overcast: .34 } }, effects: { bloom: 1.18 },
+    step(draw, time) {
+      this.resolvedWeather = { ...this.film.weather }
+      this.resolvedLighting = { exposure: 'auto', effects: { skyLight: 1.15, ...this.film.effects, ...this.effects } }
+      calls.push([draw, time, this.hour, this.resolvedWeather.wetness, this.effects.overcast])
+    } }
   const gt = { resetExposure(...args) { calls.push(['reset', ...args]) } }
   for (const hour of [19.25, 12]) {
     calls.length = 0
@@ -35,6 +39,8 @@ test('each hour settles at frame zero and meters a fresh draw with the authored 
     for (const call of calls.slice(0, -3)) assert.deepEqual(call, tick)
     assert.deepEqual(calls.slice(-3), [draw, ['reset', 'auto'], draw])
   }
+  S.film.weather.wetness = 0
+  assert.throws(() => renderHour({ S, gt }, { ...view, hour: 8 }), /wetness changed/)
   S.step = () => { S.cam.x++ }
   assert.throws(() => renderHour({ S, gt }, { ...view, hour: 8 }), /Camera moved/)
 })

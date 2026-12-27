@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { afterEach, expect, it, vi } from 'vitest'
-import { advanceWaves, configureWaves, swellGrid, swellHeight, swellUniforms } from '../src/world/swell'
+import { advanceWaves, configureWaves, swellGrid, swellHeight, swellUniforms, waveOffset } from '../src/world/swell'
 import { PlanarSurface } from '../src/effects/planar'
 import { lap, quay, water } from '../src/world/water'
 import { hullCoat } from '../src/meshes/boats/skin'
@@ -9,6 +9,17 @@ vi.mock('../src/textures/load', async importOriginal => ({
   ...await importOriginal<typeof import('../src/textures/load')>(), texture: () => new THREE.Texture(),
 }))
 afterEach(() => { configureWaves({}); advanceWaves(-10, .25) })
+
+it('samples solver ticks on the same wave field without advancing the render clock',()=>{
+  configureWaves({waveStrength:1.65,waveDirection:194,waveSpeed:1.3})
+  advanceWaves(17,.44)
+  const first = swellHeight(-2.2,4.7), time = 17 + 1/24
+  for (let i=0;i<5;i++) waveOffset(-2.2,4.7,17+i/120,.44)
+  const next=waveOffset(-2.2,4.7,time,.44)
+  expect(swellHeight(-2.2,4.7)).toBe(first)
+  advanceWaves(time,.44)
+  expect(swellHeight(-2.2,4.7)).toBeCloseTo(next,10)
+})
 
 it('preserves wave phase across pauses, changes in playback speed and repeated draws', () => {
   configureWaves({waveSpeed:1})

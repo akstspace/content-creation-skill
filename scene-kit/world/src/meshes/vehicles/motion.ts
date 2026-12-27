@@ -226,15 +226,18 @@ export function scriptedCar(g: THREE.BufferGeometry, seed: number, driver?: bool
   const { geometry, drive, occupied } = rollingGeometry(g, 1)
   seatPlan(geometry.userData.seats, seed, passengers).toArray(occupied.array)
   let travel = 0, steer = 0, brake = 0, speed = 0, started = false
-  function step(distance: number, turn: number, dt: number) {
+  function step(distance: number, turn: number, dt: number, controls?: { steer?: number; brake?: number }, groundSpeed?: number) {
     if (!(dt > 0)) return
     const next = Math.abs(distance) / dt
-    if (next > 1e-5) started = true
+    // Signed wheel travel can be zero in a sideways slide. Keep the same
+    // party aboard through skids, reversals and subsequent stops.
+    if ((groundSpeed ?? next) > 1e-5) started = true
     const stopping = next < speed - dt * 1.2 || (next < 0.05 && brake > 0)
     brake += ((stopping ? 1 : 0) - brake) * (1 - Math.exp(-dt * 14))
-    steer = steering(steer, base, distance, turn, dt)
+    steer = controls ? controls.steer ?? 0 : steering(steer, base, distance, turn, dt)
+    if (controls?.brake !== undefined) brake = controls.brake
     speed = next; travel += distance
-    geometry.setDrawRange((driver ?? started) ? 0 : g.drawRange.start, Infinity)
+    geometry.setDrawRange(started || driver ? 0 : g.drawRange.start, Infinity)
     drive.setXYZW(0, travel, started || driver ? brake : -1, seed, steer)
     drive.needsUpdate = true
   }

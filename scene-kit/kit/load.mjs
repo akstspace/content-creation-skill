@@ -10,7 +10,7 @@ const read = (n) => JSON.parse(readFileSync(join(LIB, `${n}.json`), 'utf8')), ke
 export const library = (n = 'index') => (kept[n] ??= read(n))
 /** Everything that can be put on the set, or everything a surface can be made of */
 export const models = () => library()
-export const find = (id) => models().find((q) => q.id === id || q.id === `tree:${id}`) ?? library('materials').find((q) => q.id === id)
+export const find = (id) => models().find((q) => q.id === id) ?? library('materials').find((q) => q.id === id)
 export { search, suggest }
 
 /** Folders where characters are looked for: next to the film, then further up, then those of the kit */

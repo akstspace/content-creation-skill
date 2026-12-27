@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import R from '@dimforge/rapier3d-compat'
-import { createJoint, validateJoint } from './physics-joints.mjs'
+import * as T from 'three'
+import { createJoint, stressJoints, validateJoint } from './physics-joints.mjs'
 
 await R.init()
 
@@ -56,6 +57,78 @@ test('the two bodies must be distinct, live and from this world', t => {
   world.removeRigidBody(b)
   assert.throws(() => attach(hinge), /world/)
   assert.equal(world.impulseJoints.len(), 0)
+})
+
+test('all joint types accept positive impact limits and release at the threshold exactly once', t => {
+  const { world, a, b, attach } = fixture(t)
+  for (const key of ['breakImpulse', 'breakTorqueImpulse']) {
+    for (const value of [0, -1, null, NaN, Infinity, '2', 1e100]) {
+      assert.throws(() => attach({ ...hinge, [key]:value }), new RegExp(key))
+    }
+  }
+  assert.equal(world.impulseJoints.len(), 0)
+  const support = { rb:a }, target = { rb:b }
+  const joints = [{ type:'fixed' }, { type:'ball' }, hinge, { ...hinge, type:'slider' }, { type:'rope', length:2 }, spring]
+    .map(spec => {
+      const options = { ...anchors, ...spec, breakImpulse:2, breakTorqueImpulse:5 }
+      return { a:support, b:target, options, joint:attach(options) }
+    })
+  const rt = { T, world, sim:{ joints } }
+  const hit = { a:target, b:{}, time:.125, impulse:2, moment:[0,0,0], netImpulse:[2,0,0] }
+  stressJoints(rt, { ...hit, impulse:1.9 })
+  stressJoints(rt, { ...hit, impulse:1.9 })
+  assert.equal(world.impulseJoints.len(), 6)
+  stressJoints(rt, hit)
+  stressJoints(rt, { ...hit, time:.5 })
+  assert.equal(world.impulseJoints.len(), 0)
+  for (const link of joints) {
+    assert.equal(link.joint, null)
+    assert.equal(link.broken, true)
+    assert.equal(link.brokenAt, hit.time)
+    assert.equal(link.reason, 'impulse')
+  }
+})
+
+test('torque uses perpendicular distance from the struck end’s rotated anchor at either end of a rope', t => {
+  for (const first of [true, false]) {
+    const { world, a, b, attach } = fixture(t)
+    const options = { type:'rope', length:10, anchorA:[2,0,0], anchorB:[-2,0,0], breakTorqueImpulse:3 }
+    const link = { a:{ rb:a }, b:{ rb:b }, options, joint:attach(options) }
+    const rt = { T, world, sim:{ joints:[link] } }
+    const target = first ? link.a : link.b
+    target.rb.setTranslation({ x:1, y:3, z:0 }, true)
+    target.rb.setRotation({ x:0, y:0, z:Math.SQRT1_2, w:Math.SQRT1_2 }, true)
+    const y = first ? 5 : 1
+    const hit = { a:{}, b:target, time:.25, impulse:2, netImpulse:[-2,0,0] }
+    stressJoints(rt, { ...hit, moment:[0,0,2*y] }) // line of action through the anchor
+    stressJoints(rt, { ...hit, moment:[0,-2,2*y] }) // 2 N·m·s
+    assert.equal(world.impulseJoints.len(), 1)
+    stressJoints(rt, { ...hit, moment:[0,-4,2*y] }) // 4 N·m·s
+    assert.equal(world.impulseJoints.len(), 0)
+    assert.equal(link.reason, 'torque')
+    assert.equal(link.brokenAt, hit.time)
+  }
+})
+
+test('sensors, prescribed motion, internal and unrelated hits leave the joint intact; stale handles stay inert', t => {
+  const { world, a, b, attach } = fixture(t)
+  const options = { ...hinge, contacts:true, breakImpulse:1 }
+  const link = { a:{ rb:a }, b:{ rb:b }, options, joint:attach(options) }
+  const rt = { T, world, sim:{ joints:[link] } }
+  const hit = { a:link.a, b:{}, impulse:10, time:.25 }
+  stressJoints(rt, { ...hit, sensor:true })
+  stressJoints(rt, { ...hit, impulse:0, energy:100 })
+  stressJoints(rt, { ...hit, b:link.b })
+  stressJoints(rt, { ...hit, a:{} })
+  b.setEnabled(false)
+  stressJoints(rt, hit)
+  b.setEnabled(true)
+  assert.ok(link.joint.isValid())
+  world.removeImpulseJoint(link.joint, true)
+  const replacement = attach(hinge)
+  stressJoints(rt, hit)
+  assert.ok(replacement.isValid())
+  assert.ok(!link.broken)
 })
 
 test('fixed joint holds coincident off-centre anchors and preserves different initial rotations', t => {

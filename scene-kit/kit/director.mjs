@@ -1,7 +1,7 @@
 // Runs inside the page of the stage. Turns the running world into a film set: actors, things, cameras, words on screen.
 import { suggest } from './search.mjs'
 import { castFor, recast } from './cast.mjs'
-import { cover, validateFinish } from './paint.mjs'
+import { cloneFinish, cover, validateFinish } from './paint.mjs'
 import { prepareSurfaces, surfaceOf } from './surface.mjs'
 import { assembleBench } from './bench.mjs'
 import { speechAt } from './articulation.mjs'
@@ -95,11 +95,10 @@ export class Set {
       for (const [b, t] of stand) { t.show = b.act.fade > 0.5; t.x = b.x; t.z = b.z; t.turn = ((b.heading - this.o.h) * 180) / Math.PI; t.step(dt) }
     }
   }
-  /** Everything named in the setup is there. */
   /** Famous buildings stand where they stand in the world; the street leaves room for them. `landmarks: false` in the film leaves them out. */
   landmarks() {
-    const f = gt.world.frame; if (this.film.studio || this.film.landmarks === false || !f) return
-    for (const [id, l] of Object.entries(gt.landmarks ?? {})) {
+    const f = gt.world.frame; if (this.film.studio || this.film.landmarks === false) return
+    for (const [id, l] of Object.entries(gt.landmarks)) {
       if (Math.abs(l.at[0] - f.origin.lat) > 0.03 || !this.library.get(id)) continue
       const o = f.toLocal({ lat: l.at[0], lon: l.at[1] }); if (Math.hypot(o.x - this.o.x, o.z - this.o.z) > 1600) continue
       const t = new Model(this, id, { up: l.up ?? 0 }); Object.assign(t, { x: o.x, z: o.z, turn: undefined, heading: (l.turn * Math.PI) / 180, fixed: true }); t.pose(); t.room = Math.max(t.size[2] / 2, 0) + Math.max(t.size[1] * 1.25, t.size[0] * 0.75); this.sights.push(t)
@@ -107,7 +106,14 @@ export class Set {
   }
   /** A famous building that is near: S.orbit(S.sight('taj-mahal'), 15, 200, 2) looks at it 15 degrees off its front from 200 m. `.room` is a distance from which all of it is in the picture. */
   sight(id) { const t = this.sights.find((q) => q.id === id || !id); if (!t) throw new Error(`${id ?? 'No landmark'} is not near this place. Near: ${this.sights.map((q) => q.id).join(', ') || 'none'}`); return t }
+  /** Scripts can await imported clips before deciding which objects to hold or simulate. */
   async ready() { while (this.waiting.length) await Promise.all(this.waiting.splice(0)) }
+  async finishSetup() {
+    await this.ready()
+    this.registerBodies()
+    await this.ready()
+    this.setupComplete = true
+  }
   /** No street at all: a floor that runs into a wall of one colour. */
   studio(colour) {
     gt.world.group.visible = gt.traffic.group.visible = false; gt.sky.dome.visible = false
@@ -123,35 +129,14 @@ export class Set {
     this.floor = 0
   }
   level(x, z) { return this.floor ?? gt.world.level(x, z) }
+  waveOffset(x,z,time) { return gt.waveOffset(x,z,time) }
   /** Local solar hour. A frame override can be cleared to return to the shot clock. */
   get hour() { return this.clockHour ?? shotHour(this.film, this.shot) }
   set hour(value) { this.clockHour = value === undefined ? undefined : solarHour(value) }
   // Resolve on read as well as on ticks: setup(), physics and a wet pre-roll
   // need the current shot's conditions before its first draw.
   weatherAt(time = this.weatherTime ?? 0) {
-    const {film, shot} = this
-    const indoor = film.studio && (shot?.lighting ?? film.lighting) !== 'daylight'
-    const state = indoor
-      ? resolveWeather({ wind:film.wind, wetness:film.wetness }, { wind:shot?.wind, wetness:shot?.wetness }, undefined, time)
-      : resolveWeather(film, shot, this.weather, time)
-    // Legacy frame controls are absolute overrides; undefined releases them.
-    if (this.windOverride !== undefined) {
-      state.wind = state.windBase = this.windOverride
-      state.windTravel = time * state.wind
-      if (state.effects.waveStrength !== undefined) state.effects.waveStrength = state.wind
-    }
-    if (this.wetnessOverride !== undefined) state.wetness = this.wetnessOverride
-    return state
-  }
-  get wind() { return this.weatherAt().wind }
-  set wind(value) {
-    if (value !== undefined && !(Number.isFinite(value) && value >= 0 && value <= 2)) throw new RangeError('wind must be 0 to 2')
-    this.windOverride = value
-  }
-  get wetness() { return this.weatherAt().wetness }
-  set wetness(value) {
-    if (value !== undefined && !(Number.isFinite(value) && value >= 0 && value <= 1)) throw new RangeError('wetness must be 0 to 1')
-    this.wetnessOverride = value
+    return resolveWeather(this.film, this.shot, this.weather, time)
   }
   /** One short sound per action. Called from frame or an impact callback.
    * A held condition may span many frames: give each occurrence its own key.
@@ -181,7 +166,8 @@ export class Set {
   pavement(side = 'right', d = 10) { const q = this.street(d), from = q.wide / 2 + 0.3, to = Math.min(q[side] - 0.3, from + 2.6); return (side === 'left' ? -1 : 1) * Math.max(0, Math.min(q[side] - 0.55, Math.max(from, (from + to) / 2))) }
 
   /* ------------------------------------------------------------ actors */
-  actor(name, { like = '', shirt, skin, extras = false, outfit } = {}) {
+  actor(name, { like = '', shirt, skin, extras = false, outfit, physics } = {}) {
+    if (physics !== undefined && typeof physics !== 'boolean') throw new TypeError('Actor physics must be boolean; use S.body for options')
     if (!this.pool.length) throw new Error('No more than 24 actors in one shot')
     const c = gt.crowd, known = c.cast.findIndex((q) => q.who.character?.name === name && (outfit === undefined || (q.who.character.outfit ?? '') === outfit)), list = c.cast.map((q, i) => ({ i, n: `${q.who.head}/${q.who.wear}` })), fit = known >= 0 ? { i: known } : list.filter((q) => q.n === like)[0] ?? list.filter((q) => q.n.startsWith(like))[0]
     if (!fit) throw new Error(`Nobody in the cast is like "${like}". There are: ${[...new globalThis.Set(list.map((q) => q.n))].join(', ')}`)
@@ -192,6 +178,7 @@ export class Set {
     shirt ??= up.length && !card ? up[luck % up.length] : own(body.dye[0]); skin ??= own(body.tone)
     const a = { name, card, tall, print: card ? who.dress.print?.[0] ?? 0 : 0, wears: card ? who.dress.with.length : 0, actor: true, rolled: 0, p: this.pool.pop(), cast: fit.i, shirt, skin, dressed: '', extras, x: this.o.x, z: this.o.z, heading: this.o.h, face: null, show: true, act: {} }
     a.bodyHeight = body.tall
+    if (physics === false) a.physics = false
     this.actors.set(name, a)
     return a
   }
@@ -205,6 +192,18 @@ export class Set {
   }
   lookAt(a, b) { a.face = Math.atan2(b.x - a.x, -(b.z - a.z)) }
   route(points) { return route(points) }
+  /** Register once setup has assigned held props and explicit body overrides.
+   * Hand-built scenery uses S.body so decorative trim doesn't fill the solver. */
+  registerBodies() {
+    if (this.setupComplete || this.live || (this.shot?.physics ?? this.film.physics) === false) return
+    const attach = target => {
+      if (target.held || target.physics === false || this.simulation?.targets.has(target)) return
+      if (target.actor || this.library.has(target.id)) this.body(target)
+    }
+    for (const t of this.things) attach(t)
+    for (const t of this.sights ?? []) attach(t)
+    for (const actor of this.actors?.values() ?? []) attach(actor)
+  }
   /** One world per shot. Set up bodies before rehearsal; activation is on the first live frame. */
   physics(options) {
     if (this.simulation) {
@@ -217,15 +216,7 @@ export class Set {
     return simulation
   }
   body(target, options) {
-    const body = this.physics().body(target, options)
-    // Ground-contact quads are part of the parked mesh. Once the chassis
-    // rolls or lifts, the real shadow map and contact pass take over.
-    if (this.T && target.rig) {
-      const rig = target.rig.geometry
-      const clean = swept(rig)
-      if (clean !== rig) rig.setIndex(clean.index)
-    }
-    return body
+    return this.physics().body(target, options)
   }
   /** Steer along the tangent, including the lateral velocity of a lane change. */
   drive(thing, path, distance, offset = 0) {
@@ -298,7 +289,7 @@ export class Set {
         // The stage leaves the pattern out for whoever it dresses in a given colour; it is the fourth number of the second extra.
         if (a.print) {
           const stride = c.figures.bones.length / 4 / c.level.length
-          const pattern = c.figures.patternOffset ?? stride - 8 // older stages
+          const pattern = c.figures.patternOffset
           c.figures.bones[(p.id * stride + pattern) * 4 + 3] = a.print
         }
       }
@@ -342,19 +333,20 @@ export class Set {
    * Move it with thing.to(d, s, turn); without a turn it faces the way it goes.
    */
   put(id, d = 0, s = 0, o = {}) {
-    const file = /\.gl(b|tf)$/.test(id), known = this.library.get(id) ?? this.library.get(`tree:${id}`)
+    const file = /\.gl(b|tf)$/.test(id), known = this.library.get(id)
     if (!file && !known) throw new Error(`There is no "${id}" in the library.${suggest([...this.library.values()], id)}`)
     if (this.film.studio && !file && !known.file && known.kind !== 'animal' && !this.propsReady) {
-      this.propsReady = gt.prepareProps?.()
-      if (this.propsReady) this.waiting.push(this.propsReady)
+      this.propsReady = gt.prepareProps()
+      this.waiting.push(this.propsReady)
     }
     const t = file || known.file ? new Model(this, known?.id ?? id, o) : known.kind === 'animal' ? new Animal(this, known.id, o) : new Thing(this, known.id, o)
     this.things.push(t); t.to(d, s, facing(o.turn, s, this.film.studio || ['vehicle', 'animal', 'boat'].includes(known?.kind)))
     if (known?.id.startsWith('lamp-')) {
-      if (known.file) this.waiting.push(t.loaded.then(() => gt.attachBulb?.(t.group)))
-      else gt.attachLamp?.(known.id, t.group)
+      if (known.file) this.waiting.push(t.loaded.then(() => gt.attachBulb(t.group)))
+      else gt.attachLamp(known.id, t.group)
     }
-    if (o.physics !== undefined && o.physics !== false) this.body(t, o.physics === true ? {} : o.physics)
+    if (o.physics === false) t.physics = false
+    else if (o.physics !== undefined) this.body(t, o.physics === true ? {} : o.physics)
     return t
   }
 
@@ -403,7 +395,7 @@ export class Set {
     const p = this.at(d, s)
     mesh.position.set(p.x, y, p.z)
     mesh.rotation.y = -this.o.h - turn * Math.PI / 180
-    if (this.T && look.material?.startsWith('tex:') && globalThis.gt?.surfaceInputs) {
+    if (this.T && look.material?.startsWith('tex:')) {
       mesh.updateMatrixWorld(true)
       prepareSurfaces(mesh, { kind:'structure', id:look.material }, 1, gt.surfaceInputs)
     }
@@ -585,6 +577,9 @@ export class Set {
     this.follow?.(dt)
     this.act_(dt)
     this.clear()
+    const weather = this.resolvedWeather = this.weatherAt()
+    const effects = effectsFor(weather.effects, this.film.effects, this.shot?.effects, this.effects)
+    gt.waves(effects)
     if (this.live && this.simulation) this.simulation.advance(this.speechTime ?? 0)
     for (const q of this.props) {
       const { a, mesh } = q, sn = Math.sin(a.heading), cs = Math.cos(a.heading); mesh.visible = a.show
@@ -592,25 +587,22 @@ export class Set {
       mesh.rotation.set(q.tilt, -a.heading - (q.turn ?? 0), 0, 'YXZ')
     }
     const c = this.cam
-    gt.lens?.(this.focus ?? Math.hypot(c.tx - c.x, c.ty - c.y, c.tz - c.z), this.aperture ?? this.film.aperture ?? 0)
-    const weather = this.resolvedWeather = this.weatherAt()
+    gt.lens(this.focus ?? Math.hypot(c.tx - c.x, c.ty - c.y, c.tz - c.z), this.aperture ?? this.film.aperture ?? 0)
     this.airPath = weather.rain || weather.hail || weather.snow ? windPath(weather, this.weatherTime, this.airPath) : undefined
-    gt.weather?.(weather.wetness, weather.wind, this.airPath ? { ...weather, drift:this.airPath.position } : weather)
+    gt.weather(this.airPath ? { ...weather, drift:this.airPath.position } : weather)
     const hour = solarHour(this.hour)
     if (hour !== this.lastHour) gt.setHour(this.lastHour = hour)
-    const effects = effectsFor(weather.effects, this.film.effects, this.shot?.effects, this.effects)
-    gt.waves?.(effects)
     // Sparse reviews still advance subject selection on every live tick.
     if (draw || this.live) {
       if (this.film.studio) gt.lighting(this.shot?.lighting ?? this.film.lighting ?? 'studio')
-      this.resolvedLighting = gt.effects?.(effects)
+      this.resolvedLighting = gt.effects(effects,c)
       const { subject, height, strength } = this.probe ?? {}
       if (subject?.show) gt.reflect(subject.x, subject.y + height, subject.z, strength, subject.group)
       else if (this.probe !== undefined) gt.reflect(0, 0, 0, 0)
     }
     gt.step(dt, draw, filmTime)
     if (draw && this.live && this.floor === undefined && !this.film.studio && !this.within && c.y < 9 &&
-        (gt.world.cameraBlocked?.(c.x, c.y, c.z) ?? gt.world.solid(c.x, c.z))) {
+        gt.world.cameraBlocked(c.x, c.y, c.z)) {
       this.within = true
       console.error(`look: check camera clearance at (${c.x.toFixed(2)}, ${c.y.toFixed(2)}, ${c.z.toFixed(2)}). It is over an obstruction, below water or outside the loaded set.`)
     }
@@ -660,18 +652,15 @@ export class Thing {
       // Only vehicles have artificial ground-shadow triangles. Filtering
       // other assets by height removed feet, plant roots and thin litter.
       const kind = this.set.library.get(this.id)?.kind
-      const geo = kind === 'street' || (this.set.film.studio && !contact && kind === 'vehicle') ? swept(raw) : raw
-      const rig = gt.traffic.rig?.(geo, seed, driver, passengers)
+      const geo = kind === 'street' || (!contact && kind === 'vehicle') ? swept(raw) : raw
+      const rig = gt.traffic.rig(geo, seed, driver, passengers)
       if (rig) this.rig = rig
       if (kind === 'vehicle') this.group.userData.vehicleRoot = true
       let material = rig?.material ?? m.material
       if (kind === 'street') {
         // The film order is deterministic even when glTFs and map tiles load
         // asynchronously. Share one shader program with distinct uniforms.
-        const source = material
-        material = source.clone()
-        material.onBeforeCompile = source.onBeforeCompile
-        material.customProgramCacheKey = source.customProgramCacheKey
+        material = cloneFinish(material)
         material.userData.streetSeed = this.copyNumber
       }
       const q = new Inst(rig?.geometry ?? geo, material, 1); q.instanceMatrix.array.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
@@ -681,6 +670,19 @@ export class Thing {
       q.castShadow = m.shadow > 0; q.receiveShadow = true; q.frustumCulled = kind === 'street'; q.renderOrder = 20; this.group.add(q)
     }
     if (!this.group.children.length) throw new Error(`${this.id} could not be built`)
+  }
+  // Contact patches stay with parked and scripted vehicles. A free chassis
+  // can roll or lift off, so from release onwards use the shadow map alone.
+  liftChassis() {
+    if (!this.rig) return
+    const rig = this.rig.geometry
+    // Dents can give the rendered copy a private index before a release.
+    const draw = new globalThis.Set([rig])
+    for (const {geometry} of this.group.children) if (geometry?.attributes.drive) draw.add(geometry)
+    for (const geometry of draw) {
+      const mesh = swept(geometry)
+      if (mesh !== geometry) geometry.setIndex(mesh.index)
+    }
   }
   /** Where it is now; `turn` in degrees, left out it faces the way it goes */
   to(d, s, turn) { Object.assign(this, this.set.at(d, s)); this.d = d; this.s = s; this.turn = turn === 'road' ? facing(turn, s) : turn; return this }
@@ -695,7 +697,7 @@ export class Thing {
     if (this.rig && !(this.set.live && this.set.simulation?.started && this.set.simulation.targets.has(this))) {
       // A deliberate reverse with fixed heading rolls the wheels backwards.
       const forward = vx * Math.sin(this.heading) - vz * Math.cos(this.heading)
-      this.rig.step(forward * dt / Math.max(0.0001, this.scale), first ? 0 : wrap(this.heading - previous), dt)
+      this.rig.step(forward * dt / Math.max(0.0001, this.scale), first ? 0 : wrap(this.heading - previous), dt, undefined, this.v)
     }
     // Over a kerb, not through it.
     const g = this.set.level(this.x, this.z); this.ground = first ? g : g + (this.ground - g) * Math.exp(-dt * 10)
@@ -749,7 +751,7 @@ class Model extends Thing {
       scene.updateMatrixWorld(true)
       const box = new THREE.Box3().setFromObject(scene), c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3())
       const k = tall ? tall / size.y : 1
-      if (known && gt.surfaceInputs) prepareSurfaces(scene, known, k * this.scale, gt.surfaceInputs, surfaceSeed)
+      if (known) prepareSurfaces(scene, known, k * this.scale, gt.surfaceInputs, surfaceSeed)
       if (soft) round(scene, THREE)
       if (soft && known?.kind === 'animal' && animations.length) {
         const { bindAnimal } = await import('./animal-bind.mjs')

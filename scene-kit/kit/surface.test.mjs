@@ -8,7 +8,7 @@ import { Set as Stage } from './director.mjs'
 import { paintFragment } from './paint.mjs'
 import { landmark } from '../tools/landmarks/recipes.mjs'
 
-const inputs = { anisotropy:8, noise:{ value:new T.Texture() }, night:{ value:0 }, wetness:{ value:0 } }
+const inputs = { anisotropy:8, noise:{ value:new T.Texture() }, night:{ value:0 }, wetness:{ value:0 }, snowCover:{ value:0 } }
 const model = id => library.find(o => o.id === id)
 function readDocument(file) {
   if (file.startsWith('landmarks/')) {
@@ -124,13 +124,13 @@ test('one program can shade different finishes without sharing per-object unifor
 test('ordinary street props keep low geometry and share a deterministic seed across panes and body', t => {
   const stage = Object.assign(Object.create(Stage.prototype), {
     T:{ Group:T.Group, Inst:T.InstancedMesh, InstAttr:T.InstancedBufferAttribute, Color:T.Color },
-    library:new Map(library.map(q => [q.id,q])), film:{studio:true}, things:[], o:{x:0,z:0,h:0}, floor:0,
+    library:new Map(library.map(q => [q.id,q])), film:{studio:true}, things:[], waiting:[], o:{x:0,z:0,h:0}, floor:0,
   })
   const glass = new T.MeshStandardMaterial(), body = new T.MeshStandardMaterial()
   const geo = new T.BoxGeometry(.8, .03, .4).translate(0,.025,0)
   const catalog = { shapes:()=>1, models:()=>[body,glass].map(material => ({ lods:[{geo}], material, shadow:1 })) }
   const fixtures = []
-  globalThis.gt = { scene:new T.Scene(), traffic:{}, world:{ copies:{ catalog } }, attachLamp:(id,object)=>fixtures.push({ id,object }) }
+  globalThis.gt = { scene:new T.Scene(), traffic:{rig(){}}, prepareProps:async()=>{}, world:{ copies:{ catalog } }, attachLamp:(id,object)=>fixtures.push({ id,object }) }
   t.after(() => { delete globalThis.gt })
   const prop = stage.put('lamp-classic',2,1)
   stage.put('bench-slat',5,1)

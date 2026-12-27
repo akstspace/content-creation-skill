@@ -26,7 +26,7 @@ async function studio(film, size, work, home = process.cwd()) {
   try {
     const cast = Math.max(2, film.characters?.length ?? 0)
     const p = await open(b, s.url, { place: STUDIO, size, map: join(LIB, 'studio-map'), film: true, studio: true, foliage: !film.characters, cast })
-    await p.evaluate(async (film) => { const { Set } = await import('/kit/director.mjs'); window.S = new Set({ studio: true, hour: 11, captions: false, ...film }, 24, await (await fetch('/library/index.json')).json()); S.tall = false; await S.start(); window.settle = (n = 30) => { for (let i = 0; i < n; i++) { window.each?.(i / 24); S.step(i === n - 1) } } }, film)
+    await p.evaluate(async (film) => { const { Set } = await import('/kit/director.mjs'); window.S = new Set({ studio: true, physics:false, hour: 11, captions: false, ...film }, 24, await (await fetch('/library/index.json')).json()); S.tall = false; await S.start(); window.settle = (n = 30) => { for (let i = 0; i < n; i++) { window.each?.(i / 24); S.step(i === n - 1) } } }, film)
     let n = 0; return await work(p, async (type = 'jpeg') => { const f = join(dir, `${n++}.${type === 'png' ? 'png' : 'jpg'}`); await p.screenshot({ path: f, type, ...(type === 'jpeg' && { quality: 93 }) }); return f })
   } finally { await b.close(); s.close(); rmSync(dir, { recursive: true, force: true }) }
 }

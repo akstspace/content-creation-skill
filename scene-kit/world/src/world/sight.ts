@@ -22,6 +22,18 @@ export class Sight {
   private sky = RINGS.map(() => new Float32Array(N))
   private from = -1
 
+  /** Cosine-weighted fraction of skylight stopped by nearby walls. The horizon
+   * buffer already records tan(elevation) in uniformly spaced directions. */
+  skyObstruction() {
+    const ring = this.sky[5] // 55 m: nearby streets, independent of the streaming limit
+    let sum = 0
+    for (let i=0; i<N; i+=8) {
+      const slope = ring[i]
+      if (slope > 0) sum += 1 - 1/(1+slope*slope)
+    }
+    return sum * 8 / N
+  }
+
   /** Look around from here. Returns false when the last skyline still holds. `stamp` changes when walls come or go. */
   update(x: number, y: number, z: number, parts: Iterable<Walls>, stamp: number) {
     if (this.from === stamp && Math.hypot(x - this.x, z - this.z) < SLACK * 0.75 && Math.abs(y - this.y) < 0.35) return false

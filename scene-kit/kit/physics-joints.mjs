@@ -1,5 +1,6 @@
 // Keep validation usable during setup, before the simulation loads its solver.
 const driven = ['axis', 'limits', 'motor']
+const breakLimits = ['breakImpulse', 'breakTorqueImpulse']
 const fields = {
   fixed: [], ball: [], hinge: driven, slider: driven,
   rope: ['length'], spring: ['length', 'stiffness', 'damping'],
@@ -22,6 +23,8 @@ function positive(value, name, allowZero = false) {
 /**
  * Both anchors are [x,y,z] offsets in scaled body-local metres. By default
  * linked colliders ignore each other; pass contacts: true to enable contact.
+ * Any type can fail on an external impact reaching breakImpulse (N·s) or
+ * breakTorqueImpulse (N·m·s about the struck body's anchor). Both are optional.
  * - fixed: weld the anchors, preserving the initial relative orientation.
  * - ball: coincide the anchors and allow rotation about any axis.
  * - hinge and slider require a unit axis in both local frames. Optional
@@ -35,13 +38,14 @@ export function validateJoint(options) {
   if (!object(options)) throw new TypeError('Joint options must be an object')
   const { type, anchorA, anchorB, axis, limits, motor, contacts } = options
   if (typeof type !== 'string' || !Object.hasOwn(fields, type)) throw new TypeError('Unknown joint type')
-  const allowed = ['type', 'anchorA', 'anchorB', 'contacts', ...fields[type]]
+  const allowed = ['type', 'anchorA', 'anchorB', 'contacts', ...breakLimits, ...fields[type]]
   for (const key of Object.keys(options)) {
     if (!allowed.includes(key)) throw new TypeError(`Unknown ${type} joint option: ${key}`)
   }
   vector(anchorA, 'anchorA')
   vector(anchorB, 'anchorB')
   if (contacts !== undefined && typeof contacts !== 'boolean') throw new TypeError('Joint contacts must be a boolean')
+  for (const key of breakLimits) if (options[key] !== undefined) positive(options[key], key)
 
   if (type === 'hinge' || type === 'slider') {
     vector(axis, 'axis')
@@ -103,4 +107,41 @@ export function createJoint(R, world, bodyA, bodyB, options) {
     joint.setMotorMaxForce(motor.maxForce)
   }
   return joint
+}
+
+// Shift the summed world moment to the live pivot. Opposing torques from
+// different parts of a compound must cancel before testing the threshold.
+function failureReason(T, link, hitA, event) {
+  const { breakImpulse, breakTorqueImpulse } = link.options
+  if (breakImpulse !== undefined && event.impulse >= breakImpulse) return 'impulse'
+  if (breakTorqueImpulse === undefined) return
+  const { rb } = hitA ? link.a : link.b
+  const local = hitA ? link.joint.anchor1() : link.joint.anchor2()
+  const anchor = new T.Vector3().copy(local).applyQuaternion(rb.rotation()).add(rb.translation())
+  const torqueImpulse = new T.Vector3(...event.moment).sub(anchor.cross(new T.Vector3(...event.netImpulse))).length()
+  if (torqueImpulse >= breakTorqueImpulse) return 'torque'
+}
+
+/** After the live step, before damage: impacts() already groups compound
+ * contacts by body pair. Test each blow once, with no accumulation or extra
+ * kick. Prescribed motion and unsolved CCD contacts can have zero impulse. */
+export function stressJoints(rt, event) {
+  const { a, b, sensor, impulse } = event
+  if (sensor || a.broken || b.broken || !Number.isFinite(impulse) || impulse <= 0) return
+  for (const link of rt.sim.joints) {
+    const { joint, options } = link
+    if (link.broken || !joint || (options.breakImpulse === undefined && options.breakTorqueImpulse === undefined)) continue
+    const hitA = link.a === a || link.a === b
+    const hitB = link.b === a || link.b === b
+    if (hitA === hitB) continue // unrelated, or contact between the two linked bodies
+    if (link.a.broken || link.b.broken || rt.world.getImpulseJoint(joint.handle) !== joint || !joint.isValid()) continue
+    if (!link.a.rb.isEnabled() || !link.b.rb.isEnabled()) continue
+    const reason = failureReason(rt.T, link, hitA, event)
+    if (!reason) continue
+    rt.world.removeImpulseJoint(joint, true)
+    link.joint = null
+    link.broken = true
+    link.brokenAt = event.time
+    link.reason = reason
+  }
 }

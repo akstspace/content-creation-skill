@@ -28,14 +28,22 @@ export function damage(rt,h,event,sign,assessment) {
   const hit = assessment ?? assess(h,event)
   if (!hit || h.broken) return
   const { spec, mode } = h, { T } = rt, strength = hit.peakHit
+  const beforeDamage = h.damage
   Object.assign(h,hit)
-  if (h.damage < 1) return
+  if (h.damage < 1) {
+    rt.sim.changed(h,'weaken',event.point,event)
+    return
+  }
   const dir = new T.Vector3(...event.normal).multiplyScalar(sign)
   const budget = event.dissipated * .45
   const kick = mode === 'dynamic' ? 0 : Math.min(Math.sqrt(1.6*budget*spec.mass), spec.mass*event.speed*.65)
   const impulse = dir.clone().multiplyScalar(kick)
   if (spec.response === 'fracture') {
-    shatter(rt,h,event.point,impulse.toArray(),budget,dir)
+    if (shatter(rt,h,event.point,impulse.toArray(),budget,dir)) rt.sim.changed(h,'fracture',event.point,event)
+    else {
+      h.damage = beforeDamage
+      rt.sim.changed(h,'budget',event.point,event)
+    }
     return
   }
   if (spec.response === 'topple' || spec.releaseOnImpact) {
@@ -53,6 +61,7 @@ export function damage(rt,h,event,sign,assessment) {
         rb.applyImpulseAtPoint(impulse.multiplyScalar(fraction),point,true)
       }
     }
+    if (beforeDamage < 1) rt.sim.changed(h,h.detached ? 'release' : 'yield',event.point,event)
   }
   if (spec.response === 'dent' && (h.dents ?? 0) < 12) {
     const inverse = new T.Quaternion().copy(h.rb.rotation()).invert()
@@ -62,29 +71,35 @@ export function damage(rt,h,event,sign,assessment) {
     const depth = Math.min(radius*.45, length*.09, radius*(.12 + .085*Math.log1p(strength)))
     const changed = dent(h.root,{ point:local.toArray(), direction:dir.applyQuaternion(inverse).toArray(), radius, depth, seed:seedFor(rt,h),
       scale:h.target.isMesh ? h.root.scale : undefined })
-    if (changed) h.dents = (h.dents ?? 0)+1
+    if (changed) {
+      h.dents = (h.dents ?? 0)+1
+      rt.sim.changed(h,'dent',event.point,event)
+    }
   }
 }
 
 // Subdivide the actual blocks of a wall or bench. A pane breaks in the plane
 // of the glass, a rail along the grain. Separate members preserve doorways.
 function pieces(T,h,point,count,seed) {
-  const plan = h.parts.map(p => {
+  const plan = h.parts.map((p,i) => {
     const diameter = 2 * p.radius
     const size = p.size ?? [diameter,(p.height ?? 0)+(p.type === 'cylinder' ? 0 : diameter),diameter]
     const q = new T.Quaternion(...(p.rotation ?? [0,0,0,1]))
     const local = point.clone().sub(new T.Vector3(...p.center)).applyQuaternion(q.clone().invert())
     const edge = new T.Vector3(...size).multiplyScalar(.5)
     const hit = local.clone().clamp(edge.clone().negate(),edge)
-    return { p, q, hit, size, score: Math.cbrt(size.reduce((a,b)=>a*b))/(.18 + hit.distanceTo(local)), n:1 }
+    return { p, q, hit, size, surface:h.surfaces[i], score: Math.cbrt(size.reduce((a,b)=>a*b))/(.18 + hit.distanceTo(local)), n:1 }
   })
   for (let i=plan.length;i<count;i++) plan.reduce((a,b) => a.score/a.n > b.score/b.n ? a : b).n++
   const result = []
-  for (const { p,q,hit,n,size } of plan) {
-    const cells = fracture({ type:p.type, size, point:hit.toArray(), count:n, seed:(seed+result.length)>>>0, material:h.spec.material })
+  for (const { p,q,hit,n,size,surface } of plan) {
+    const cells = fracture({ type:p.type, size, point:hit.toArray(), count:n, seed:(seed+result.length)>>>0, material:surface.material })
+    const volume = cells.reduce((sum,c)=>sum+c.volume,0)
+    if (!(volume>0)) return []
     for (const c of cells) {
       const center = new T.Vector3(...c.center).applyQuaternion(q).add(new T.Vector3(...p.center))
-      result.push({ center, q:q.clone(), volume:c.volume, vertices:c.vertices, colour:p.colour })
+      result.push({ center, q:q.clone(), volume:c.volume, vertices:c.vertices, colour:p.colour,
+        weight:surface.mass*c.volume/volume, surface })
     }
   }
   return result
@@ -110,11 +125,11 @@ export function shatter(rt,h,point,impulse,energy = 0,normal) {
   const cells = pieces(T,h,local,count,seedFor(rt,h))
   if (cells.length < 2) return false
   splitAssembly(T,h,cells)
-  const total = cells.reduce((s,c) => s+c.volume,0)
+  const total = cells.reduce((s,c) => s+c.weight,0)
   const kick = new T.Vector3(...impulse).divideScalar(spec.mass)
   const average = new T.Vector3(), meanKick = new T.Vector3()
   for (const c of cells) {
-    c.share = c.volume/total
+    c.share = c.weight/total
     c.scatter = c.center.clone().sub(local).applyQuaternion(q).normalize()
     meanKick.addScaledVector(c.scatter,c.share)
     c.center.applyQuaternion(q).add(origin); c.q.premultiply(q)
@@ -136,8 +151,9 @@ export function shatter(rt,h,point,impulse,energy = 0,normal) {
         .addScaledVector(c.scatter.clone().sub(meanKick),spread)
       const g = new T.BufferGeometry()
       g.setAttribute('position',new T.BufferAttribute(c.vertices,3)); g.computeVertexNormals()
-      const glass = spec.material === 'glass', metal = spec.material === 'metal'
-      const colour = spec.colour ?? c.colour ?? (h.root.material?.color?.getHex() ?? colours[spec.material] ?? 0x777777)
+      const {material,friction,restitution} = c.surface
+      const glass = material === 'glass', metal = material === 'metal'
+      const colour = spec.colour ?? c.colour ?? (h.root.material?.color?.getHex() ?? colours[material] ?? 0x777777)
       // Fracture surfaces are rougher than the outside of a pane. Use the
       // angle-dependent reflection for transparency too, including on edges.
       const mat = new T.MeshStandardMaterial({ color:colour, roughness:glass ? .13 : metal ? .36 : .78, metalness:metal ? .68 : 0,
@@ -171,14 +187,22 @@ export function shatter(rt,h,point,impulse,energy = 0,normal) {
       const shard = { name:root.name, root, sharedMaterial:!!c.mesh, mode:'dynamic', fragmentOf:h,
         parts:c.parts ?? [{ type:'hull', vertices:c.vertices, center:[0,0,0], volume:c.volume,
           reach:g.boundingSphere.radius+g.boundingSphere.center.length() }],
-        spec:{ ...spec, response:'none', releaseOnImpact:false, sensor:false, lockRotation:false, mass:spec.mass*c.share,
+        spec:{ ...spec, material, friction, restitution, response:'none', releaseOnImpact:false, sensor:false, lockRotation:false, mass:spec.mass*c.share,
           velocity:speed.toArray(), spin:angular.toArray(), angularDamping:.6, linearDamping:.08 },
         expires:rt.tick+Math.ceil(sim.debrisLife*sim.hz) }
-      rt.add(shard,c.center.toArray(),c.q.toArray()); rt.debris.add(shard); shards.push(shard)
+      for (const part of shard.parts) part.role = c.surface.role
+      try { rt.add(shard,c.center.toArray(),c.q.toArray()) }
+      catch (error) {
+        if (!c.mesh) { g.dispose(); mat.dispose() }
+        throw error
+      }
+      rt.debris.add(shard); shards.push(shard)
       rt.scene.add(root); rt.sync(shard,0)
     }
   } catch (e) {
     for (const s of shards) rt.remove(s)
+    // splitAssembly builds all the visible pieces before the first add().
+    for (const {mesh} of cells.slice(shards.length)) if (mesh) { mesh.geometry.dispose(); mesh.dispose() }
     throw e
   }
   h.root.visible = false

@@ -75,7 +75,7 @@ for (const [type, height] of [['cylinder', .35], ['ball', 2], ['capsule', 5]]) {
     const size = [2, height, 2]
     const [whole] = fracture({ type, size, count: 1 })
     const exact = Math.PI * (type === 'cylinder' ? height : height - 2 + 4/3)
-    assert.ok(whole.volume > .96 * exact && whole.volume <= exact)
+    assert.ok(whole.volume > .99 * exact && whole.volume <= exact)
     const points = [0, 1, 2].map(i => whole.vertices.filter((v, j) => j % 3 === i))
     for (const i of axes) {
       close(Math.min(...points[i]), -size[i]/2, 1e-7)
@@ -101,6 +101,32 @@ test('capsules with coincident equators or tiny end caps stay intact at the pole
   verify({ ...options, size, point: [0, 5e5, 0], material: 'glass', count: 8 }, whole)
 })
 
+test('ceramic: cracks converge beneath a side strike at the same height on a round shaft', () => {
+  for (const type of ['cylinder', 'capsule']) {
+    const options = { type, size: [2, 5, 2], material: 'ceramic', count: 20, seed: 38 }
+    const pieces = fracture({ ...options, point: [2, 1.25, 0] })
+    assert.deepEqual(fracture({ ...options, point: [4, 1.25, 0] }), pieces)
+    const tips = pieces.filter(({ center, vertices }) => {
+      for (let j = 0; j < vertices.length; j += 3) {
+        const [x, y, z] = axes.map(i => center[i] + vertices[j + i])
+        if (Math.hypot(x - 1, y - 1.25, z) < .05) return true
+      }
+    })
+    assert.ok(tips.length >= 6 && tips.length < pieces.length - 2)
+  }
+})
+
+test('plastic: a hit above a disk preserves the off-axis contact and makes closed panels', () => {
+  const options = { type: 'cylinder', size: [2, .08, 2], material: 'plastic', count: 16, seed: 5 }
+  const [whole] = fracture({ ...options, count: 1 })
+  const pieces = verify({ ...options, point: [.45, 1, -.65] }, whole)
+  assert.deepEqual(fracture({ ...options, point: [.45, 10, -.65] }), pieces)
+  assert.notDeepEqual(fracture({ ...options, point: [0, 1, 0] }), pieces)
+  const pair = fracture({ ...options, point: [0, 10, .95], count: 2 })
+  const smaller = pair.reduce((a, b) => a.volume < b.volume ? a : b)
+  assert.ok(smaller.center[2] > 0 && smaller.volume < .45 * whole.volume)
+})
+
 for (const material of ['glass','wood','stone','ceramic','plastic','metal','cloth','organic','rubber']) {
   test(`${material}: convex, watertight cells conserve volume and center of mass`, () => {
     verify({ material, size: [1.4, 2.6, .95], point: [-.45, 1.3, .15], count: 18, seed: 0 })
@@ -110,7 +136,7 @@ for (const material of ['glass','wood','stone','ceramic','plastic','metal','clot
 
 test('repeatable, independent of other fractures, sensitive to seed and impact', () => {
   const size = Object.freeze([1, 2, 3]), point = Object.freeze([.1, .3, -.75])
-  for (const material of ['wood', 'glass']) {
+  for (const material of ['wood', 'glass', 'stone', 'ceramic', 'plastic', 'rubber', 'cloth', 'metal', 'organic']) {
     const options = Object.freeze({ size, point, count: 11, seed: 101, material })
     const pieces = fracture(options)
     assert.notDeepEqual(fracture({ ...options, seed: 102 }), pieces)
@@ -166,6 +192,33 @@ test('stone: more small chips form near the impact', () => {
     const near = pieces.filter(p => Math.hypot(...minus(p.center, point)) < .65)
     assert.ok(near.length >= 5)
     assert.ok(near.reduce((v, p) => v + p.volume, 0) / near.length < 8 / pieces.length * .65)
+  }
+})
+
+test('stone: a curved face sheds small impact chips while retaining large blocks', () => {
+  const options = { type: 'ball', size: [2, 2, 2], material: 'stone', count: 24, seed: 31 }
+  const point = [1, 0, 0], pieces = fracture({ ...options, point })
+  const [whole] = fracture({ ...options, count: 1 })
+  for (const piece of pieces) inspect(piece, options.size, 8)
+  const mean = pieces.reduce((v, p) => v + p.volume, 0) / options.count
+  close(mean * options.count, whole.volume, 1e-11)
+  const chips = pieces.filter(p => p.volume < .5 * mean && Math.hypot(...minus(p.center, point)) < .7)
+  assert.ok(chips.length >= 4)
+  assert.ok(pieces.some(p => p.volume > 1.4 * mean))
+})
+
+test('tear directions: cloth follows the weave through the sheet; metal shears diagonally', () => {
+  const size = [1, 1, .01], count = 2
+  for (const seed of [0, 23, 101]) {
+    const cloth = fracture({ size, count, seed, material: 'cloth' })
+    const metal = fracture({ size, count, seed, material: 'metal' })
+    assert.ok(cloth.every(({ center: [x, y] }) => Math.abs(x) < .02 && Math.abs(y) > .2))
+    assert.ok(metal.every(({ center: [x, y] }) => Math.min(Math.abs(x), Math.abs(y)) > .05))
+  }
+  for (const { center, vertices } of fracture({ size, count: 24, material: 'cloth' })) {
+    close(center[2], 0, 1e-10)
+    const z = vertices.filter((v, j) => j % 3 === 2)
+    close(Math.max(...z) - Math.min(...z), size[2], 1e-8)
   }
 })
 

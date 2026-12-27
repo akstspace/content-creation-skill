@@ -5,30 +5,28 @@ import { resolveWeather, WEATHER_PRESETS, windPath } from './weather.mjs'
 
 const sample = (weather, time) => resolveWeather({ weather }, undefined, undefined, time)
 
-test('existing films keep their wind and wetness without adding effects', () => {
+test('dry default and explicit indoor surface controls', () => {
   const dry = { rain: 0, snow: 0, hail: 0, wind: 1, windDirection: 120, gusts: 0, seed: 0,
     wetness: 0, snowCover: 0, groundY: 0, effects: {}, windTravel: 0, windBase:1 }
   assert.deepEqual(resolveWeather({}), dry)
-  assert.deepEqual(resolveWeather({ wind: .7, wetness: .8 }, { wind: 0 }), { ...dry, wind: 0, windBase:0, wetness: .8 })
+  assert.deepEqual(resolveWeather({ studio:true, weather:{ preset:'storm', wind:.7, wetness:.8 } }, { weather:{wind:0} }), { ...dry, wind:0, windBase:0, wetness:.8 })
 })
 
-test('presets and aliases produce valid weather defaults beneath explicit effects', () => {
+test('canonical presets produce valid weather defaults beneath explicit effects', () => {
   for (const name of Object.keys(WEATHER_PRESETS)) {
     const { effects } = sample(name)
     assert.deepEqual(effectsFor(effects), effects)
     assert.deepEqual(sample({ preset: name }), sample(name))
   }
-  for (const [alias, name] of [[' Rain ', 'rainy'], ['wind', 'windy'], ['SNOWY', 'snow']]) {
-    assert.deepEqual(sample(alias), sample(name))
-  }
+  for (const bad of ['rain','wind','snowy']) assert.throws(()=>sample(bad),/Unknown weather preset/)
   assert.ok(sample('fog').effects.fogDensity > sample('mist').effects.fogDensity)
   assert.ok(sample('hail').hail > 0 && sample('hail').effects.waterRain > 0)
   assert.equal(effectsFor(sample('storm').effects, { overcast: 0 }).overcast, 0)
 })
 
-test('partial layers merge, legacy fields win at their level, and a new preset resets everything', () => {
-  const film = { weather: Object.freeze({ preset: 'rainy', groundY: -2, seed: 9 }), wetness: .8, wind: .3 }
-  const shot = { weather: { rain: .3, wind: 1, wetness: 1 }, wetness: 0, wind: 0 }
+test('partial layers merge and a new preset resets everything', () => {
+  const film = { weather: Object.freeze({ preset: 'rainy', groundY: -2, seed: 9, wetness:.8, wind:.3 }) }
+  const shot = { weather: { rain: .3, wind: 0, wetness: 0 } }
   assert.equal(resolveWeather(film).wind, .3)
   assert.equal(resolveWeather(film).wetness, .8)
   const w = resolveWeather(film, shot, { windDirection: -90 })
@@ -95,7 +93,7 @@ test('invalid inputs identify the layer and field even if overridden later', () 
     groundY: Infinity, windDirection: NaN, overcast: 2, fogDensity: .26, waterRain: -1, snowCover: 2, typo: 0 })) {
     assert.throws(() => resolveWeather({}, { weather: { [key]: value } }, 'clear'), new RegExp(`shot\\.weather\\.${key}`))
   }
-  assert.throws(() => resolveWeather({ wetness: 2 }), /film\.wetness/)
+  assert.throws(() => sample({ wetness: 2 }), /film\.weather\.wetness/)
   assert.throws(() => resolveWeather({}, {}, { weather: 'storm' }), /S\.weather\.weather/)
   assert.throws(() => sample('storm', NaN), /time/)
 })

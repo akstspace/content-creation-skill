@@ -57,6 +57,7 @@ const STYLES: Record<ShoreStyle, { wall: Look; edge: Look; rows: number }> = {
   brick: { wall: BRICK, edge: STONE, rows: 0 }, ashlar: { wall: { c: [0.25, 0.225, 0.175], layer: LAYER.limestone, rough: 0.88 }, edge: { c: [0.31, 0.285, 0.235], layer: LAYER.limestone, rough: 0.85 }, rows: 3 },
   rubble: { wall: { c: [0.13, 0.125, 0.112], layer: LAYER.granite, rough: 0.9 }, edge: STONE, rows: 4 }, concrete: { wall: CONCRETE, edge: { ...CONCRETE, c: [0.26, 0.25, 0.23] }, rows: 0 },
 }
+export const shoreLayer = (code: string) => STYLES[shoreStyle(code).style].wall.layer
 const dim = (l: Look, k: number): Look => ({ ...l, c: [l.c[0] * k, l.c[1] * k, l.c[2] * k] })
 
 const unit = (x: number, y: number, z: number): P3 => { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l] }

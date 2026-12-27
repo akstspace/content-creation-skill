@@ -7,7 +7,7 @@ description: Make short 3D videos with optional narration (explainers, comic sto
 
 For a new interior, an invented exterior, a built set or detailed environment textures, follow [Building environments](references/environments.md). Start with the small set in the guide and test the camera path before detailing the surfaces.
 
-For falling, collisions, breakable objects, dents, floating hulls or machinery, follow [Physics](references/physics.md). Check mass, shape and contact response with `kit physics <id>`. Register bodies and actions in setup. Inspect the frames immediately before and after each impact at the delivery rate.
+For falling, collisions, breakable objects, dents, floating hulls or machinery, follow [Physics](references/physics.md). The kit registers catalog placements and actors automatically. Check mass, part materials and contact response with `kit physics <id>`. Set explicit bodies, joints and actions in setup. Inspect the frames immediately before and after each impact at the delivery rate.
 
 For rain, wind, fog, snow, hail or sound triggered by an action, follow [Weather and action sounds](references/weather.md). Use `kit sfx <filter> --json` to choose short cues by ID. Start with a clear view of the location, then test the same camera in the chosen weather. Keep weather sound off for a silent master.
 

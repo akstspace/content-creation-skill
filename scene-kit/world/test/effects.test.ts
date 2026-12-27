@@ -6,7 +6,7 @@ import { PlanarSurface } from '../src/effects/planar'
 import { ReflectionProbe } from '../src/effects/reflections'
 import { coat, vehicleProbe } from '../src/meshes/vehicles/coat'
 import { Sky } from '../src/world/sky'
-import { Mirror } from '../src/world/water'
+import { Mirror, water } from '../src/world/water'
 import { STEP } from '../src/world/kerbs'
 import { env, pavement } from '../src/world/materials'
 import { chamfer } from '../src/meshes/vehicles/form'
@@ -21,7 +21,8 @@ afterEach(() => { configureEffects({}) })
 
 it('inherits the same exterior grade in daylight and eases through the twilight exposure studies', () => {
   const profile = (altitude: number) => filmLighting({}, false, altitude, 0)
-  expect(profile(23)).toEqual({ effects:exterior.effects, gain:1.16 })
+  expect(profile(23).gain).toEqual(1.16)
+  expect(profile(23).effects.contrast).toBeLessThan(exterior.effects.contrast)
   expect(profile(-5).gain).toBe(.62)
   expect(profile(-20).gain).toBe(.5)
   expect(profile(-5).effects.temperature).toBe(0)
@@ -30,10 +31,10 @@ it('inherits the same exterior grade in daylight and eases through the twilight 
     expect(profile(boundary - .001).gain).toBeCloseTo(profile(boundary + .001).gain, 6)
   }
   const authored = Object.freeze({ keyLight:0, sunRotation:0, reflections:0, ao:0, fogDensity:0, temperature:-.2 })
-  expect(filmLighting(authored, false, 35, .9).effects).toEqual({ ...exterior.effects,...authored })
+  expect(filmLighting(authored, false, 35, .9).effects).toMatchObject(authored)
   expect(filmLighting(authored, true, 35, .9)).toEqual({ effects:authored,gain:0 })
   expect(filmLighting({}, false, 35, .7).effects.fogDensity).toBeCloseTo(.0005 * (1 + .85 * .7), 8)
-  expect(profile(30).effects).toEqual(exterior.effects)
+  expect(filmLighting({locationGrade:0},false,30,0).effects).toEqual({...exterior.effects,locationGrade:0})
 })
 
 it('keeps effect uniforms live and resets a shot without stale grading', () => {
@@ -101,6 +102,17 @@ it('aims a mirror from the current reflected eye on cold start and across camera
   expect(captured).toHaveLength(3)
   mirror.dispose()
   expect(pavement.uStreetDepth.value).toBeNull()
+})
+
+it('a new frame excludes previous road, water and set mirrors from vehicle captures', () => {
+  const view = {receiver:new THREE.Mesh(),level:0,uMirror:{value:null},uHasMirror:{value:1},uMirrorM:{value:new THREE.Matrix4()}}
+  const plane = new Mirror(1,1,0,false,view)
+  water.uniforms.uHasMirror.value = pavement.uHasMirror.value = 1
+  Mirror.beginFrame()
+  expect([water.uniforms.uHasMirror.value,pavement.uHasMirror.value,view.uHasMirror.value]).toEqual([0,0,0])
+  plane.dispose()
+  view.uHasMirror.value=1; Mirror.beginFrame()
+  expect(view.uHasMirror.value).toBe(1)
 })
 
 it('does not capture or enable cube sampling without a ready sky', () => {

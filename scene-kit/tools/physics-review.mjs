@@ -20,9 +20,11 @@ async function take(sparse) {
       const sim = S.physics({seed:82,hz:120,sound:.4})
       const car = S.put('sedan',-4,0,{driver:true,turn:0,colour:0xb71e10})
       const chassis = S.body(car,{name:'car',threshold:180}).release(.21)
-      const pane = S.body(S.structure([[2.6,2.1,.035,0,0,1.08,0x93bed5]]),{name:'pane',mode:'fixed',response:'fracture',material:'glass',mass:22,pieces:12,threshold:25})
+      // Eight-millimetre plate glass at 2,500 kg/m³. Give the panel enough
+      // inertia to exercise a dent even with an off-centre, rotating impact.
+      const pane = S.body(S.structure([[2.6,2.1,.008,0,0,1.08,0x93bed5]]),{name:'pane',mode:'fixed',response:'fracture',material:'glass',mass:2.6*2.1*.008*2500,pieces:12,threshold:25})
       const stack = S.body(S.put('crates',1,0,{turn:0}),{name:'stack',threshold:3,pieces:10})
-      await S.ready(); S.setupComplete=true
+      await S.finishSetup()
       gt.resetExposure(1.1); gt.sky.setShadow(512,22)
       const place = i => {
         if (!chassis.detached) car.to(-4+i/4,0,0)
@@ -65,6 +67,7 @@ try {
   assert.deepEqual(full.cues,sparse.cues)
   const final=full.records.at(-1)
   assert.ok(final.pane && final.stack && final.slats===10 && final.dents>0)
+  assert.ok(full.records.some(r=>r.hits.some(([a,b,energy])=>a==='car' && b==='pane' && energy>=180)))
   assert.ok(final.free && final.car.at(-1)>3 && final.car.at(-1)<6)
   assert.ok(full.cues.some(q=>q.material==='glass'))
   console.log({ frames:full.records.length, glass:full.records.findIndex(r=>r.pane), crates:full.records.findIndex(r=>r.stack),

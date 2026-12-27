@@ -24,7 +24,7 @@ export function solarHours(latitude) {
 
 // Runs in the page on the handle returned by prepare. Never replay setup or
 // the film's frame callback: the locked street and its authored props persist.
-export function renderHour({ S, gt }, { hour, camera, startTime, focus, aperture, wetness }) {
+export function renderHour({ S, gt }, { hour, camera, startTime, focus, aperture, weather }) {
   const fixed = JSON.stringify(camera)
   S.hour = hour
   S.effects.overcast = 0
@@ -33,7 +33,7 @@ export function renderHour({ S, gt }, { hour, camera, startTime, focus, aperture
     if (JSON.stringify(S.cam) !== fixed || S.focus !== focus || (S.aperture ?? S.film.aperture ?? 0) !== aperture) {
       throw new Error(`Camera moved at solar hour ${hour}`)
     }
-    if (S.hour !== hour || S.wetness !== wetness) throw new Error(`Clock or wetness changed at solar hour ${hour}`)
+    if (S.hour !== hour || S.resolvedWeather.wetness !== weather.wetness) throw new Error(`Clock or wetness changed at solar hour ${hour}`)
   }
   // The lamp pool is evaluated at the current solar hour. Keep the film
   // clock fixed so wind, water and grain stay in phase.
@@ -41,7 +41,7 @@ export function renderHour({ S, gt }, { hour, camera, startTime, focus, aperture
   step(true) // Refresh shadows, probes and wet mirrors before metering this sky.
   gt.resetExposure('auto')
   step(true)
-  return { hour: S.hour, effects: S.resolvedLighting?.effects ?? { ...S.film.effects, ...S.effects } }
+  return { hour: S.hour, effects: S.resolvedLighting.effects }
 }
 
 function plan(id, film, out) {
@@ -80,11 +80,11 @@ async function review(browser, url, file, out, size, { id, film, frames }) {
   check()
   if (!modules.size) throw new Error(`${id}: no film modules loaded`)
   for (const path of [...modules.keys()].sort()) hash.update(path).update(await modules.get(path).body())
-  const { camera, startTime, focus, aperture, wetness, hour, effects } = shot
+  const { camera, startTime, focus, aperture, weather, hour, effects } = shot
   const record = { id, ...settings, castSlots, stage: STAGE, ...shot, source: hash.digest('hex'),
     authored: { hour, exposure: film.exposure, overcast: effects.overcast }, exposure: 'auto' }
   for (const frame of frames) {
-    const light = await scene.evaluate(renderHour, { camera, startTime, focus, aperture, wetness, hour: frame.hour })
+    const light = await scene.evaluate(renderHour, { camera, startTime, focus, aperture, weather, hour: frame.hour })
     check()
     const pixels = await page.screenshot({ type: 'png' })
     check()

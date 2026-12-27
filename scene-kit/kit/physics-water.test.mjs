@@ -1,25 +1,28 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import RAPIER from '@dimforge/rapier3d-compat'
-import { buoyancy } from './physics-water.mjs'
+import { collisionShapes } from './physics-shapes.mjs'
+import { physicsProfile } from './physics-profiles.mjs'
+import { buoyancy, prepareFluid } from './physics-water.mjs'
 
 await RAPIER.init()
 
 const hull = { size: [2, .8, 5], center: [0, 0, 0], mass: 600, waterline: 0, draft: .25, gravity: 9.81 }
 const roll = angle => ({ x: 0, y: 0, z: Math.sin(angle / 2), w: Math.cos(angle / 2) })
 
-function float(t, options = {}, dt = 1 / 120) {
+function float(t, options = {}, dt = 1 / 120, canSleep = false) {
   const water = { ...hull, ...options }
   const { size, center, mass, waterline, draft, gravity } = water
   const world = new RAPIER.World({ x: 0, y: -gravity, z: 0 })
   t.after(() => world.free())
   world.timestep = dt
   const y = waterline - draft + size[1] / 2 - center[1]
-  const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setCanSleep(false).setTranslation(0, y, 0))
+  const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setCanSleep(canSleep).setTranslation(0, y, 0))
   world.createCollider(RAPIER.ColliderDesc.cuboid(...size.map(n => n / 2)).setTranslation(...center).setMass(mass), body)
-  function step(n = 1) {
+  function step(n = 1, waterHeight) {
     for (let i = 0; i < n; i++) {
-      buoyancy(body, water, dt)
+      buoyancy(body, water, dt, waterHeight)
       world.step()
     }
   }
@@ -172,4 +175,107 @@ test('strong drag slows submerged spinning debris without reversing its motion',
   const v = body.linvel(), w = body.angvel()
   assert.ok(v.x >= 0 && v.x < 3 && v.z >= 0 && v.z < 5)
   assert.ok(w.x >= 0 && w.x < 10 && w.y <= 0 && w.y > -20 && w.z >= 0 && w.z < 15)
+})
+
+test('all 22 scaled hulls calibrate at draft and displace only the hull when swamped', t => {
+  const library = JSON.parse(readFileSync(new URL('./library/index.json', import.meta.url)))
+  const fleet = library.filter(e => e.kind === 'boat')
+  assert.equal(fleet.length, 22)
+  for (const [i, entry] of fleet.entries()) {
+    const scale = i % 2 ? .5 : 1.5
+    const parts = collisionShapes(entry, scale), spec = physicsProfile(entry, scale)
+    const { center, size } = parts[0], draft = .45 * size[1]
+    const water = prepareFluid({ entry, parts, spec }, { ...hull, size, center, mass: spec.mass, draft, drag: 0 })
+    const sections = parts.slice(0, entry.id === 'boat-house' ? 1 : 3)
+    assert.deepEqual(water.hull.sections, sections, entry.id)
+    const volumeBelow = y => sections.reduce((sum, p) => {
+      const [w, h, l] = p.size
+      return sum + w * l * Math.max(0, Math.min(h, y + h/2 - p.center[1]))
+    }, 0)
+    const design = volumeBelow((entry.base ?? 0)*scale + draft)
+    const { body, step } = float(t, water)
+    step()
+    near(body.linvel().y, 0, 1e-6)
+    body.setTranslation({ x: 0, y: -30, z: 0 }, true)
+    body.setLinvel({ x: 0, y: 0, z: 0 }, true)
+    step()
+    near(body.linvel().y, water.gravity * (volumeBelow(Infinity) / design - 1) / 120, 1e-6)
+  }
+})
+
+test('a crest under a dry bow wakes a yawed boat and lifts it at the bow', t => {
+  const bow = { size: [1, .5, 2], center: [0, .1, -3.5] }
+  const water = prepareFluid({ entry: { kind: 'boat' }, parts: [hull, bow] }, { ...hull, waterline: 2, drag: 0 })
+  const { body, y, step } = float(t, water, 1 / 120, true)
+  body.setTranslation({ x: 10, y, z: -4 }, true)
+  body.setRotation({ x: 0, y: Math.SQRT1_2, z: 0, w: Math.SQRT1_2 }, true)
+  body.recomputeMassPropertiesFromColliders()
+  body.sleep()
+  assert.ok(body.isSleeping())
+  // The main hull ends at world X=7.5; the bow reaches X=5.5.
+  step(1, (x, z) => x < 7.5 && Math.abs(z + 4) < 1 ? .12 : 0)
+  assert.ok(!body.isSleeping())
+  const dv = hull.gravity / 120 * (1 * 2 * .12) / (2 * 5 * hull.draft)
+  near(body.linvel().y, dv, 1e-6)
+  near(body.angvel().z, -3.5 * dv * 12 / (5**2 + .8**2), 1e-6)
+  near(body.angvel().x, 0, 1e-6)
+})
+
+test('a sloping wave rolls and pitches a single box without net heave', t => {
+  const { body, step } = float(t, { drag: 0 })
+  step(1, (x, z) => .04*x - .015*z)
+  const [w, h, l] = hull.size, rate = hull.gravity / (120 * hull.draft)
+  near(body.linvel().y, 0, 1e-6)
+  near(body.angvel().z, .04 * rate * w**2 / (w**2 + h**2), 1e-6)
+  near(body.angvel().x, .015 * rate * l**2 / (l**2 + h**2), 1e-6)
+})
+
+test('splitting a tilted hull into unequal sections preserves displacement and moments', t => {
+  const parts = [
+    { size: [2, .8, 3], center: [0, 0, 1] },
+    { size: [2, .8, 2], center: [0, 0, -1.5] },
+  ]
+  const water = prepareFluid({ entry: { kind: 'boat' }, parts }, { ...hull, drag: 0, waterline: -.2 })
+  const a = float(t, { drag: 0 }), b = float(t, water)
+  for (const { body } of [a, b]) {
+    body.setRotation({ x: .1, y: .3, z: -.2, w: Math.sqrt(.86) }, true)
+    body.setTranslation({ x: 0, y: .1, z: 0 }, true)
+  }
+  a.step(); b.step(1, () => .2)
+  near(a.body.linvel().y, b.body.linvel().y, 1e-6)
+  near(a.body.angvel().x, b.body.angvel().x, 1e-6)
+  near(a.body.angvel().z, b.body.angvel().z, 1e-6)
+})
+
+test('world currents act on submerged props, with no drag at matching velocity', t => {
+  const current = [2, .5, -1]
+  const water = prepareFluid({ entry: { kind: 'street' }, spec: { current } }, hull)
+  const { body, step, y } = float(t, water, 1 / 120, true)
+  body.setTranslation({ x: 0, y: 3, z: 0 }, true)
+  step()
+  near(body.linvel().x, 0, 1e-6)
+  near(body.linvel().y, -hull.gravity / 120, 1e-6)
+  body.setTranslation({ x: 0, y, z: 0 }, true)
+  body.setLinvel({ x: 2, y: .5, z: -1 }, true)
+  step()
+  const v = body.linvel()
+  near(v.x, 2, 1e-6); near(v.y, .5, 1e-6); near(v.z, -1, 1e-6)
+  body.sleep()
+  step()
+  const drift = body.linvel()
+  assert.ok(drift.x > 0 && drift.x < 2 && drift.y > 0 && drift.y < .5 && drift.z < 0 && drift.z > -1)
+})
+
+test('broadside drag follows boat heading and angular drag grows with spin', t => {
+  const water = prepareFluid({ entry: { kind: 'boat' }, parts: [hull], spec: { current: [2, 0, 2] } }, hull)
+  const a = float(t, water), b = float(t, water)
+  b.body.setRotation({ x: 0, y: Math.SQRT1_2, z: 0, w: Math.SQRT1_2 }, true)
+  a.body.setAngvel({ x: 0, y: 1, z: 0 }, true)
+  b.body.setAngvel({ x: 0, y: 8, z: 0 }, true)
+  a.step(); b.step()
+  const va = a.body.linvel(), vb = b.body.linvel()
+  assert.ok(0 < va.z && va.z < va.x && va.x < 2)
+  near(va.x, vb.z, 1e-6); near(va.z, vb.x, 1e-6)
+  const slow = a.body.angvel().y, fast = b.body.angvel().y / 8
+  assert.ok(0 < fast && fast < slow && slow < 1)
 })

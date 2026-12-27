@@ -23,8 +23,10 @@ test.each([
   expect(drive.getW(0)).toBeGreaterThan(0)
   expect(drive.getZ(0)).toBe(.25)
   const empty = scriptedCar(parked, .25, false, 9)!
-  empty.step(.2, 0, 1 / 24)
   expect(empty.geometry.drawRange.start).toBe(start)
+  empty.step(.2, 0, 1 / 24)
+  expect(empty.geometry.drawRange.start).toBe(0)
+  expect(empty.geometry.attributes.occupied.getX(0)).toBe(2 ** capacity - 1)
   const solo = scriptedCar(parked, .25, true, 0)!.geometry
   expect(solo.drawRange.start).toBe(0)
   expect(solo.attributes.occupied.getX(0)).toBe(1)

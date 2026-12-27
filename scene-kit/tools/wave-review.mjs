@@ -15,7 +15,7 @@ try {
   page.on('pageerror',e=>errors.push(e.message))
   const captures = await page.evaluate(async () => {
     const { Set } = await import('/kit/director.mjs')
-    const S = new Set({studio:0x7087a3,lighting:'daylight',hour:18.9,wind:0,
+    const S = new Set({studio:0x7087a3,lighting:'daylight',hour:18.9,weather:{wind:0},
       effects:{grain:0,fogDensity:0,reflections:0,waveDirection:74,waveStrength:1.55}},24,[])
     await S.start()
     S.structure([[24,5,.25,9,0,2.5,0xab9a84]],{material:'tex:aged-lime'})

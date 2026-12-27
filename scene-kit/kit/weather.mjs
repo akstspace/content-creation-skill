@@ -15,7 +15,6 @@ export const WEATHER_PRESETS = Object.freeze({
   hail:    { hail: .8, overcast: .95, wind: 1.4, gusts: .55 },
 })
 for (const preset of Object.values(WEATHER_PRESETS)) Object.freeze(preset)
-const aliases = { rain: 'rainy', wind: 'windy', snowy: 'snow' }
 
 const unit = [0, 1]
 const limits = {
@@ -34,22 +33,23 @@ function checked(path, key, value) {
   return value
 }
 
-function applyWeather(base, input, path) {
+function applyWeather(base, input, path, indoor) {
   const layer = typeof input === 'string' ? { preset: input } : input
   if (!layer || typeof layer !== 'object' || ![Object.prototype, null].includes(Object.getPrototypeOf(layer))) {
     throw new TypeError(`${path} must be a preset name or a plain object`)
   }
   if (Object.hasOwn(layer, 'preset')) {
     if (typeof layer.preset !== 'string') throw new TypeError(`${path}.preset must be a string`)
-    let name = layer.preset.trim().toLowerCase()
-    if (Object.hasOwn(aliases, name)) name = aliases[name]
+    const name = layer.preset
     if (!Object.hasOwn(WEATHER_PRESETS, name)) throw new Error(`Unknown weather preset "${name}" at ${path}; expected ${Object.keys(WEATHER_PRESETS).join(', ')}`)
-    base = { ...WEATHER_PRESETS[name] }
+    base = indoor ? {} : { ...WEATHER_PRESETS[name] }
     base.waves = base.wind !== undefined
   }
   for (const [key, value] of Object.entries(layer)) {
     if (key === 'preset') continue
-    base[key] = checked(path, key, value)
+    checked(path, key, value)
+    if (indoor && key !== 'wind' && key !== 'wetness') continue
+    base[key] = value
     if (key === 'wind' || key === 'windDirection' || key === 'gusts') base.waves = true
   }
   return base
@@ -60,16 +60,15 @@ function applyWeather(base, input, path) {
  * Merge film/shot/frame effects over the returned partial effects afterwards. */
 export function resolveWeather(film, shot, frame, time = 0) {
   if (!Number.isFinite(time)) throw new TypeError('Weather time must be a finite number')
+  const indoor = film?.studio && (shot?.lighting ?? film.lighting) !== 'daylight'
   let w = {}
   for (const [path, layer] of [['film', film], ['shot', shot]]) {
-    if (layer?.weather !== undefined) w = applyWeather(w, layer.weather, `${path}.weather`)
-    // Legacy controls override the base values without opting into wave effects.
-    for (const key of ['wind', 'wetness']) if (layer?.[key] !== undefined) w[key] = checked(path, key, layer[key])
+    if (layer?.weather !== undefined) w = applyWeather(w, layer.weather, `${path}.weather`, indoor)
   }
   // A continuous precipitation ramp should not invalidate the environment
   // map every frame. Keep the shot's cloud cover, or use one shower sky.
   const baseIntensity = Math.max(w.rain ?? 0, w.snow ?? 0, w.hail ?? 0)
-  if (frame !== undefined) w = applyWeather(w, frame, 'S.weather')
+  if (frame !== undefined) w = applyWeather(w, frame, 'S.weather', indoor)
 
   const { rain = 0, snow = 0, hail = 0, gusts = 0, seed = 0, groundY = 0, snowCover = snow } = w
   const windDirection = (((w.windDirection ?? 120) % 360) + 360) % 360
@@ -90,7 +89,7 @@ export function resolveWeather(film, shot, frame, time = 0) {
   if (w.overcast !== undefined || intensity) effects.overcast = w.overcast ?? (baseIntensity ? Math.sqrt(baseIntensity) : .8)
   if (w.waterRain !== undefined || w.rain !== undefined || w.hail !== undefined) effects.waterRain = w.waterRain ?? impacts
   if (w.fogDensity !== undefined || intensity) effects.fogDensity = w.fogDensity ?? .0005 + .006 * intensity
-  if (w.waves) { effects.waveStrength = wind; effects.waveDirection = windDirection }
+  if (w.waves && !indoor) { effects.waveStrength = wind; effects.waveDirection = windDirection }
   return { rain, snow, hail, wind, windDirection, gusts, seed, wetness, snowCover, groundY, effects, windTravel, windBase }
 }
 

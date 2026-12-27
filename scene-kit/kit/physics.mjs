@@ -1,6 +1,7 @@
 // Authoring API. Loading the director alone never loads the physics solver.
 import { validateJoint } from './physics-joints.mjs'
 import { physicsProfile } from './physics-profiles.mjs'
+import { impactSfx } from './physics-sfx.mjs'
 const modes = ['dynamic', 'kinematic', 'fixed']
 const responses = ['none', 'dent', 'fracture', 'topple']
 const materials = ['metal', 'wood', 'stone', 'ceramic', 'plastic', 'glass', 'rubber', 'cloth', 'organic']
@@ -20,7 +21,7 @@ const positive = (v, name) => range(v, name, 1e-5, 1e6)
 const size = (v) => vec(v, 'size').map(x => positive(x, 'size'))
 const time = t => range(t, 'at', 0, 86400)
 function shape(part) {
-  object(part, ['type','center','rotation','size','height','radius','colour'], 'shape')
+  object(part, ['type','center','rotation','size','height','radius','colour','material','weight','role'], 'shape')
   const p = { type: part.type, center: vec(part.center ?? [0,0,0], 'center') }
   if (part.rotation !== undefined) {
     const q = vec(part.rotation, 'rotation', 4), length = Math.hypot(...q)
@@ -33,6 +34,15 @@ function shape(part) {
     if (p.type !== 'ball') p.height = positive(part.height, 'height')
   } else throw new Error(`Unknown shape: ${p.type}`)
   if (part.colour !== undefined) p.colour = range(part.colour,'colour',0,0xffffff,true)
+  if (part.weight !== undefined) p.weight = positive(part.weight,'weight')
+  if (part.role !== undefined) {
+    if (typeof part.role !== 'string' || !part.role.trim()) throw new TypeError('Shape role needs a name')
+    p.role = part.role
+  }
+  if (part.material !== undefined) {
+    if (!materials.includes(part.material)) throw new TypeError(`Unknown shape material: ${part.material}`)
+    p.material = part.material
+  }
   return p
 }
 
@@ -41,16 +51,18 @@ const bounds = {
   linearDamping: [0,100], angularDamping: [0,100], gravityScale: [0,10],
   group: [1,65535,true], mask: [0,65535,true], pieces: [2,128,true], colour: [0,0xffffff,true],
   draft: [1e-5,1e4], drag: [0,100], waterline: [-1e5,1e5],
+  brake: [0,1], steer: [-.8,.8],
 }
 function bodyOptions(options) {
-  const booleans = ['sensor','ccd','lockRotation','releaseOnImpact']
+  const booleans = ['sensor','ccd','lockRotation','releaseOnImpact','waves']
   const choices = { mode: modes, response: responses, material: materials }
-  object(options, [...Object.keys(bounds), ...Object.keys(choices), ...booleans, 'velocity','spin','shapes','name'], 'body')
+  object(options, [...Object.keys(bounds), ...Object.keys(choices), ...booleans, 'velocity','spin','shapes','name','current'], 'body')
   const o = { ...options }
   for (const [k, limits] of Object.entries(bounds)) if (k in o) range(o[k], k, ...limits)
   for (const [k, list] of Object.entries(choices)) if (k in o && !list.includes(o[k])) throw new Error(`${k} must be one of ${list.join(', ')}`)
   for (const k of booleans) if (k in o && typeof o[k] !== 'boolean') throw new TypeError(`${k} must be a boolean`)
-  for (const k of ['velocity','spin']) if (k in o) o[k] = vec(o[k], k)
+  for (const k of ['velocity','spin','current']) if (k in o) o[k] = vec(o[k], k)
+  if ((o.waves || o.current) && o.waterline === undefined) throw new Error('Current and waves require waterline')
   if ('name' in o && (typeof o.name !== 'string' || !o.name.trim())) throw new TypeError('Body name must be a nonempty string')
   if ('shapes' in o) {
     if (!Array.isArray(o.shapes) || !o.shapes.length || o.shapes.length > 256) throw new RangeError('Specify 1 to 256 collision shapes')
@@ -78,6 +90,20 @@ class Body {
   impulse(value, { at = 0, point } = {}) {
     return this.sim.schedule(this, { type: 'impulse', at, value: vec(value,'impulse'), point: point === undefined ? undefined : vec(point,'point') })
   }
+  torqueImpulse(value, { at = 0 } = {}) {
+    return this.sim.schedule(this,{type:'torque',at,value:vec(value,'torqueImpulse')})
+  }
+  force(value, { at = 0, seconds, point } = {}) {
+    return this.sim.schedule(this,{type:'force',at,value:vec(value,'force'),seconds:positive(seconds,'seconds'),
+      point:point === undefined ? undefined : vec(point,'point')})
+  }
+  wheelsAt({at = 0, brake, steer} = {}) {
+    if (this.entry.kind !== 'vehicle' || (brake === undefined && steer === undefined)) throw new Error('wheelsAt needs a vehicle and brake or steer')
+    const value = {}
+    if (brake !== undefined) value.brake = range(brake,'brake',...bounds.brake)
+    if (steer !== undefined) value.steer = range(steer,'steer',...bounds.steer)
+    return this.sim.schedule(this,{type:'wheels',at,value})
+  }
   release(at = 0) { return this.sim.schedule(this, { type: 'release', at }) }
   break({ at = 0, point, impulse = [0,0,0] } = {}) {
     return this.sim.schedule(this, { type: 'break', at, point: point === undefined ? undefined : vec(point,'point'), value: vec(impulse,'impulse') })
@@ -86,7 +112,7 @@ class Body {
 
 export class Simulation {
   constructor(stage, options = {}) {
-    object(options, ['hz','gravity','floor','seed','maxDebris','map','iterations','ccdSteps','debrisLife','wetness','sound'], 'physics')
+    object(options, ['hz','gravity','floor','seed','maxDebris','map','iterations','ccdSteps','debrisLife','wetness','sound','sfx'], 'physics')
     const { hz = 120, gravity = 9.81, floor, seed = 1, maxDebris = 96, map = false, iterations = 8, ccdSteps = 4, debrisLife = 12, wetness } = options
     this.stage = stage
     this.hz = range(hz,'hz',60,480,true); this.gravity = range(gravity,'gravity',0,1000)
@@ -95,6 +121,8 @@ export class Simulation {
     this.debrisLife = range(debrisLife,'debrisLife',.1,3600)
     this.wetness = wetness === undefined ? undefined : range(wetness,'wetness',0,1)
     this.sound = range(options.sound ?? 0,'sound',0,1)
+    this.sfx = range(options.sfx ?? 0,'sfx',0,1)
+    if (this.sound && this.sfx) throw new Error('Choose a single impact sound source: sound or sfx')
     this.cues = []
     this.floor = floor === false || floor === undefined ? floor : range(floor,'floor',-1e6,1e6)
     if (map !== false) {
@@ -105,6 +133,7 @@ export class Simulation {
     }
     this.bodies = []; this.targets = new Map(); this.commands = []; this.joints = []
     this.events = []; this.listeners = new Set(); this.started = false
+    this.failures = []; this.failureListeners = new Set()
   }
   ready() {
     if (this.disposed) throw new Error('Physics world has been disposed')
@@ -128,6 +157,7 @@ export class Simulation {
       : target.actor ? { id: target.name, kind: 'person', size: [.46,target.bodyHeight ?? 1.73,.34] }
         : this.stage.library?.get(target.id) ?? { id: target.id, kind: 'custom' }
     const h = new Body(this, target, o, entry)
+    if ((o.brake !== undefined || o.steer !== undefined) && entry.kind !== 'vehicle') throw new Error('brake and steer need a vehicle')
     if (this.bodies.some(b => b.name === h.name)) throw new Error(`Duplicate physics body: ${h.name}`)
     this.bodies.push(h); this.targets.set(target, h)
     return h
@@ -142,7 +172,7 @@ export class Simulation {
     this.setupOnly()
     if (!(a instanceof Body) || !(b instanceof Body) || a === b || a.sim !== this || b.sim !== this) throw new Error('A joint needs two distinct bodies from this simulation')
     validateJoint(options)
-    const joint = { a, b, options: structuredClone(options) }
+    const joint = { a, b, options: structuredClone(options), broken:false }
     this.joints.push(joint)
     return joint
   }
@@ -151,13 +181,24 @@ export class Simulation {
     this.listeners.add(callback)
     return () => this.listeners.delete(callback)
   }
+  onDamage(callback) {
+    if (typeof callback !== 'function') throw new TypeError('onDamage needs a function')
+    this.failureListeners.add(callback)
+    return () => this.failureListeners.delete(callback)
+  }
+  changed(body, type, point, impact) {
+    const event = {body,type,point:[...point],time:this.runtime.tick / this.hz,damage:body.damage,impact}
+    this.failures.push(event)
+    for (const f of this.failureListeners) f(event)
+  }
   record(event) {
     this.events.push(event)
+    if (this.sfx) impactSfx(this,event)
     if (this.sound && !event.sensor && event.energy > .5 && this.cues.length < 512) {
       const { a, b, energy, time } = event
       const source = a.broken ? a : b.broken ? b : !a.root ? b : !b.root ? a : a.spec.mass < b.spec.mass ? a : b
       if (!a.living && !b.living) {
-        const material = source.spec.material
+        const material = source === a ? event.materialA : event.materialB
         const chip = !!source.fragmentOf
         const gain = this.sound * Math.min(1, .07 + .24*Math.log10(energy+1)) * (chip ? .55 : 1)
         // A compound collision can touch many pieces in one acoustic onset.
@@ -175,6 +216,8 @@ export class Simulation {
   advance(t) {
     if (!this.runtime || this.disposed) throw new Error('Physics is not ready. Register it in setup() and await S.ready()')
     time(t)
+    this.failures.length = 0
+    this.runtime.setWetness(this.wetness ?? this.stage.weatherAt?.().wetness ?? 0)
     if (!this.started) {
       this.runtime.start()
       this.started = true
@@ -191,6 +234,6 @@ export class Simulation {
   }
   dispose() {
     if (this.disposed) return
-    this.disposed = true; this.listeners.clear(); this.runtime?.dispose()
+    this.disposed = true; this.listeners.clear(); this.failureListeners.clear(); this.runtime?.dispose()
   }
 }

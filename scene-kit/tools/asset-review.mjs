@@ -60,7 +60,7 @@ async function setup(library) {
   const { Set } = await import('/kit/director.mjs')
   const { Vector3, Matrix4, WebGLRenderTarget } = await import('/three/build/three.module.js')
   // Use the studio floor for contact shadows; omit the cars' painted shadow quads.
-  const S = new Set({ studio: 0xc9d2d6, paintView: true, hour: 11.25, captions: false, wind: 0,
+  const S = new Set({ studio: 0xc9d2d6, paintView: true, hour: 11.25, captions: false, physics: false, weather: { wind: 0 },
     effects: { grain: 0, fogDensity: 0, bloom: 0, reflections: 0, shadows: .12 } }, 24, library)
   await S.start()
   const view = gt.renderer.domElement, w = innerWidth, h = innerHeight

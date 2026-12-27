@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import ranges from '../../../kit/effects.json'
 import exterior from '../../../kit/exterior.json'
+import { locationGrade, type LocationLight } from './location'
 
 export type Effects = Partial<Record<keyof typeof ranges, number>>
 const uniform = <T>(value: T) => ({ value })
@@ -23,7 +24,7 @@ export function effectValue(settings: Effects, key: keyof Effects) {
 
 /** Use the sun's actual elevation so a moving clock crosses twilight smoothly
  * at every latitude. Apply authored values last, including zero. */
-export function filmLighting(authored: Effects, indoor: boolean, altitude: number, wetness: number) {
+export function filmLighting(authored: Effects, indoor: boolean, altitude: number, wetness: number, place?: LocationLight, snow = 0) {
   if (indoor) return { effects: authored, gain: 0 }
   const { smoothstep, lerp } = THREE.MathUtils
   const { exposure, effects: day } = exterior
@@ -38,6 +39,7 @@ export function filmLighting(authored: Effects, indoor: boolean, altitude: numbe
     keyLight: lerp(1, day.keyLight, daylight), skyLight: lerp(1, day.skyLight, daylight),
     temperature: day.temperature * daylight,
     fogDensity: day.fogDensity * (1 + .85 * wetness),
+    ...locationGrade(place,daylight,altitude,effectValue(authored,'overcast'),wetness,snow,effectValue(authored,'locationGrade')),
     ...authored,
   }
   return { effects, gain }

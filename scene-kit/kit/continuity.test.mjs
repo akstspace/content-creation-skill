@@ -29,13 +29,13 @@ test('a clipboard uses the reading grip and suppresses the built-in handset', ()
 test('studio waits for surface textures once when adding library props', async t => {
   let requests = 0, loaded = false
   globalThis.gt = {
-    scene: { add() {} }, traffic: {},
+    scene: { add() {} }, traffic: {rig(){}},
     prepareProps() { requests++; return Promise.resolve().then(() => { loaded = true }) },
     world: { copies: { catalog: { models: () => [{ material:new MeshStandardMaterial(), lods: [{ geo: { attributes: {} } }] }], shapes: () => 1 } } },
   }
   t.after(() => { delete globalThis.gt })
   const set = Object.assign(Object.create(FilmSet.prototype), {
-    film: { studio: true }, library: new Map([['bench', { kind: 'street', id: 'bench' }]]),
+    film: { studio: true, physics:false }, library: new Map([['bench', { kind: 'street', id: 'bench' }]]),
     waiting: [], things: [], o: { x: 0, z: 0, h: 0 },
     T: { Group: class { children = []; add(q) { this.children.push(q) } }, Inst: class { instanceMatrix = { array: new Float32Array(16) } }, InstAttr: class {}, Color: class {} },
   })

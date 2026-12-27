@@ -9,6 +9,7 @@ import { Pics } from './pictures'
 import { CARDS, CARD_ROWS, BONES, bonesAt, CHIN_ROW, MOUTH_ROW, GUTTER, HEAD_ROWS, Kind, mouthMorph, PARTS, partOf, PICS, VERTS, shape, triangles, uvs, type Level } from './shape'
 import type { Dyed } from './wardrobe'
 import { FABRIC } from './fabric'
+import { FIBRE_LIGHT, LIPS, PORTRAIT_RELIEF, scalpFinish } from './portrait-finish'
 
 /** What else is known about each person, one texel each, after the three texels of every bone. */
 export const EXTRA = {
@@ -40,7 +41,7 @@ const HEAD = () => /* glsl */ `
     return transpose(mat4(p, q, s, vec4(0., 0., 0., 1.))); }
   ivec2 shapeAt() { return ivec2(gl_VertexID % ${WIDE}, int(who.y) * ${HIGH} + gl_VertexID / ${WIDE}); }
   /** Which side of a hand: 1 its back, -1 its palm */
-  float handSide = 0.; vec2 skinChart;
+  float handSide = 0.; vec2 skinChart, groom = vec2(0.);
   /** Place, direction and openness of this point, in the person's own space */
   void figure(out vec3 at, out vec3 to, out float open) {
     if (kind == ${Kind.Hand}.) {
@@ -53,10 +54,13 @@ const HEAD = () => /* glsl */ `
     }
     // Under a hat no lock stands up.
     if (kind == ${Kind.Hair}. && texelFetch(uBones, ivec2(${FIRST + EXTRA.hair}, int(who.x)), 0).w > .5) { at = vec3(0., 1., 0.); to = vec3(0., 1., 0.); open = 1.; return; }
-    ivec2 s = shapeAt(); vec4 w = texelFetch(uWgt, s, 0), n = texelFetch(uNor, s, 0); vec3 p = vec3(texelFetch(uPos, s, 0).xyz) * ${(SPAN / 65535).toExponential(8)} + vec3(${LOW.join(', ')});
+    ivec2 s = shapeAt(); vec4 w = texelFetch(uWgt, s, 0), n = texelFetch(uNor, s, 0);
+    uvec4 rest = texelFetch(uPos, s, 0);
+    vec3 p = vec3(rest.xyz) * ${(SPAN / 65535).toExponential(8)} + vec3(${LOW.join(', ')});
     // Both sides of the neckline sample pores in the same rest-space chart.
     skinChart = vec2(p.x + .45 * p.z, p.y);
     if (kind == ${Kind.Head}.) {
+      groom = vec2(rest.w >> 8u, rest.w & 255u) / 255.;
       vec4 expr = texelFetch(uBones, ivec2(${FIRST + EXTRA.mouth}, int(who.x)), 0);
       p.yz += photo.zw * expr.x;
       // Only the face grid has a lip chart. Other head parts have zeroed photo coordinates.
@@ -181,10 +185,10 @@ export class Figures {
       Object.assign(s.uniforms, env, { uHandPhoto: bodyPics.uHand, uSkinScatter: fx.uSkinScatter, uRimStrength: fx.uRimStrength })
       this.skin(s)
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 vAt, vCard; varying vec3 vGround, vOut, vHere; varying vec4 vPhoto; varying float vOpen, vThin; flat varying int vKind, vRow;')
+        .replace('#include <common>', '#include <common>\nvarying vec2 vAt, vCard; varying vec3 vGround, vOut, vHeightGroom; varying vec4 vPhoto; varying float vOpen, vThin; flat varying int vKind, vRow;')
         .replace('#include <beginnormal_vertex>', 'vec3 fAt, objectNormal; float fOpen; figure(fAt, objectNormal, fOpen);')
         .replace('#include <begin_vertex>', `vec3 transformed = fAt; vOpen = fOpen;
-          mat4 here = modelMatrix * instanceMatrix; vGround = (here * vec4(transformed, 1.)).xyz; vOut = mat3(here) * objectNormal; vHere = fAt;
+          mat4 here = modelMatrix * instanceMatrix; vGround = (here * vec4(transformed, 1.)).xyz; vOut = mat3(here) * objectNormal; vHeightGroom = vec3(fAt.y, groom);
           vAt = uv; vCard = kind == ${Kind.Hand}. ? vec2(handSide, 0.) : card;
           if (kind == ${Kind.Head}. || kind == ${Kind.Cloth}.) vCard = skinChart;
           // Back-of-hand photo runs from wrist (y=.21) to fingertips (y~1), even in a fist.
@@ -195,10 +199,12 @@ export class Figures {
         .replace('#include <color_fragment>', COLOR)
         .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${LIGHT}`)
         .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
-          // Skin IOR ~1.4. Share its normal-incidence reflectance across
-          // analytic lights, rectangular emitters and the environment.
-          material.specularColor = mix(material.specularColor, vec3(.028), pSkin);
-          material.specularColorBlended = mix(material.specularColorBlended, vec3(.028), pSkin);`)
+          // Skin, tear film and keratin have different normal-incidence reflectance.
+          // Share it across analytic lights, rectangular emitters and the environment.
+          vec3 f0 = mix(material.specularColor, vec3(.028), pSkin);
+          f0 = mix(f0, vec3(.021), pWet);
+          f0 = mix(f0, vec3(.046), pHair);
+          material.specularColor = material.specularColorBlended = f0;`)
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse += lampLight(vGround, normalize(vOut) * faceDirection) * BRDF_Lambert(material.diffuseColor);')
         .replace('#include <aomap_fragment>', `
           // The skin charts already contain the creases and cavities. Let bounced
@@ -210,7 +216,7 @@ export class Figures {
           reflectedLight.indirectSpecular *= pOpen * pOpen * pGloss;
           #if defined(USE_ENVMAP) && defined(ENVMAP_TYPE_PMREM)
             if (tissue > 0.) {
-              vec3 bounce = getIBLIrradiance(normalize(geometryNormal + .65 * geometryViewDir));
+              vec3 bounce = getIBLIrradiance(normalize(pBroad + .65 * geometryViewDir));
               vec3 wrapLight = max(bounce - irradiance * .52, vec3(0.));
               reflectedLight.indirectDiffuse += BRDF_Lambert(material.diffuseContribution) * wrapLight
                 * vec3(.34,.30,.27) * tissue * ambient;
@@ -219,7 +225,16 @@ export class Figures {
           // Reserve the surface reflection on entry and exit. Environment
           // diffuse already accounts for reflection in the scattering integral.
           reflectedLight.directDiffuse *= mix(1., pOpen, .45) * (1. - .055 * pSkin);
-          reflectedLight.indirectSpecular += pCatch * pOpen * irradiance * RECIPROCAL_PI;`)
+          reflectedLight.indirectSpecular += pCatch * pOpen * irradiance * RECIPROCAL_PI;
+          if (pNap > 0.) {
+            // Same fibre width as the direct lobe. Return only light received
+            // by the fabric and reserve it from the underlying diffuse layer.
+            float sheen = IBLSheenBRDF(geometryNormal, geometryViewDir, .7071);
+            float under = 1. - max3(pSheen) * sheen;
+            reflectedLight.directDiffuse *= under;
+            reflectedLight.indirectDiffuse *= under;
+            reflectedLight.indirectSpecular += pSheen * sheen * pOpen * irradiance * RECIPROCAL_PI;
+          }`)
         .replace('#include <emissivemap_fragment>', '')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = pRough;')
         .replace('#include <normal_fragment_maps>', NORMAL)
@@ -241,9 +256,11 @@ export class Figures {
   /** Put a body into a place of the table. */
   setBody(l: number, b: Dyed) {
     const s = shape(b), P = this.pos.image.data as Uint16Array, N = this.nor.image.data as Uint8Array, W = this.wgt.image.data as Uint8Array, from = l * WIDE * HIGH
+    const groom = scalpFinish(b)
     for (let i = 0; i < VERTS; i++) {
       const o = (from + i) * 4
       for (let k = 0; k < 3; k++) { P[o + k] = Math.round(((s.position[i * 3 + k] - LOW[k]) / SPAN) * 65535); N[o + k] = Math.round((s.normal[i * 3 + k] * 0.5 + 0.5) * 255) }
+      P[o + 3] = groom
       N[o + 3] = Math.round(Math.max(0, Math.min(1, s.open[i])) * 255)
       for (let k = 0; k < 4; k++) W[o + k] = Math.round(s.weight[i * 4 + k] * 255)
     }
@@ -268,10 +285,15 @@ const FRAG = /* glsl */ `
   varying float vThin;
   uniform sampler2D uPores, uIris;
   uniform highp sampler2D uBones; uniform highp sampler2DArray uHeadY, uHeadC, uClothY, uClothC, uHandPhoto;
-  varying vec2 vAt, vCard; varying vec3 vGround, vOut, vHere; varying vec4 vPhoto; varying float vOpen; flat varying int vKind, vRow;
+  varying vec2 vAt, vCard; varying vec3 vGround, vOut, vHeightGroom; varying vec4 vPhoto; varying float vOpen; flat varying int vKind, vRow;
   /** Set once per pixel: roughness, openness to the sky, share of skin, relief height scale, wetness of the eye, where to read the picture */
-  float pRough, pOpen, pSkin, pAmp, pWet, pGloss; vec2 pAt, pEye; float pLayer, pPore, pOrbit;
-  float pCatch, pLidHeight; vec2 pWeave;
+  float pRough, pOpen, pSkin, pAmp, pWet, pGloss; vec2 pAt; float pLayer, pPore, pOrbit;
+  float pCatch, pLidHeight, pLip, pHair, pNap; vec2 pWeave;
+  vec3 pBroad, pCornea, pStrand, pSheen;
+  float poreWeight(vec2 dx, vec2 dy) {
+    return 1. - smoothstep(.00027, .0011, max(length(dx), length(dy)));
+  }
+${PORTRAIT_RELIEF}
   float bell(float d, float width) { float x = d / width; return exp(-x*x); }
   vec4 about(int k) { return texelFetch(uBones, ivec2(${FIRST} + k, vRow), 0); }
   vec3 lin(vec3 c) { return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)); }
@@ -306,7 +328,11 @@ const FRAG = /* glsl */ `
   vec3 clothPic(vec2 at, out vec4 c) { c = texture(uClothC, vec3(at, pLayer)); return unmix(texture(uClothY, vec3(at, pLayer)).r, c.xy); }`
 
 const COLOR = /* glsl */ `
-  pRough = .9; pOpen = vOpen; pSkin = 0.; pAmp = 0.; pWet = 0.; pGloss = .5; pAt = vAt; pEye = vec2(0.);
+  pRough = .9; pOpen = vOpen; pSkin = 0.; pAmp = 0.; pWet = 0.; pGloss = .5; pAt = vAt;
+  pLip = pHair = pNap = 0.; pCornea = pStrand = pSheen = vec3(0.);
+  vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
+  vec2 texDx = dFdx(vAt), texDy = dFdy(vAt);
+  vec2 cardDx = dFdx(vCard), cardDy = dFdy(vCard);
   vec4 aWho = about(${EXTRA.who});
   // Fade in and out grain by grain, so nobody pops into view.
   if (aWho.y < .999 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) > aWho.y) discard;
@@ -321,19 +347,21 @@ const COLOR = /* glsl */ `
       diffuseColor.rgb = headPic(pAt, c) * (.82 + .36 * h1);
       vec3 dye = about(${EXTRA.hair}).rgb; diffuseColor.rgb *= dye / (1. + max(0., max(dye.r, max(dye.g, dye.b)) - 1.) * dot(diffuseColor.rgb, vec3(.3, .6, .1)) * 2.2);
       pRough = .48 + .16 * h2; pGloss = .65; pOpen *= .78 + .22 * h2;
+      pHair = .82 * (1. - smoothstep(.44, 1.1, abs(cardDx.x) + abs(cardDy.x)));
     } else {
       vec4 e = about(${EXTRA.eye}), f = about(${EXTRA.face}), h = about(${EXTRA.hair}), expr = about(${EXTRA.mouth});
       vec2 q = vec2((abs(vAt.x - .5) - e.x) * e.z, (e.y - vAt.y) * e.w); float side = sign(vAt.x - .5);
       // The seam stretches as the jaw drops. Pull the photographed lips back
       // to the rim and shade the newly exposed area in the same grid space.
-      float speech = expr.x, cavity = 0.; vec3 inside = vec3(0.);
+      float speech = expr.x, cavity = 0., lipY = vPhoto.y; vec3 inside = vec3(0.);
       float mouthEdge = clamp(.55 * fwidth(vPhoto.y), .06, 1.);
       if (speech > 0. && vAt.y < .84 && abs(vPhoto.x) < 6. && abs(vPhoto.y) < 2.7) {
         float shape = about(${EXTRA.fixation}).y, purse = max(shape, 0.);
         float x = vPhoto.x / (6. - .95 * purse), y = vPhoto.y, span = max(0., 1. - x * x);
         float gap = (.69 + .09 * shape) * speech * span, edge = mouthEdge;
         cavity = (1. - smoothstep(gap - edge, gap + edge, abs(y))) * smoothstep(0., edge, gap);
-        pAt.y -= sign(y) * min(abs(y), gap * .8) * (1. - smoothstep(.7, 2.7, abs(y))) * ${(partOf('head').chart[3] - 2 * GUTTER) / ((HEAD_ROWS - 1) * PICS.head[1])};
+        lipY -= sign(y) * min(abs(y), gap * .8) * (1. - smoothstep(.7, 2.7, abs(y)));
+        pAt.y += (lipY - y) * ${(partOf('head').chart[3] - 2 * GUTTER) / ((HEAD_ROWS - 1) * PICS.head[1])};
         if (cavity > 0.) {
           float depth = y / max(.05, gap);
           float tongue = smoothstep(.14, .78, depth - .48*x*x) * span * (1. - .48*purse);
@@ -412,12 +440,18 @@ const COLOR = /* glsl */ `
         hairy *= 1. - pOrbit; c.z = mix(c.z, .5, pOrbit);
         // q.x is measured outwards from the bridge on both sides. A near
         // fixation therefore pulls both pupils in the same chart direction.
-        pEye = q - vec2(side * f.z * .0039 - .0032 * nearTarget, f.w * .0031 - .00155*down) - vec2(-.00039,.00028);
+        vec2 pEye = q - vec2(side * f.z * .0039 - .0032 * nearTarget, f.w * .0031 - .00155*down) - vec2(-.00039,.00028);
         float radius = length(pEye), irisRadius = optics.y*.001, r = radius / irisRadius;
         float pupil = .355 + .065*optics.w + .04*down;
         float radial = r < pupil ? .30/pupil : (.30 + .70*(r-pupil)/(1.-pupil)) / max(r,.001);
         vec2 orient = vec2(side, 1.) * (.5 / irisRadius);
-        vec3 iris = textureGrad(uIris, .5 + pEye * radial * orient, qx * orient, qy * orient).rgb;
+        // Dilation compresses the texture radially in the stroma, while
+        // tangential detail follows the local ratio of the two radii.
+        vec2 ray = pEye / max(radius, .00001);
+        float stretch = (r < pupil ? 0. : .70 / (1. - pupil) - radial);
+        vec3 iris = textureGrad(uIris, .5 + pEye * radial * orient,
+          (radial * qx + stretch * dot(qx, ray) * ray) * orient,
+          (radial * qy + stretch * dot(qy, ray) * ray) * orient).rgb;
         vec3 pigment = mix(vec3(.64,.83,.69), vec3(.19,.125,.11), optics.w);
         iris = mix(iris, vec3(dot(iris, vec3(.28,.57,.15))), .31) * pigment;
         // Let light through the lower stroma, retaining the dark pupil and
@@ -437,9 +471,9 @@ const COLOR = /* glsl */ `
         eyeColor *= (.46 + .54*smoothstep(-.00035,.0036,a)) * (.79 + .21*smoothstep(-.0002,.00165,b));
         // Shared upper light reflected by the two corneas. The tear film along
         // the lower lid catches a narrower glint. Both vanish behind the lids.
-        vec3 V = normalize(vViewPosition), X = dFdx(-vViewPosition), Y = dFdy(-vViewPosition);
+        vec3 V = normalize(vViewPosition);
         float handed = sign(qx.x*qy.y-qx.y*qy.x);
-        vec3 baseX = (X*qy.y-Y*qx.y)*side*handed, baseY = (Y*qx.x-X*qy.x)*handed;
+        vec3 baseX = (sx*qy.y-sy*qx.y)*side*handed, baseY = (sy*qx.x-sx*qy.x)*handed;
         // Use the smooth socket normal so the reflection can cross mesh edges.
         vec3 socket = normalize(vNormal);
         baseX -= socket*dot(socket,baseX);
@@ -447,13 +481,15 @@ const COLOR = /* glsl */ `
         vec3 tangent = baseX / max(length(baseX),1.e-12);
         vec3 up = baseY / max(length(baseY),1.e-12);
         // The centre of corneal curvature travels less than the iris as the
-        // eye rotates. Project the same key and view into each eye's frame.
+        // eye rotates. Both key glints and reflected sky use the same frame.
+        vec2 dome = vec2(side,1.) * mix(pEye,q,.32);
+        pCornea = (tangent * dome.x + up * dome.y) * (59. * inversesqrt(1. + .6*r*r));
         vec3 key = mat3(viewMatrix) * uSunDir;
-        vec2 glint = vec2(side,1.) * mix(pEye,q,.32)
+        vec2 glint = dome
           - vec2(.0031*dot(key,tangent) + .0013*dot(V,tangent), .00065 + .00185*dot(key,up) + .001*dot(V,up));
         // Broad sky reflection over the pupil, broken by the upper lashes.
         float window = bell(length(glint*vec2(.39,1.)),.00104 + .14*aa);
-        float skyline = .74 + .26*band((glint.x+.32*glint.y)*1270.,.77);
+        float skyline = .94 + .06 * cos((glint.x+.32*glint.y)*7980.) * (1.-smoothstep(.00012,.00034,aa));
         float catchWidth = length(vec2(.00067,.72*aa));
         // Conserve the area of the point reflection and the width of the tear line as they blur.
         float catchScale = .00067 / catchWidth;
@@ -468,12 +504,19 @@ const COLOR = /* glsl */ `
       pSkin = smoothstep(.2, .42, c.z) * (1. - pWet);
       diffuseColor.rgb *= mix(vec3(1.), pow(vec3(1. + aWho.w), vec3(.8, 1., 1.15)), pSkin);
       float tZone = bell(vPhoto.x, 3.5) * bell(vPhoto.y + 11., 11.);
-      pPore = (texture(uPores, vAt * e.zw * 20.).r - .5) * (.62 + .3*tZone - .26*pOrbit);
+      // Physical footprint in the unposed chart. Fade subpixel pores into
+      // the wider oil lobe instead of making them sparkle at grazing angles.
+      vec2 poreDx = texDx * e.zw, poreDy = texDy * e.zw;
+      float poreDetail = poreWeight(poreDx, poreDy);
+      float pore = textureGrad(uPores, vAt * e.zw * 20., poreDx * 21., poreDy * 21.).r - .5;
+      pPore = pore * poreDetail * (.72 + .28*tZone - .34*pOrbit);
       diffuseColor.rgb *= 1. + vec3(.22,.31,.35) * pPore * pSkin;
       // Vary blood tone and oil film independently on the cheeks and brow.
       // Centre both variations on the photographed complexion and filter
       // them in the rest chart so small details fall away with distance.
-      vec2 dermis = vCard + vec2(.037,.013)*pLayer;
+      // The measured chart scale follows the face even when a recast puts
+      // its photograph in a different array layer.
+      vec2 dermis = vCard + e.zw;
       float patchiness = grain(vCard * 84.) * (1. - pOrbit);
       float cheek = bell(abs(vPhoto.x)-8., 4.6) * bell(q.y+.022, .017);
       float brow = bell(vPhoto.x, 9.) * bell(q.y-.036, .018);
@@ -481,9 +524,17 @@ const COLOR = /* glsl */ `
       float flush = (.65*patchiness + grain(dermis * 263.)) * exposedSkin;
       diffuseColor.rgb *= 1. + vec3(.063,-.043,-.063) * flush * pSkin;
       float film = exposedSkin * (.027 + .105*grain(dermis * 154.));
-      pRough = mix(.7, clamp(.61 - .09*tZone - .19*pPore + .10*patchiness - film, .46, .74), pSkin);
-      pRough = mix(pRough, .29, pWet);
-      pGloss = mix(mix(.4, .76, pSkin), .26, pWet);
+      pRough = mix(.7, clamp(.61 - .105*tZone - .22*pPore + .10*patchiness - film, .45, .74) + .018*(1.-poreDetail), pSkin);
+      pRough = mix(pRough, mix(.34, .255, poreDetail), pWet);
+      pGloss = mix(mix(.4, .76, pSkin), .48, pWet);
+      // Keep the new strand response on the coiffure and the separate bun
+      // or tail island. The hair dye mask also contains facial landmarks.
+      float knot = step(.85, vAt.y) * step(.13, vAt.x);
+      float scalp = max(1. - smoothstep(.135, .215, vAt.y), smoothstep(.215, .315, abs(vAt.x - .5)));
+      pHair = hairy * (1. - pSkin) * max(.8 * knot, vHeightGroom.z * scalp * (1. - step(.845, vAt.y)));
+      pRough = mix(pRough, .535 + .11 * patchiness, pHair);
+      pGloss = mix(pGloss, .62, pHair);
+      if (h.w < -.5) pNap = hairy * (1. - pSkin);
       if (e.x < 0. && abs(q.y) < .02 && vAt.y < .84) {
         // Keep the underlying eyeball's bulge from catching two identical
         // bright reflections in the photographed sunglasses.
@@ -493,6 +544,7 @@ const COLOR = /* glsl */ `
       pAmp = mix(.0013, .00034, pSkin) * (1. - pWet) * (1. - pOrbit);
       diffuseColor.rgb = mix(diffuseColor.rgb, inside, cavity);
       pSkin *= 1. - cavity; pAmp *= 1. - cavity; pGloss *= 1. - cavity; pOpen *= 1. - .45 * cavity;
+${LIPS}
     }
   } else if (vKind == ${Kind.Cloth} || vKind == ${Kind.Shoe}) {
     pLayer = aWho.z; vec4 c; diffuseColor.rgb = clothPic(vAt, c);
@@ -516,11 +568,14 @@ const COLOR = /* glsl */ `
     }
   } else if (vKind == ${Kind.Hand}) {
     // Light and dark of a pictured hand on the colour of this person's skin.
-    float palmar = smoothstep(.15, -.3, vCard.x);
+    float palmar = 1. - smoothstep(-.3, .15, vCard.x);
     vec3 back = textureGrad(uHandPhoto, vec3(vPhoto.xy, 0.), dFdx(vPhoto.xy), dFdy(vPhoto.xy)).rgb / vec3(.5866, .2573, .144), inner = textureGrad(uHandPhoto, vec3(vPhoto.zw, 1.), dFdx(vPhoto.zw), dFdy(vPhoto.zw)).rgb / vec3(.6601, .2894, .1788);
     vec3 shot = mix(back, inner * 1.05, palmar); if (dot(shot, vec3(1.)) < .05) shot = vec3(1.);
     diffuseColor.rgb = about(${EXTRA.hand}).rgb * mix(vec3(1.), shot, .85); pSkin = 1.;
-    pRough = .61 + .055*palmar + .11*grain(vPhoto.xy*12.); pGloss = .74;
+    // Both photographs already follow the fingers as they curl. Reuse their
+    // filtered luminance for shallow creases and a slightly drier palm.
+    pPore = clamp(dot(shot, vec3(.3, .6, .1)) - 1., -.42, .42);
+    pRough = .61 + .055*palmar + .11*grain(vPhoto.xy*12.) - .1*pPore; pGloss = .74;
   } else if (vKind == ${Kind.Phone}) { diffuseColor.rgb = vec3(.012); pRough = .18; pGloss = 1.; }
   else {
     vec4 s = about(${EXTRA.stole}); vec2 p = vAt * (vKind == ${Kind.Mask} ? vec2(.14, .1) : vec2(.36, 1.5));
@@ -567,9 +622,11 @@ const COLOR = /* glsl */ `
   if (neck > 0.) {
     // Both charts use the same rest-space skin. Stretch a coarser sample
     // across the throat for shallow transverse folds with filtered relief.
-    float pore = texture(uPores, vCard * 20.).r - .5;
-    float mottling = soft(vCard * 95.) - .5;
-    float folds = texture(uPores, vCard * vec2(1.3,4.)).r - .5;
+    float span = max(length(cardDx), length(cardDy));
+    float pore = (textureGrad(uPores, vCard * 20., cardDx * 21., cardDy * 21.).r - .5) * poreWeight(cardDx, cardDy);
+    float mottling = (soft(vCard * 95.) - .5) * (1. - smoothstep(.003, .01, span));
+    vec2 scale = vec2(1.3,4.);
+    float folds = textureGrad(uPores, vCard * scale, cardDx * scale, cardDy * scale).r - .5;
     vec3 tone = about(${EXTRA.hand}).rgb * vec3(.79, .76, .74);
     if (vKind == ${Kind.Head}) {
       // The slight hollow inside each tendon fades before the collar overlap.
@@ -580,18 +637,24 @@ const COLOR = /* glsl */ `
     diffuseColor.rgb = mix(diffuseColor.rgb, tone, neck);
     pSkin = mix(pSkin, 1., neck); pRough = mix(pRough, .63 - .13*pore + .08*mottling - .04*folds, neck);
     pGloss = mix(pGloss, .72, neck); pAmp *= 1. - neck; pPore = mix(pPore, .62*pore + .48*folds, neck);
+    pHair *= 1. - neck;
   }
   // Follow the cloth chart as the actor moves. Horizontal folds catch more
   // rain; splashes soak hems and shoes. Keep skin, glasses and eyes separate.
   if (uWetness > 0. && (vKind == ${Kind.Cloth} || vKind == ${Kind.Shoe} || vKind == ${Kind.Wrap} || vKind == ${Kind.Stole})) {
     float exposed = smoothstep(-.25, .75, vOut.y);
-    float splash = 1. - smoothstep(.08, .42, vHere.y);
+    float splash = 1. - smoothstep(.08, .42, vHeightGroom.x);
     float soak = saturate(.16 + .53 * exposed + .55 * splash + .32 * (soft(vAt * vec2(17.,8.)) - .5));
     float wet = soak * uWetness * (1. - pSkin);
     diffuseColor.rgb *= 1. - wet * (vKind == ${Kind.Shoe} ? .26 : .4);
     pRough = mix(pRough, min(pRough, vKind == ${Kind.Shoe} ? .22 : .54), wet);
     pGloss = mix(pGloss, 1., wet);
   }
+  // The final roughness already accounts for rain matting loose fibres.
+  if (vKind == ${Kind.Cloth} || vKind == ${Kind.Wrap} || vKind == ${Kind.Stole} || vKind == ${Kind.Mask}) {
+    pNap = (1. - pSkin) * smoothstep(.54, .91, pRough);
+  }
+  if (pNap > 0.) pSheen = pNap * (.032 + .135 * sqrt(saturate(diffuseColor.rgb)));
   diffuseColor.a = cover;
   if (cover < .08) discard;`
 
@@ -599,34 +662,39 @@ const COLOR = /* glsl */ `
 const NORMAL = /* glsl */ `#include <normal_fragment_maps>
   // A lock is lit like the head it lies on, whichever way it is seen.
   if (vKind == ${Kind.Hair}) normal = normalize(vNormal);
-  if (vKind == ${Kind.Stole}) {
-    float grazing = 1. - saturate(dot(normal, normalize(vViewPosition)));
-    diffuseColor.rgb += .085 * sqrt(diffuseColor.rgb) * grazing * grazing;
-  }
   if (pAmp > 0. && vKind != ${Kind.Hair}) {
-    vec2 size = vKind == ${Kind.Head} ? vec2(${PICS.head.join(', ')}) : vec2(${PICS.cloth.join(', ')}), dx = dFdx(vAt), dy = dFdy(vAt);
+    // Keep the mip choice independent of masks, speech and the offset taps.
+    vec2 size = vec2(vKind == ${Kind.Head} ? textureSize(uHeadY, 0).xy : textureSize(uClothY, 0).xy);
+    vec2 dx = texDx, dy = texDy;
     float gx = max(1., 1.6 / max(length(dx * size), 1e-4)), gy = max(1., 1.6 / max(length(dy * size), 1e-4)); dx *= gx; dy *= gy;
     vec3 a = vec3(pAt + dx, pLayer), b = vec3(pAt - dx, pLayer), c = vec3(pAt + dy, pLayer), d = vec3(pAt - dy, pLayer);
-    vec2 dh = vKind == ${Kind.Head} ? vec2(texture(uHeadY, a).r - texture(uHeadY, b).r, texture(uHeadY, c).r - texture(uHeadY, d).r) : vec2(texture(uClothY, a).r - texture(uClothY, b).r, texture(uClothY, c).r - texture(uClothY, d).r);
-    vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); dh *= pAmp * .5 / vec2(gx, gy);
-    // Hard edges between colours are not cliffs.
-    dh = clamp(dh, -.5 * vec2(length(sx), length(sy)), .5 * vec2(length(sx), length(sy)));
-    vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
-    normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2));
+    vec2 dh = vKind == ${Kind.Head}
+      ? vec2(textureGrad(uHeadY, a, texDx, texDy).r - textureGrad(uHeadY, b, texDx, texDy).r,
+             textureGrad(uHeadY, c, texDx, texDy).r - textureGrad(uHeadY, d, texDx, texDy).r)
+      : vec2(textureGrad(uClothY, a, texDx, texDy).r - textureGrad(uClothY, b, texDx, texDy).r,
+             textureGrad(uClothY, c, texDx, texDy).r - textureGrad(uClothY, d, texDx, texDy).r);
+    normal = reliefNormal(normal, sx, sy, dh * pAmp * .5 / vec2(gx, gy), mix(.56, .26, pSkin));
   }
-  if (vKind == ${Kind.Head} || vKind == ${Kind.Cloth} || vKind == ${Kind.Wrap} || vKind == ${Kind.Stole}) {
-    vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
-    vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
-    float relief = pPore * .00017 + pLidHeight;
-    vec2 limit = .09 * vec2(length(sx), length(sy));
-    vec2 dh = vec2(dFdx(relief), dFdy(relief)) * pSkin + clamp(pWeave, -limit, limit);
-    if (abs(det) > 1.e-14) normal = normalize(normal - (dh.x*r1 + dh.y*r2) / det);
+  // Soft tissue scatters over more than one pore. Keep the fine relief
+  // for reflections while the low frequencies follow the underlying shape.
+  pBroad = normalize(mix(normal, nonPerturbedNormal, .56 * pSkin));
+  if (vKind == ${Kind.Head} || vKind == ${Kind.Hand} || vKind == ${Kind.Cloth} || vKind == ${Kind.Wrap} || vKind == ${Kind.Stole}) {
+    vec2 pores = vec2(dFdx(pPore), dFdy(pPore)) * .00021 * (1. - .76 * pLip);
+    vec2 lids = vec2(dFdx(pLidHeight), dFdy(pLidHeight));
+    normal = reliefNormal(normal, sx, sy, (pores + lids) * pSkin + pWeave, .13 + .15 * pOrbit);
   }
-  if (pWet > 0.) {
-    // The cornea bulges out of the eyeball.
-    vec2 q = vec2(pEye.x * sign(vAt.x - .5), pEye.y) * 52.; vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); vec2 u = dFdx(vAt), v = dFdy(vAt);
-    vec3 r1 = cross(sy, normal), r2 = cross(normal, sx), T = r1 * u.x + r2 * v.x, B = -(r1 * u.y + r2 * v.y);
-    normal = normalize(normal + (normalize(T) * q.x + normalize(B) * q.y) * .8 * pWet);
+  if (pWet > 0.) normal = normalize(normal + pCornea * pWet);
+  if (pHair > 0.) {
+    // Lines of constant U follow the sides and the flyaway cards; the
+    // knot island is laid out horizontally. Project onto the moving lock.
+    float sweep = vHeightGroom.y * (1. - smoothstep(.08, .24, vAt.y));
+    vec2 across = mix(vec2(1.,0.), vec2(0.,1.), max(sweep, step(.85, vAt.y)));
+    vec2 du = vKind == ${Kind.Hair} ? vec2(cardDx.x,cardDy.x) : vec2(dot(texDx,across), dot(texDy,across));
+    vec3 strand = sy * du.x - sx * du.y;
+    strand -= normal * dot(normal, strand);
+    float len = length(strand);
+    pStrand = strand / max(len, 1.e-12);
+    pHair *= smoothstep(1.e-12, 1.e-10, len);
   }`
 
 /** Scatter incident diffuse light only, leaving the full-resolution albedo and surface highlights intact. */
@@ -641,8 +709,9 @@ const LIGHT = /* glsl */ `
       // Average max(0, nl) over +/- w and normalize its integral over
       // all light directions. Red diffuses furthest across the terminator.
       vec3 w = vec3(.46, .26, .18) * (vKind == ${Kind.Head} ? 1. : .7);
-      vec3 edge = max(w - abs(nl), vec3(0.));
-      vec3 soft = (d + edge * edge / (4. * w)) / (1. + w * w / 3.);
+      vec3 cosine = mix(vec3(nl), vec3(dot(pBroad, l.direction)), vec3(.91,.67,.48));
+      vec3 edge = max(w - abs(cosine), vec3(0.));
+      vec3 soft = (saturate(cosine) + edge * edge / (4. * w)) / (1. + w * w / 3.);
       d = mix(d, soft, scatter * (.94 - .22 * scatter));
       // Transfer a fraction of the front lobe to the opposite hemisphere.
       // Both lobes receive the same light attenuation and shadow visibility.
@@ -654,10 +723,11 @@ const LIGHT = /* glsl */ `
     if (pSkin > 0. && nl > 0.) {
       // Share a single reflection budget between dry skin and a finer oil film.
       PhysicalMaterial film = m;
-      film.roughness = max(.37, m.roughness - .14);
-      float share = pSkin * mix(.18, .06, smoothstep(.51, .66, m.roughness));
+      film.roughness = max(.37 - .045 * pLip, m.roughness - .14);
+      float share = pSkin * mix(.2, .06, smoothstep(.51, .66, m.roughness)) + .065 * pLip;
       surface = mix(surface, BRDF_GGX(l.direction, V, N, film), share);
     }
+${FIBRE_LIGHT}
     r.directSpecular += pGloss * saturate(nl) * l.color * surface;
     r.directSpecular += pCatch * saturate(nl) * l.color * RECIPROCAL_PI;
     r.directSpecular += fresnelRim(N, V, l.direction, l.color, m.diffuseContribution, m.roughness,

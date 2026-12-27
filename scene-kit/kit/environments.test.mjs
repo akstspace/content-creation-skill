@@ -10,17 +10,28 @@ import { pathToFileURL } from 'node:url'
 import materials from './library/materials.json' with { type: 'json' }
 import exterior from './exterior.json' with { type: 'json' }
 
-test('daylight weather leaves a closed stage dry and obeys live overrides, including zero', () => {
+test('closed stages ignore outdoor presets but respect explicit wetness and wind', () => {
   const S = Object.assign(Object.create(Stage.prototype), { film:{ studio:true, weather:'storm' } })
-  assert.equal(S.wetness,0); assert.equal(S.weatherAt().rain,0)
-  S.shot = { lighting:'daylight' }
-  assert.equal(S.wetness,1); assert.equal(S.weatherAt().rain,1)
-  S.wetness = 0; S.wind = 0
-  assert.equal(S.weatherAt().effects.waveStrength,0); assert.equal(S.wetness,0)
-  S.wetness = undefined; S.wind = undefined; S.weather = { rain:.25, wind:0 }
-  assert.equal(S.wetness,.5); assert.equal(S.wind,0)
-  S.weather = 'snow'; assert.equal(S.weatherAt().snowCover,.75); assert.equal(S.wetness,0)
-  assert.throws(()=>{ S.wind = -1 }, /wind/)
+  assert.equal(S.weatherAt().wetness,0); assert.equal(S.weatherAt().rain,0)
+  S.film.weather = { preset:'storm', wetness:.7, wind:.6 }
+  assert.equal(S.weatherAt().rain,0); assert.equal(S.weatherAt().wind,.6)
+  S.shot = { weather:{ wind:.4 } }
+  assert.equal(S.weatherAt().wetness,.7); assert.equal(S.weatherAt().wind,.4)
+  S.weather = { wetness:0, wind:0 }
+  assert.equal(S.weatherAt().wetness,0); assert.equal(S.weatherAt().wind,0)
+  S.weather = undefined
+  assert.equal(S.weatherAt().wetness,.7); assert.equal(S.weatherAt().wind,.4)
+})
+
+test('daylight shots inherit outdoor weather and obey frame overrides, including zero', () => {
+  const S = Object.assign(Object.create(Stage.prototype), { film:{ studio:true, weather:'storm' }, shot:{ lighting:'daylight' } })
+  assert.equal(S.weatherAt().wetness,1); assert.equal(S.weatherAt().rain,1)
+  S.weather = { wetness:0, wind:0 }
+  assert.equal(S.weatherAt().effects.waveStrength,0); assert.equal(S.weatherAt().wetness,0)
+  S.weather = { rain:.25, wind:0 }
+  assert.equal(S.weatherAt().wetness,.5); assert.equal(S.weatherAt().wind,0)
+  S.weather = 'snow'; assert.equal(S.weatherAt().snowCover,.75); assert.equal(S.weatherAt().wetness,0)
+  assert.throws(()=>{ S.weather = { wind:-1 }; S.weatherAt() }, /wind/)
 })
 
 test('outdoor films and daylight shots share a default clock, with shot and frame precedence', () => {

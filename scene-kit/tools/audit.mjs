@@ -22,7 +22,8 @@ for (const q of todo) {
       let people = 0, cars = 0, beasts = 0, ms = 0, worst = 0
       for (let i = 0; i < seconds * 15; i++) {
         const t = performance.now(); S.step(false); const took = performance.now() - t; ms += took; worst = Math.max(worst, took)
-        const P = C.people.filter((q) => q.on && q.fade > 0.5), R = C.riders.filter((q) => q.on && q.fade > 0.5), V = T.cars.filter((c) => (c.on ?? true) && (c.fade ?? 1) > 0.5).map((c) => ({ ref: c, x: c.x, z: c.z, heading: c.heading, long: c.long ?? c.length ?? 4.4, wide: c.wide ?? c.width ?? 1.8, speed: c.speed ?? c.v ?? 0 })), A = F.all.filter((b) => b.on && !b.sky && b.y < 0.4 && b.act.fade > 0.5)
+        const P = C.people.filter((q) => q.on && q.fade > 0.5), R = C.riders.filter((q) => q.on && q.fade > 0.5)
+        const V = T.cars.filter((c) => c.on), A = F.all.filter((b) => b.on && !b.sky && b.y < 0.4 && b.act.fade > 0.5)
         people += P.length; cars += V.length; beasts += A.length
         P.forEach((a, k) => {
           const id = `${a.id}/${a.life}`; if (w.solid(a.x, a.z)) hit('person in wall', id, at(a)); if (a.doing !== 3 && inBulk(a, 0.05)) hit('person in object', id, at(a))
@@ -33,11 +34,11 @@ for (const q of todo) {
         })
         for (const a of R) { if (w.solid(a.x, a.z)) hit('rider in wall', a.id, at(a)); if (inBulk(a, 0.1)) hit('rider in object', a.id, at(a)); for (const c of V) if (within(a, c, 0.15)) hit('rider in car', a.id, at(a)); for (const q of P) if (near(a, q, 0.45)) hit('rider hits person', a.id, at(a)) }
         V.forEach((c, k) => {
-          const id = T.cars.indexOf(c.ref), key = `c${id}`, cs = corners(c); if (cs.some((q) => w.solid(q.x, q.z))) hit('car in wall', id, at(c)); if (cs.some((q) => inBulk(q, 0.15))) hit('car in object', id, at(c))
+          const id = T.cars.indexOf(c), key = `c${id}`, cs = corners(c); if (cs.some((q) => w.solid(q.x, q.z))) hit('car in wall', id, at(c)); if (cs.some((q) => inBulk(q, 0.15))) hit('car in object', id, at(c))
           for (let j = k + 1; j < V.length; j++) if (cs.some((q) => within(q, V[j])) || corners(V[j]).some((q) => within(q, c))) hit('cars overlap', id, at(c))
           for (const a of A) if (within(a, c)) hit('animal in car', id, at(c))
           const o = was.get(key), d = o ? Math.hypot(c.x - o.x, c.z - o.z) : 0
-          if (o && o.born === c.ref.seed && d < 5) { const v = d / dt; if (Math.abs(v - o.v) / dt > 12 && o.v !== undefined) hit('car jerks', id, at(c)); const turn = Math.abs(Math.atan2(Math.sin(c.heading - o.h), Math.cos(c.heading - o.h))); if (turn > 0.2) hit('car snaps round', id, at(c)); if (d > 0.05) { const move = Math.atan2(c.x - o.x, -(c.z - o.z)), slip = Math.abs(Math.atan2(Math.sin(move - c.heading), Math.cos(move - c.heading))); if (slip > 0.45 && slip < 2.7) hit('car slides sideways', id, at(c)) } was.set(key, { x: c.x, z: c.z, h: c.heading, v, born: c.ref.seed }) } else was.set(key, { x: c.x, z: c.z, h: c.heading, born: c.ref.seed })
+          if (o && o.born === c.seed && d < 5) { const v = d / dt; if (Math.abs(v - o.v) / dt > 12 && o.v !== undefined) hit('car jerks', id, at(c)); const turn = Math.abs(Math.atan2(Math.sin(c.heading - o.h), Math.cos(c.heading - o.h))); if (turn > 0.2) hit('car snaps round', id, at(c)); if (d > 0.05) { const move = Math.atan2(c.x - o.x, -(c.z - o.z)), slip = Math.abs(Math.atan2(Math.sin(move - c.heading), Math.cos(move - c.heading))); if (slip > 0.45 && slip < 2.7) hit('car slides sideways', id, at(c)) } was.set(key, { x: c.x, z: c.z, h: c.heading, v, born: c.seed }) } else was.set(key, { x: c.x, z: c.z, h: c.heading, born: c.seed })
         })
         for (const a of A) { if (w.solid(a.x, a.z)) hit('animal in wall', a.id, at(a)) }
       }

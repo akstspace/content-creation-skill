@@ -77,15 +77,18 @@ async function shoot(s) {
       await S.start()
       S.cues = cues; S.long = long; S.cue = (i) => cues[i]?.at ?? 0; S.shot = shot
       await document.fonts.ready
-      await film.setup?.(S); await shot.setup?.(S); await S.ready()
+      await film.setup?.(S); await shot.setup?.(S); await S.finishSetup()
       if (inspect && S.simulation) {
-        const trace = window.physicsTrace = { contacts:[], omitted:0 }
-        S.simulation.onImpact(({a,b,time,point,normal,energy,impulse,speed,sensor}) => {
+        const trace = window.physicsTrace = { contacts:[], damage:[], omitted:0 }
+        S.simulation.onDamage(({body,type,time,point,damage})=>{
+          if (trace.damage.length >= 8192) { trace.omitted++; return }
+          trace.damage.push({body:body.name,type,time,point,damage})
+        })
+        S.simulation.onImpact(({a,b,time,point,normal,energy,impulse,speed,sensor,slip,partA,partB,materialA,materialB,roleA,roleB}) => {
           if (trace.contacts.length >= 8192) { trace.omitted++; return }
-          trace.contacts.push({a:a.name,b:b.name,time,point,normal,energy,impulse,speed,sensor})
+          trace.contacts.push({a:a.name,b:b.name,time,point,normal,energy,impulse,speed,sensor,slip,partA,partB,materialA,materialB,roleA,roleB})
         })
       }
-      S.setupComplete = true
       // Let the street fill, then run up to the start, so that whoever walks is already walking.
       const pre = Math.round(fps * (shot.preRoll ?? 1.5)), start = shot.startTime ?? 0
       S.weatherTime = start - pre / fps
@@ -102,7 +105,7 @@ async function shoot(s) {
           await new Promise(resolve => setTimeout(resolve, 40))
           gt.prepareMap(S.cam)
         }
-        gt.world.copies.snapshot?.(S.cam.x, S.cam.z)
+        gt.world.copies.snapshot(S.cam.x, S.cam.z)
       }
       // Rehearse a fixed number of frames once the set is ready. Loading
       // variability must not advance any performer's state or clip mixer.
@@ -113,10 +116,10 @@ async function shoot(s) {
       if (!shot.keep && !film.studio) S.strike(shot)
       // Prime the reflection shadow atlas on the last rehearsal frame. An
       // extra step at the same position would brake the car and break stride.
-      for (let i = pre; i > 0; i--) { S.weatherTime = start - i / fps; shot.frame(S, -i / fps, 0); S.step(i === 1 && S.wetness > 0, S.weatherTime) }
+      for (let i = pre; i > 0; i--) { S.weatherTime = start - i / fps; shot.frame(S, -i / fps, 0); S.step(i === 1 && S.weatherAt().wetness > 0, S.weatherTime) }
       if (pre) S.simulation?.runtime?.rehearse(1/fps)
-      if (!film.studio && shot.lockScene !== false) gt.lockScene?.()
-      gt.resetExposure?.(shot.exposure ?? film.exposure)
+      if (!film.studio && shot.lockScene !== false) gt.lockScene()
+      gt.resetExposure(shot.exposure ?? film.exposure)
       if (shot.weatherSound ?? film.weatherSound) window.conditions = []
       window.take = (i, draw = true) => {
         S.live = true
