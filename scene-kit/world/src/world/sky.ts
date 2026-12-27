@@ -129,6 +129,8 @@ export class Sky {
   readonly fog = new THREE.Fog(0xffffff, 120, 640)
   readonly dome: THREE.Mesh
   night = 0
+  /** Geometric solar elevation in degrees, before the twilight shadow adjustment. */
+  altitude = 0
   private dir = new THREE.Vector3()
   private solar = new THREE.Vector3()
   private solarColor = new THREE.Color()
@@ -218,6 +220,7 @@ export class Sky {
     this.source.material = indoor ? this.soft : this.dome.material
     sunDirection(lat, hour, this.solar)
     const alt = Math.asin(THREE.MathUtils.clamp(this.solar.y, -1, 1)) / DEG
+    this.altitude = alt
     let i = 0
     while (i < LOOKS.length - 2 && alt > LOOKS[i + 1].alt) i++
     const a = LOOKS[i], b = LOOKS[i + 1], t = Math.min(1, Math.max(0, (alt - a.alt) / (b.alt - a.alt)))

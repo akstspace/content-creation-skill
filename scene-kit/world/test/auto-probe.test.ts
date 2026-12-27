@@ -20,15 +20,61 @@ function setup() {
     getRenderTarget: () => null, getActiveCubeFace: () => 0, getActiveMipmapLevel: () => 0,
   } as unknown as THREE.WebGLRenderer
   const capture = vi.spyOn(THREE.CubeCamera.prototype, 'update').mockImplementation(() => {})
-  function draw(time: number, strength = 1, film = true) {
-    info.render.frame++
-    probe.update(renderer, scene, camera, time, strength, film)
+  function draw(time: number, strength = 1, film = true, exterior = false, render = true) {
+    if (render) info.render.frame++
+    probe.update(renderer, scene, camera, time, strength, film, exterior, render)
   }
   return { scene, camera, capture, draw, probe }
 }
 
 const at = (x: number, z: number) => new THREE.Matrix4().makeTranslation(x, 0, z)
 const body = new THREE.BoxGeometry(2, 2, 4).translate(0, 1, 0)
+
+it('holds the same aerial subject through an overtake in a sparse review and a continuous export', () => {
+  const { scene, camera, draw, capture } = setup()
+  camera.fov = 30; camera.updateProjectionMatrix()
+  const hero = new THREE.InstancedMesh(body, coat, 1), other = new THREE.InstancedMesh(body, coat, 1)
+  scene.add(hero, other)
+  const run = (sparse: boolean) => {
+    capture.mockClear()
+    for (let i = 0; i <= 24; i++) {
+      hero.setMatrixAt(0, at(-2, -48 - i * .5))
+      other.setMatrixAt(0, at(2, -56))
+      draw(i / 24, 1, true, true, !sparse || i === 0 || i === 24)
+    }
+    expect(capture).toHaveBeenCalledTimes(sparse ? 2 : 25)
+    expect(local.x).toBe(-2)
+    expect(local.z).toBe(-60)
+  }
+  run(false); run(true)
+})
+
+it('keeps aerial vehicles reflective by apparent size and excludes all attached parts', () => {
+  const { scene, camera, draw, capture } = setup()
+  const group = new THREE.Group(), car = new THREE.InstancedMesh(body, coat, 1)
+  group.userData.vehicleRoot = true
+  group.add(car, new THREE.Mesh()); scene.add(group)
+  car.setMatrixAt(0, at(0, -55))
+  camera.fov = 32; camera.updateProjectionMatrix()
+  draw(0)
+  expect(capture).not.toHaveBeenCalled()
+  capture.mockImplementation(() => { expect(group.visible).toBe(false) })
+  draw(.1, 1, true, true)
+  expect(capture).toHaveBeenCalledTimes(1)
+  expect(group.visible).toBe(true)
+  expect(local.w).toBe(1)
+  camera.fov = 90; camera.updateProjectionMatrix()
+  draw(.2, 1, true, true)
+  expect(local.w).toBe(0)
+  camera.fov = 20; camera.updateProjectionMatrix()
+  car.setMatrixAt(0, at(0, -88)); draw(.3, 1, true, true)
+  expect(local.w).toBeGreaterThan(0); expect(local.w).toBeLessThan(1)
+  car.setMatrixAt(0, at(0, -110)); draw(.4, 1, true, true)
+  expect(local.w).toBe(0)
+  car.setMatrixAt(0, at(0, -55)); draw(.5, 0, true, true)
+  expect(local.w).toBe(0)
+  expect(capture).toHaveBeenCalledTimes(2)
+})
 
 it.each([
   { film: true, mapped: true, width: 256 },

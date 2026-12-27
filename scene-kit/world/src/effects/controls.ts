@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import ranges from '../../../kit/effects.json'
+import exterior from '../../../kit/exterior.json'
 
 export type Effects = Partial<Record<keyof typeof ranges, number>>
 const uniform = <T>(value: T) => ({ value })
@@ -18,6 +19,28 @@ export const fx = {
 export function effectValue(settings: Effects, key: keyof Effects) {
   const [fallback, lo, hi] = ranges[key], v = settings[key]
   return v === undefined || !Number.isFinite(v) ? fallback : THREE.MathUtils.clamp(v, lo, hi)
+}
+
+/** Use the sun's actual elevation so a moving clock crosses twilight smoothly
+ * at every latitude. Apply authored values last, including zero. */
+export function filmLighting(authored: Effects, indoor: boolean, altitude: number, wetness: number) {
+  if (indoor) return { effects: authored, gain: 0 }
+  const { smoothstep, lerp } = THREE.MathUtils
+  const { exposure, effects: day } = exterior
+  const daylight = smoothstep(altitude, -5, 6)
+  const gain = altitude < -5
+    ? lerp(exposure.night, exposure.blue, smoothstep(altitude, -18, -5))
+    : lerp(exposure.blue, exposure.day, daylight)
+  // Keep the sun on a single bearing throughout a time lapse. Ease the warm
+  // balance and direct/fill ratio out as the lamps take over.
+  const effects: Effects = {
+    ...day,
+    keyLight: lerp(1, day.keyLight, daylight), skyLight: lerp(1, day.skyLight, daylight),
+    temperature: day.temperature * daylight,
+    fogDensity: day.fogDensity * (1 + .85 * wetness),
+    ...authored,
+  }
+  return { effects, gain }
 }
 
 export function configureEffects(settings: Effects, studio = false, wetness = 0) {

@@ -26,12 +26,12 @@ import { land } from './world/land'
 import { env } from './world/materials'
 import { Mirror, ripples, settle, setWaterPlace, stir, waterLook } from './world/water'
 import { advanceWaves, configureWaves } from './world/swell'
-import { configureEffects, effectValue, fx as lighting, type Effects } from './effects/controls'
+import { configureEffects, effectValue, filmLighting, fx as lighting, type Effects } from './effects/controls'
 import { AutoProbe } from './effects/auto-probe'
-import { ShadowCache } from './effects/shadow-cache'
+import { prepareSunAtlas, ShadowCache } from './effects/shadow-cache'
 import { PlanarSurface } from './effects/planar'
 import { ReflectionProbe } from './effects/reflections'
-import { town } from './meshes/vehicles/coat'
+import { exteriorCoat, town } from './meshes/vehicles/coat'
 import { chamfer } from './meshes/vehicles/form'
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js'
 import type { Mode } from './world/roads'
@@ -112,6 +112,22 @@ function resize() {
   mirror?.setSize(Math.round((renderer.domElement.width * tier.mirror) / 1), Math.round(renderer.domElement.height * tier.mirror))
 }
 addEventListener('resize', resize)
+// Refit only the lighting on a shot change. Reapplying the quality preset here
+// would reset the director's lens, population controls and authored camera.
+function fitLighting() {
+  if (studio) {
+    const far = indoor ? 42 : Math.min(tier.range, TIERS[quality].shadowFar)
+    tier = { ...tier, shadowFar: far }
+    sky.sun.shadow.normalBias = indoor ? .0028 : .012
+    sky.sun.shadow.bias = indoor ? -.000045 : -.000085
+    exteriorCoat.value = indoor ? 0 : .92
+  }
+  // Only mapped worlds stream out distant geometry. Authored sets still get
+  // physical haze outdoors, independent of their far clipping plane.
+  sky.setRange(studio ? 1e5 : tier.range, film && !studio)
+  sky.setShadow(tier.shadow, tier.shadowFar)
+}
+
 function applyQuality(q: Quality) {
   quality = q; tier = TIERS[q]
   // A short set for tracking and insert shots. Keep full texture resolution and near geometry.
@@ -121,15 +137,10 @@ function applyQuality(q: Quality) {
     camera.far = range + 5
   }
   if (studio) {
-    // Studio takes have no map tiles or distant buildings. Keep the requested
-    // camera resolution, and concentrate the shadow map around the set.
-    tier = { ...tier, shadow: Math.min(tier.shadow, 2048), shadowFar: Math.min(42, tier.shadowFar), grass: 0 }
-    sky.sun.shadow.normalBias = .0028
-    sky.sun.shadow.bias = -.000045
+    tier = { ...tier, shadow: Math.min(tier.shadow, 2048), grass: 0 }
   }
   scale = Math.min(devicePixelRatio, tier.maxScale)
-  sky.setRange(tier.range, film && !studio)
-  sky.setShadow(tier.shadow, tier.shadowFar)
+  fitLighting()
   world?.reach(tier.range, tier.detail)
   crowd.density = tier.life
   fauna.density = tier.life
@@ -532,6 +543,11 @@ function tick(ms: number, draw = true, filmTime?: number) {
     afloat.update(dt, pose.x, pose.z, env.uTime.value, (x, z) => w.cellAt(x, z) === Cell.Water)
   }
   ripples.step(dt)
+  const reflection = probe || quality === 'low' ? 0 : lighting.uReflections.value
+  if (film && !draw && scene.environment) {
+    // Keep the same subject across skipped film frames without rendering a cube.
+    autoProbe.update(renderer, scene, camera, filmTime ?? now, reflection, film, !indoor, false)
+  }
   if (draw) try {
     // Newly built props can allocate more cells after the initial images
     // decoded. Commit the sheet before *any* camera sees this film frame.
@@ -553,22 +569,26 @@ function tick(ms: number, draw = true, filmTime?: number) {
     renderer.shadowMap.autoUpdate = false
     if (film || swing || quality === 'ultra' || ++shadeAge >= 2) { renderer.shadowMap.needsUpdate = true; shadeAge = 0; shadeFacing = facing; shadeX = pose.x; shadeZ = pose.z }
     sky.bake(renderer)
-    autoProbe.update(renderer, scene, camera, filmTime ?? now, probe || quality === 'low' ? 0 : lighting.uReflections.value, film)
+    // Fit the atlas to the shot *before* capturing the local environment.
+    // Reuse only static sets with the same lens, pose, light and depth inputs.
+    if (studio && renderer.shadowMap.enabled && renderer.shadowMap.type === THREE.PCFShadowMap) {
+      renderer.shadowMap.needsUpdate = !staticShadows.canReuse(scene,camera,sky.sun)
+    } else staticShadows.reset()
+    const wetRoad = !studio && world && env.uWetness.value > 0 && quality !== 'low'
+    if (film && (probe || reflection > 0 || receivers.size || wetRoad || (wet && tier.mirror))) {
+      prepareSunAtlas(renderer, scene, camera, sky.sun)
+    }
+    autoProbe.update(renderer, scene, camera, filmTime ?? now, reflection, film, !indoor)
     if (probe) probe.update(renderer, scene, camera, probePoint, probeStrength, probeSubject)
     for (const plane of receivers) plane.update(renderer, scene, camera)
     if (wet && tier.mirror) {
       mirror ??= new Mirror(Math.round(renderer.domElement.width * tier.mirror), Math.round(renderer.domElement.height * tier.mirror), tier.samples)
       mirror.update(renderer, scene, camera, world!.under)
     }
-    if (!studio && world && env.uWetness.value > 0 && quality !== 'low') {
+    if (wetRoad && world) {
       roadMirror ??= new Mirror(Math.ceil(renderer.domElement.width / 2), Math.ceil(renderer.domElement.height / 2), 0, true)
       roadMirror.update(renderer, scene, camera, world.under)
     } else if (roadMirror) { roadMirror.dispose(); roadMirror = null }
-    // The sun fits both cascades to the camera. Only an unchanged set with
-    // the same lens, pose, light and depth inputs can use the previous atlas.
-    if (studio && renderer.shadowMap.enabled && renderer.shadowMap.type === THREE.PCFShadowMap) {
-      renderer.shadowMap.needsUpdate = !staticShadows.canReuse(scene,camera,sky.sun)
-    } else staticShadows.reset()
     pipeline.render(scene, camera, tier, scale < 1 ? 0.12 : 0, manual && landed)
   } catch (error) {
     staticShadows.reset()
@@ -725,6 +745,7 @@ function hud(ms: number, pose: Pose, distance: number) {
     lighting(mode: 'studio' | 'daylight') {
       if (!studio || indoor === (mode === 'studio')) return
       indoor = mode === 'studio'
+      fitLighting()
       sky.set(origin.lat, hour, indoor)
     },
     areaLight(colour: number, lumens: number, width: number, height: number) {
@@ -755,12 +776,15 @@ function hud(ms: number, pose: Pose, distance: number) {
       env.uWetness.value = THREE.MathUtils.clamp(wetness, 0, 1)
       env.uWind.value = THREE.MathUtils.clamp(wind, 0, 2)
     },
-    resetExposure(gain?: number) { pipeline.resetExposure(gain) },
+    resetExposure(gain?: number | 'auto') { pipeline.resetExposure(gain) },
     waves: configureWaves,
     effects(options: Effects) {
-      sky.direct(options)
-      waterLook.rain.value = effectValue(options, 'waterRain')
-      sky.setShadowSoftness(configureEffects(options, studio, env.uWetness.value))
+      const { effects, gain } = filmLighting(options, indoor, sky.altitude, env.uWetness.value)
+      const exposure = pipeline.setLighting(indoor, gain)
+      sky.direct(effects)
+      waterLook.rain.value = effectValue(effects, 'waterRain')
+      sky.setShadowSoftness(configureEffects(effects, indoor, env.uWetness.value))
+      return { effects, exposure }
     },
     planar(...args: [number, number, number, number, number, number, number, number, number, number]) {
       const plane = new PlanarSurface(scene, ...args)

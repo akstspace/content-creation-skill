@@ -4,7 +4,7 @@ const ease = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k
 const P = 0.6
 
 export default {
-  name: 'FILM_NAME', place: '52.3702,4.8952', month: 5, hour: 10, crowd: 0.3, music: 'cheeky',
+  name: 'FILM_NAME', place: '52.3702,4.8952', month: 5, crowd: 0.3, music: 'cheeky',
   characters: ['mara'],
   shots: [
     {

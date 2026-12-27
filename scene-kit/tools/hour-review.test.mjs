@@ -33,7 +33,7 @@ test('each hour settles at frame zero and meters a fresh draw with the authored 
     const tick = [false, 3, hour, .93, 0], draw = [true, 3, hour, .93, 0]
     assert.equal(calls.length,4)
     for (const call of calls.slice(0, -3)) assert.deepEqual(call, tick)
-    assert.deepEqual(calls.slice(-3), [draw, ['reset'], draw])
+    assert.deepEqual(calls.slice(-3), [draw, ['reset', 'auto'], draw])
   }
   S.step = () => { S.cam.x++ }
   assert.throws(() => renderHour({ S, gt }, { ...view, hour: 8 }), /Camera moved/)

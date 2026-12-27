@@ -8,6 +8,8 @@ For a photographic match, keep a baseline and compare a reference at the same cr
 
 ### Comparing world builds
 
+Run `node tools/exterior-review.mjs out/exterior` to check a fresh daylight set. It compares inherited lighting with the explicit profile, tests contact shading, fog and local reflections separately, and checks the first frame back in daylight after night and studio lighting. The report records the resolved exposure and effects, including a fixed gain while the clock moves. Check a new composition as well: lighting cannot supply missing geometry, material detail or a clear line of sight.
+
 For a set of fixed cameras, put a `cameras.mjs` in the film directory. Export an object keyed by camera ID. Each entry takes film options, optional `setup(S)` and a repeatable `frame(S)` for the composition. Store optional photographic targets in `reference/<id>.png` beside the module. The review records their paths for pairing afterwards. Example:
 
 ```js

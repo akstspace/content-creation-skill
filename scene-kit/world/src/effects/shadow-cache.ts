@@ -6,6 +6,34 @@ import { SunLightShadow } from 'three/addons/lights/SunLightShadow.js'
 const MAX_VALUES = 131072
 const MAX_OBJECTS = 8192
 
+/** Prepare both sun cascades from the main camera before a cube or mirror
+ * samples them. Layer 31 draws only the sun; its shadow camera still sees
+ * layers 0 and 30. Three clears needsUpdate on success, so the colour pass
+ * can use the same atlas. Leave nonstandard shadow setups to the main pass. */
+export function prepareSunAtlas(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, sun: SunLight) {
+  if (!gl.shadowMap.enabled || !gl.shadowMap.needsUpdate || gl.shadowMap.autoUpdate ||
+      !sun.visible || !sun.castShadow || sun.parent !== scene || !sun.layers.test(camera.layers) ||
+      camera.layers.mask !== 1 || !sun.shadow.camera.layers.isEnabled(30)) return
+  let custom = false
+  scene.traverseVisible(o => {
+    if (o !== sun && (o.layers.isEnabled(31) || (o.castShadow && 'isLight' in o))) custom = true
+  })
+  if (custom) return
+  const mask = sun.layers.mask, background = scene.background, clear = gl.autoClear
+  try {
+    scene.background = null
+    gl.autoClear = false
+    camera.layers.set(31)
+    sun.layers.enable(31)
+    gl.render(scene, camera)
+  } finally {
+    camera.layers.set(0)
+    sun.layers.mask = mask
+    gl.autoClear = clear
+    scene.background = background
+  }
+}
+
 // As in the renderer, edits to vertex/index data must set needsUpdate. Include
 // identities as well: replacing an attribute usually starts its version at 0.
 function attribute(key: unknown[], a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) {

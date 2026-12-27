@@ -5,7 +5,7 @@ import { cover, validateFinish } from './paint.mjs'
 import { prepareSurfaces, surfaceOf } from './surface.mjs'
 import { assembleBench } from './bench.mjs'
 import { speechAt } from './articulation.mjs'
-import { effectsFor, solarHour } from './effects.mjs'
+import { effectsFor, shotHour, solarHour } from './effects.mjs'
 import { route } from './route.mjs'
 import { playPreset } from './presets.mjs'
 import { prepareStreet, clearOpening } from './continuity.mjs'
@@ -28,7 +28,7 @@ export class Set {
     // frame starts at a safe pavement and follows the nearest street.
     const r = gt.roamer; this.o = film.compass && !film.studio ? { x: 0, z: 0, h: 0 } : { x: r.x, z: r.z, h: r.heading }
     gt.setView('third'); gt.setMode('run'); gt.quality = film.quality ?? 'high'
-    gt.setHour(this.lastHour = solarHour(film.hour ?? 9.5))
+    gt.setHour(this.lastHour = shotHour(film))
     const c = gt.crowd
     prepareStreet(gt, film); this.me = c.me
     // Actors are people taken out of the hands of the street.
@@ -119,11 +119,11 @@ export class Set {
       // Shadows fade out with distance, where they would be coarse.
       m.material.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vWide;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWide = position.xy;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vWide;').replace('opacity * (', 'opacity * (1. - smoothstep(6., 15., length(vWide))) * (') }
       m.rotation.x = -Math.PI / 2; m.position.set(this.o.x, -.0009, this.o.z); m.receiveShadow = true; m.renderOrder = 1; gt.scene.add(m) }))
-    this.floor = 0; gt.sky.setRange(1e5)
+    this.floor = 0
   }
   level(x, z) { return this.floor ?? gt.world.level(x, z) }
   /** Local solar hour. A frame override can be cleared to return to the shot clock. */
-  get hour() { return this.clockHour ?? this.shot?.hour ?? this.film.hour ?? 9.5 }
+  get hour() { return this.clockHour ?? shotHour(this.film, this.shot) }
   set hour(value) { this.clockHour = value === undefined ? undefined : solarHour(value) }
   /** A place on the set: d metres along the street from the start, s metres to its right */
   at(d, s) { const { x, z, h } = this.o; return { x: x + Math.sin(h) * d + Math.cos(h) * s, z: z - Math.cos(h) * d + Math.sin(h) * s } }
@@ -552,9 +552,10 @@ export class Set {
     if (hour !== this.lastHour) gt.setHour(this.lastHour = hour)
     const effects = effectsFor(this.film.effects, this.shot?.effects, this.effects)
     gt.waves?.(effects)
-    if (draw) {
+    // Sparse reviews still advance subject selection on every live tick.
+    if (draw || this.live) {
       if (this.film.studio) gt.lighting(this.shot?.lighting ?? this.film.lighting ?? 'studio')
-      gt.effects?.(effects)
+      this.resolvedLighting = gt.effects?.(effects)
       const { subject, height, strength } = this.probe ?? {}
       if (subject?.show) gt.reflect(subject.x, subject.y + height, subject.z, strength, subject.group)
       else if (this.probe !== undefined) gt.reflect(0, 0, 0, 0)
@@ -614,6 +615,7 @@ export class Thing {
       const geo = kind === 'street' || (this.set.film.studio && !contact && kind === 'vehicle') ? swept(raw) : raw
       const rig = gt.traffic.rig?.(geo, seed, driver, passengers)
       if (rig) this.rig = rig
+      if (kind === 'vehicle') this.group.userData.vehicleRoot = true
       let material = rig?.material ?? m.material
       if (kind === 'street') {
         // The film order is deterministic even when glTFs and map tiles load

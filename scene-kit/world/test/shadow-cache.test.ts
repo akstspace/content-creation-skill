@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { SunLight } from 'three/addons/lights/SunLight.js'
 import { expect, it } from 'vitest'
-import { ShadowCache } from '../src/effects/shadow-cache'
+import { prepareSunAtlas, ShadowCache } from '../src/effects/shadow-cache'
 
 function atlas() {
   const map = new THREE.WebGLRenderTarget(128, 64)
@@ -22,6 +22,35 @@ function setup() {
   const blocked = () => expect([reuse(), reuse()]).toEqual([false, false])
   return { cache, scene, camera, sun, mesh, reuse, refresh, blocked }
 }
+
+it('draws just the sun with the main lens, preserving all shadow casters and restoring state on failure', () => {
+  const { scene, camera, sun, mesh } = setup()
+  scene.add(sun)
+  sun.shadow.camera.layers.enable(30)
+  const background = scene.background = new THREE.Color(0x456789)
+  let draws = 0
+  const gl = {
+    shadowMap: { enabled:true, autoUpdate:false, needsUpdate:true }, autoClear:true,
+    render(view: THREE.Scene, lens: THREE.Camera) {
+      expect(view).toBe(scene); expect(lens).toBe(camera)
+      expect(scene.background).toBeNull(); expect(this.autoClear).toBe(false)
+      expect(camera.layers.test(sun.layers)).toBe(true)
+      expect(camera.layers.test(mesh.layers)).toBe(false)
+      expect(sun.shadow.camera.layers.test(mesh.layers)).toBe(true)
+      if (++draws === 2) throw new Error('atlas failed')
+      this.shadowMap.needsUpdate = false
+    },
+  }
+  const prepare = () => prepareSunAtlas(gl as unknown as THREE.WebGLRenderer, scene, camera, sun)
+  prepare(); prepare()
+  expect(draws).toBe(1)
+  gl.shadowMap.needsUpdate = true
+  const extra = new THREE.PointLight(); extra.castShadow = true; scene.add(extra)
+  prepare(); expect(draws).toBe(1); scene.remove(extra)
+  expect(prepare).toThrow('atlas failed')
+  expect([camera.layers.mask, sun.layers.mask, gl.autoClear]).toEqual([1,1,true])
+  expect(scene.background).toBe(background)
+})
 
 it('reuses a static set through colour, lighting power and non-caster changes', () => {
   const { cache, scene, sun, mesh, reuse, refresh } = setup()

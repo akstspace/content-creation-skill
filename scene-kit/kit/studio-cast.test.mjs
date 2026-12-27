@@ -48,6 +48,8 @@ test('report a procedural pose that would be ignored by an imported animal', asy
 
 test('check linear exposure gain, f-stop and focal depth on every take', async t => {
   assert.deepEqual(await testFilm(t, 'exposure:.96,aperture:2.8', 'S.focus=2.2'), [])
+  assert.deepEqual(await testFilm(t, `lighting:'daylight',exposure:'auto'`), [])
+  assert.match((await testFilm(t, `exposure:'1.16'`)).join(' '), /exposure/)
   assert.match((await testFilm(t, 'exposure:0')).join(' '), /exposure/)
   assert.match((await testFilm(t, 'aperture:-1')).join(' '), /aperture/)
   assert.match((await testFilm(t, 'aperture:1.4', 'S.focus=Infinity')).join(' '), /focus/)

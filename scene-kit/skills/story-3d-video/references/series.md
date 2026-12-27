@@ -27,7 +27,7 @@ kit story lock                              # after rendering
 
 1. **People before plot.** For each: what they **want**, the **flaw** that keeps them from it, how they **talk** (with one line they would say), and what is between them and each other. A scene is two wants that do not fit. Two or three people are enough for a series.
 2. **Make them once.** Different faces, main colours, outlines and voices, so that they are told apart from afar and with closed eyes. Render the sheets, look, and leave the files alone.
-3. **Places.** Two or three, scouted, with the hour. Give `side` (metres to the right of the middle) where `kit scout` shows room to walk. The same place at the same hour feels like home; change one thing at a time.
+3. **Places.** Scout two or three. Leave `hour` out for the shared late-afternoon light, or set it on a place and override it per episode. Give `side` (metres to the right of the middle) where `kit scout` shows room to walk. The same place at the same hour feels like home; change one thing at a time.
 4. **Things that come back.** An object, a sentence, an animal. Each time they mean a little more.
 5. **Write the episode** as scenes (below). `kit story brief` first: it says on one page who everybody is and what has happened.
 6. **Read the lines aloud in your head, one person at a time.** If two people could swap lines, rewrite one.

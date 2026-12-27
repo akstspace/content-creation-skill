@@ -8,6 +8,8 @@ A 3D world, people, things and cameras for making films from a script, for peopl
 
 **[Collisions, breakable props and water](skills/story-3d-video/references/physics.md)** · `node kit/kit.mjs physics sedan --json` · [Render the asset library](tools/asset-review.mjs)
 
+Mapped films and custom sets with `lighting:'daylight'` share [outdoor lighting defaults](kit/exterior.json). The clock defaults to 16.58 solar hours. Exposure follows the sun through dusk and night. Set `effects:{sunRotation:0}` for the geographic sun direction or `exposure:'auto'` to meter the opening frame. [Lighting controls](skills/story-3d-video/references/api.md#lighting-and-reflections) · [Test a new exterior](tools/exterior-review.mjs)
+
 ```sh
 npm ci --ignore-scripts
 npx playwright install chromium --only-shell

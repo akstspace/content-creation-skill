@@ -1,4 +1,10 @@
 import ranges from './effects.json' with { type: 'json' }
+import exterior from './exterior.json' with { type: 'json' }
+
+export function shotHour(film, shot) {
+  const indoor = film.studio && (shot?.lighting ?? film.lighting) !== 'daylight'
+  return solarHour(shot?.hour ?? film.hour ?? (indoor ? 9.5 : exterior.hour))
+}
 
 export function solarHour(value) {
   if (!Number.isFinite(value) || value < 0 || value > 24) throw new RangeError('hour must be 0 to 24')

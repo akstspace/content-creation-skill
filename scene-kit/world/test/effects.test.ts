@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import * as THREE from 'three'
-import { configureEffects, fx } from '../src/effects/controls'
+import { configureEffects, filmLighting, fx } from '../src/effects/controls'
+import exterior from '../../kit/exterior.json'
 import { PlanarSurface } from '../src/effects/planar'
 import { ReflectionProbe } from '../src/effects/reflections'
 import { coat, vehicleProbe } from '../src/meshes/vehicles/coat'
@@ -17,6 +18,23 @@ vi.mock('../src/textures/load', async importOriginal => ({
 }))
 
 afterEach(() => { configureEffects({}) })
+
+it('inherits the same exterior grade in daylight and eases through the twilight exposure studies', () => {
+  const profile = (altitude: number) => filmLighting({}, false, altitude, 0)
+  expect(profile(23)).toEqual({ effects:exterior.effects, gain:1.16 })
+  expect(profile(-5).gain).toBe(.62)
+  expect(profile(-20).gain).toBe(.5)
+  expect(profile(-5).effects.temperature).toBe(0)
+  expect(profile(-10).effects.keyLight).toBe(1)
+  for (const boundary of [-18, -5, 6]) {
+    expect(profile(boundary - .001).gain).toBeCloseTo(profile(boundary + .001).gain, 6)
+  }
+  const authored = Object.freeze({ keyLight:0, sunRotation:0, reflections:0, ao:0, fogDensity:0, temperature:-.2 })
+  expect(filmLighting(authored, false, 35, .9).effects).toEqual({ ...exterior.effects,...authored })
+  expect(filmLighting(authored, true, 35, .9)).toEqual({ effects:authored,gain:0 })
+  expect(filmLighting({}, false, 35, .7).effects.fogDensity).toBeCloseTo(.0005 * (1 + .85 * .7), 8)
+  expect(profile(30).effects).toEqual(exterior.effects)
+})
 
 it('keeps effect uniforms live and resets a shot without stale grading', () => {
   const saved = fx.uCurve.value, scatter = fx.uSkinScatter

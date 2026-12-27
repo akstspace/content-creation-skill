@@ -39,9 +39,9 @@ export function renderHour({ S, gt }, { hour, camera, startTime, focus, aperture
   // clock fixed so wind, water and grain stay in phase.
   step(false)
   step(true) // Refresh shadows, probes and wet mirrors before metering this sky.
-  gt.resetExposure()
+  gt.resetExposure('auto')
   step(true)
-  return { hour: S.hour, effects: { ...S.film.effects, ...S.effects } }
+  return { hour: S.hour, effects: S.resolvedLighting?.effects ?? { ...S.film.effects, ...S.effects } }
 }
 
 function plan(id, film, out) {
@@ -80,9 +80,9 @@ async function review(browser, url, file, out, size, { id, film, frames }) {
   check()
   if (!modules.size) throw new Error(`${id}: no film modules loaded`)
   for (const path of [...modules.keys()].sort()) hash.update(path).update(await modules.get(path).body())
-  const { camera, startTime, focus, aperture, wetness, hour, exposure, effects } = shot
+  const { camera, startTime, focus, aperture, wetness, hour, effects } = shot
   const record = { id, ...settings, castSlots, stage: STAGE, ...shot, source: hash.digest('hex'),
-    authored: { hour, exposure, overcast: effects.overcast }, exposure: 'auto' }
+    authored: { hour, exposure: film.exposure, overcast: effects.overcast }, exposure: 'auto' }
   for (const frame of frames) {
     const light = await scene.evaluate(renderHour, { camera, startTime, focus, aperture, wetness, hour: frame.hour })
     check()

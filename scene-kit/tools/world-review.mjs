@@ -101,7 +101,8 @@ export async function pose({ S, gt }) {
   return { camera, fps, preRoll, startTime, focus: S.focus, aperture: S.aperture ?? film.aperture ?? 0,
     studio: film.studio, lighting: film.lighting, compass: film.compass, keep: film.keep, landmarks: film.landmarks,
     traffic: film.traffic, crowd: film.crowd, clearCrowd: film.clearCrowd, animals: film.animals,
-    hour: S.hour ?? film.hour ?? 9.5, exposure: film.exposure, effects: { ...film.effects, ...S.effects },
+    hour: S.hour ?? film.hour ?? 9.5, exposure: S.resolvedLighting?.exposure ?? film.exposure,
+    effects: S.resolvedLighting?.effects ?? { ...film.effects, ...S.effects },
     wetness: S.wetness, wind: S.wind, details, map: film.studio ? undefined : world.status }
 }
 

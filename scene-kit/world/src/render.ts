@@ -69,6 +69,7 @@ export class Pipeline {
   /** How bright the picture is on the whole, one pixel each, now and a frame ago */
   private seen = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }))
   private seenAt = -Infinity
+  private exposureOverride?: number | 'auto'
   private meter = pass({ tMap: u<THREE.Texture | null>(null), tWas: u<THREE.Texture | null>(null), uRate: u(1) }, /* glsl */ `
     uniform sampler2D tMap, tWas; uniform float uRate;
     void main() {
@@ -167,9 +168,21 @@ ${BLOOM_COMPOSITE}
     this.gl.render(this.quad, this.cam)
   }
 
-  resetExposure(gain = 0) {
+  resetExposure(gain?: number | 'auto') {
     this.seenAt = -Infinity
-    this.last.uniforms.uExposure.value = gain
+    this.exposureOverride = gain
+    this.last.uniforms.uExposure.value = typeof gain === 'number' ? gain : 0
+  }
+
+  /** The map loader and the lighting rig are independent. AO, fog and the final
+   * pass share this uniform, even when a shot changes rig on a standing set. */
+  setLighting(indoor: boolean, defaultGain: number) {
+    const studio = this.ao.uniforms.uStudio
+    if (studio.value !== indoor) this.seenAt = -Infinity
+    studio.value = indoor
+    const gain = this.exposureOverride ?? defaultGain
+    this.last.uniforms.uExposure.value = gain === 'auto' ? 0 : gain
+    return gain || 'auto'
   }
 
   private toSun = new THREE.Vector3()

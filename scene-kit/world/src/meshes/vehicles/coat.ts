@@ -38,6 +38,9 @@ export function enableVehicleProbe(enabled: boolean) {
 export const coat = new VehicleMaterial({ vertexColors: true, clearcoat: 1, clearcoatRoughness: 0.03, transparent: true, depthWrite: true, premultipliedAlpha: true })
 /** How much of a street the reflections pretend to see near the horizon, 0 for open land or water. */
 export const town = { value: 0.92 }
+/** Custom daylight sets get the same lacquer as streets, without inventing
+ * storefronts in reflections on a country road. */
+export const exteriorCoat = { value: 0.92 }
 
 // driveVertex animates transformed and objectNormal before the coat runs. Use
 // those for lighting and ground contact, but project grain in the bind pose.
@@ -121,7 +124,7 @@ const LOOK = /* glsl */ `
   bool paint = vSurf.w < -.5;
   bool lacquer = paint && fx < 0;
   // The studio has its own strip lights; keep their balance and the night response.
-  float coatDay = (lacquer || fx == -2) ? uTown * (1. - smoothstep(.08, .7, uNight)) : 0.;
+  float coatDay = (lacquer || fx == -2) ? uExteriorCoat * (1. - smoothstep(.08, .7, uNight)) : 0.;
   float wetFace = uWetness * smoothstep(-.2, .3, vOn.y), run = 0., waterCover = 0., rainRoughness = 0.;
   if (fx >= 0) {
     // A quarter on top of the layer turns the grain by 90 degrees where the surface faces up.
@@ -237,7 +240,7 @@ const LOOK = /* glsl */ `
     // the tyres. Both follow the footprint without rotating with the tread.
     vec2 sq = vColor.rg * vColor.rg;
     float falloff = mix(dot(sq,sq), sq.x + sq.y, vSurf.z);
-    cAlpha = (1. - smoothstep(.015, 1., falloff)) * vSurf.y * mix(mix(.68, .94, uTown), 1., vSurf.z);
+    cAlpha = (1. - smoothstep(.015, 1., falloff)) * vSurf.y * mix(mix(.68, .94, uExteriorCoat), 1., vSurf.z);
     if (cAlpha < .002) discard;
   }
   else if (fx == -9) { float s = abs(fract((kp.x + kp.y) * 55.) - .5); cb *= mix(.75, .55 + s, 1. - smoothstep(.003, .012, cw)); }
@@ -279,7 +282,7 @@ const LOOK = /* glsl */ `
       // The filtered speckle channel gives the height of coalesced drops.
       // Opposite edges tip the reflection in opposite directions. A broad
       // footprint averages the slopes away as the vehicle recedes.
-      if (uTown > 0.) {
+      if (uExteriorCoat > 0.) {
         vec2 uv = kp * .32 + cSeed;
         float dx = texture2D(uNoise, uv + vec2(1./256., 0.)).a - water.a;
         float dy = texture2D(uNoise, uv + vec2(0., 1./256.)).a - water.a;
@@ -305,7 +308,7 @@ coat.onBeforeCompile = (s, gl) => {
   // Worst vehicle variant: surfaces (2), noise, print, portraits (3), DFG and sky.
   const lights = s.numSunLightShadows + s.numDirLightShadows + s.numPointLightShadows + s.numSpotLightShadows + s.numSpotLightMaps + s.numLightProbeGrids + (s.numRectAreaLights ? 2 : 0)
   const probe = s.defines?.VEHICLE_PROBE && 9 + lights < gl.capabilities.maxTextures
-  Object.assign(s.uniforms, env, surf, vehicleProbe, { uTown: town, uPrint: prints, uDriver: driverMap, uFaceB: otherFaces[0], uFaceC: otherFaces[1] })
+  Object.assign(s.uniforms, env, surf, vehicleProbe, { uTown: town, uExteriorCoat: exteriorCoat, uPrint: prints, uDriver: driverMap, uFaceB: otherFaces[0], uFaceC: otherFaces[1] })
   s.vertexShader = s.vertexShader
     .replace('#include <common>', `#include <common>\nuniform vec3 uSunDir; uniform float uTown; attribute vec4 surf; attribute float shade; varying vec4 vSurf; varying vec3 vOp, vOn, vPaint; varying float vShade;
       // Direction of its own z axis in the world, its height, and a number that stays with it
@@ -330,7 +333,7 @@ coat.onBeforeCompile = (s, gl) => {
         vSunShadowWorldPosition.xyz += mix(.12, 1., uTown) * (uSunDir * .055 + shadowWorldNormal * .06 * (1. - abs(dot(shadowWorldNormal, uSunDir))));
       #endif`)
   s.fragmentShader = s.fragmentShader
-    .replace('#include <common>', `#include <common>\n${SURF_GLSL}\n${PRINT_GLSL}\nuniform float uNight, uTown, uWetness; uniform vec3 uHorizon, uZenith, uSunDir, uSunCol; uniform sampler2D uNoise; varying vec4 vSurf; varying vec3 vOp, vOn, vPaint; varying float vShade; flat varying vec4 vPose;
+    .replace('#include <common>', `#include <common>\n${SURF_GLSL}\n${PRINT_GLSL}\nuniform float uNight, uTown, uExteriorCoat, uWetness; uniform vec3 uHorizon, uZenith, uSunDir, uSunCol; uniform sampler2D uNoise; varying vec4 vSurf; varying vec3 vOp, vOn, vPaint; varying float vShade; flat varying vec4 vPose;
       ${REST}
       vec2 kitUv() {
         #ifdef MOVING
@@ -407,11 +410,11 @@ coat.onBeforeCompile = (s, gl) => {
         if (weight > 0.) {
           // A blank sweep in the cube must not erase the light panels in the
           // prefiltered studio. Retain the local scene on mirrors and metal.
-          weight *= mix(fx == -2 ? .54 : .72, 1., uTown);
+          weight *= mix(fx == -2 ? .54 : .72, 1., uExteriorCoat);
           // Project upward rays to an approximate crown height above the
           // probe. The roof and bonnet then sample different parts of the
           // captured canopy. Ease back to distant rays near the horizon.
-          if (uTown > 0. && panelRay.y > .05) {
+          if (uExteriorCoat > 0. && panelRay.y > .05) {
             vec3 offset = panelAt - uVehicleProbe.xyz;
             float t = max(6. - offset.y, 1.) / panelRay.y;
             float local = smoothstep(.05, .35, panelRay.y) * (1. - smoothstep(5., 13., length(offset)));

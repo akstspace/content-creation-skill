@@ -1,10 +1,50 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Set as Stage } from './director.mjs'
-import { effectsFor } from './effects.mjs'
+import { effectsFor, shotHour } from './effects.mjs'
 import { materialRepeat, validateFinish } from './paint.mjs'
-import { statSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import materials from './library/materials.json' with { type: 'json' }
+import exterior from './exterior.json' with { type: 'json' }
+
+test('outdoor films and daylight shots share a default clock, with shot and frame precedence', () => {
+  const S = Object.assign(Object.create(Stage.prototype), { film:{} })
+  assert.equal(S.hour,16.58)
+  S.film = { studio:0xffffff }; assert.equal(S.hour,9.5)
+  S.shot = { lighting:'daylight' }; assert.equal(S.hour,16.58)
+  S.film.lighting = 'daylight'; S.shot.lighting = 'studio'; assert.equal(S.hour,9.5)
+  S.film.hour = 11; S.shot.hour = 0; assert.equal(S.hour,0)
+  S.hour = 14; assert.equal(S.hour,14); S.hour = undefined; assert.equal(S.hour,0)
+  assert.deepEqual(effectsFor(exterior.effects), exterior.effects)
+})
+
+test('starter films and series leave outdoor light to the director unless the author sets a clock', async t => {
+  for (const name of ['story', 'dialogue']) {
+    const film = (await import(`./templates/${name}.mjs`)).default
+    assert.equal(film.hour, undefined)
+    for (const shot of film.shots) assert.equal(shotHour(film, shot), exterior.hour)
+  }
+  const series = await import('./story.mjs')
+  const dir = mkdtempSync(join(tmpdir(), 'kit-clock-'))
+  t.after(() => rmSync(dir, { recursive:true, force:true }))
+  const home = series.create('series', dir), file = join(home, 'story.json')
+  const story = JSON.parse(readFileSync(file, 'utf8'))
+  const place = story.world.places.home
+  place.place = '52.3702,4.8952'
+  writeFileSync(file, JSON.stringify(story))
+  const generate = async folder => (await import(pathToFileURL(series.film(folder)))).default
+  assert.equal((await generate(series.episode(home, 'First'))).hour, undefined)
+  assert.ok(series.brief(home).includes(`${place.place} at ${exterior.hour} h`))
+  place.hour = 7
+  writeFileSync(file, JSON.stringify(story))
+  assert.equal((await generate(series.episode(home, 'Second'))).hour, 7)
+  const next = series.episode(home, 'Third'), scenes = join(next, 'scenes.json')
+  writeFileSync(scenes, JSON.stringify({ ...JSON.parse(readFileSync(scenes, 'utf8')), hour:0 }))
+  assert.equal((await generate(next)).hour, 0)
+})
 
 test('library materials load at their catalog scale even on stages with only the model index', () => {
   const stage = new Map()

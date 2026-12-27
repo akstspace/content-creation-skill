@@ -51,7 +51,7 @@ kit character list; ls films characters models textures 2>/dev/null   # what ear
 2. **Choose where.** Any country. Take the place from the story: `kit place "street, city"`, then `kit scout <lat,lon>` for pictures with metres on them and the position of the pavements. For a mapped building use its ID: `place: 'taj-mahal'`, `kit scout taj-mahal` (`kit search --kind landmark --limit 100` lists the catalog). Or `studio: true` for objects and explanations.
 3. **Cast.** Characters who matter get a file (skill 3d-characters), so they stay the same. Others come from the street: `kit people <lat,lon>`.
 4. **Find things** with `kit search`; what the library does not have, find by web research as the skill 3d-assets describes; new surfaces, logos and labels: skill 3d-retexture.
-5. **Write `film.mjs`** from a template. Everything `S` can do is in `references/api.md`.
+5. **Write `film.mjs`** from a template. For an exterior, use a map or select `lighting:'daylight'` on a custom studio set. The story and dialogue templates inherit the shared [outdoor lighting defaults](references/api.md#lighting-and-reflections). Check the first still before adding lights. Everything `S` can do is in `references/api.md`.
 6. **`check`, then `sheet`, and look at the picture.** Is the face free? Is the subject where the eye goes? Does the caption cover anything that matters? Does anybody stand in a wall or a parked car? Fix, look again. Never render a film whose sheet you have not seen.
 7. **`draft`**, and look at frames where something moves: `ffmpeg -ss 12 -i ... -frames:v 1 f.jpg`.
 8. **`render`**, then check length, a few frames, and any requested audio: `ffmpeg -i film.mp4 -af volumedetect -f null -`. Tell the user what you could not check: you cannot hear it.

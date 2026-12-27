@@ -40,7 +40,7 @@ export async function check(path) {
   for (const q of [film, ...film.shots]) {
     if (q.lighting !== undefined && (!film.studio || !['studio', 'daylight'].includes(q.lighting))) errors.push(`${q.id ?? 'film'}: lighting needs a studio set and either 'studio' or 'daylight'`)
     try { effectsFor(q.effects); if (q.hour !== undefined) solarHour(q.hour) } catch (e) { errors.push(`${q.id ?? 'film'}: ${e.message}`) }
-    if (q.exposure !== undefined && !(Number.isFinite(q.exposure) && q.exposure > 0)) errors.push(`${q.id ?? 'film'}: exposure must be a positive gain`)
+    if (q.exposure !== undefined && q.exposure !== 'auto' && !(Number.isFinite(q.exposure) && q.exposure > 0)) errors.push(`${q.id ?? 'film'}: exposure must be a positive gain or 'auto'`)
   }
   if (n !== undefined && (!Number.isInteger(n) || n < 2 || n > 22 || (!film.studio && film.crowd !== 0))) errors.push('castSlots needs an integer from 2 to 22 and either a studio or crowd:0')
   let cast = []; try { cast = castFor(film.people ? { code } : { code, lat, lon, month: (film.month ?? 6) - 1 }, film.characters, n && !errors.length ? [n, Math.min(n, 11), Math.min(n, 13)] : undefined) } catch (e) { errors.push(e.message) }

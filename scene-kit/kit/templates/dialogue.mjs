@@ -15,7 +15,7 @@ const stand = (S) => { S.move(S.k, 12, P); S.move(S.t, 13.5, P); S.lookAt(S.k, S
 const talk = (S, who) => { S.k.act.talk = who === 'kofi' ? 0.9 : 0; S.t.act.talk = who === 'tomas' ? 0.9 : 0; S.k.act.nod = who === 'tomas' ? 0.15 : 0 }
 
 export default {
-  name: 'FILM_NAME', place: '19.41246,-99.17092', month: 9, hour: 9, crowd: 0.25, music: 'calm', characters: ['kofi', 'tomas'],
+  name: 'FILM_NAME', place: '19.41246,-99.17092', month: 9, crowd: 0.25, music: 'calm', characters: ['kofi', 'tomas'],
   shots: [
     { id: 'two', say: LINES.slice(0, 2), setup: both, frame(S, t, k) { stand(S); talk(S, speaker(S, t, LINES.slice(0, 2)).by); S.shoot({ d: 12.7 + (k - 0.5) * 0.4, s: P - 2.9, y: 1.55 }, { d: 12.75, s: P, y: 1.35 }, 46) } },
     { id: 'kofi', say: LINES.slice(2, 3), setup: both, frame(S, t) { stand(S); talk(S, 'kofi'); S.shoot({ d: 13.9, s: P - 0.6, y: 1.7 }, { d: 12, s: P, y: 1.55 }, 32) } },

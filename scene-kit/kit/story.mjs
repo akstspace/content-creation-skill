@@ -1,6 +1,7 @@
 // Stories in several films: one file that knows the people, the places and what has happened, scenes in plain words that
 // become films, and a check that everything still fits together.
 import { spot } from './stage.mjs'
+import { shotHour } from './effects.mjs'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
@@ -25,7 +26,7 @@ export function create(name, folder) {
   const home = resolve(folder, name); if (existsSync(join(home, 'story.json'))) throw new Error(`${home} has a story already`)
   write(join(home, 'story.json'), {
     title: name, premise: 'Who wants what, and what is in the way. One sentence.', theme: 'What it is about underneath. A few words.', tone: 'dry, warm, never cruel',
-    world: { rules: ['What is always true here'], places: { home: { place: '', hour: 8, note: 'Fill in with: kit place, kit scout' } } },
+    world: { rules: ['What is always true here'], places: { home: { place: '', note: 'Fill in with: kit place, kit scout' } } },
     cast: { mara: { role: 'lead', wants: 'what they are after', flaw: 'what in them gets in the way', speech: 'how they talk; one line they would say', with: { tomas: 'what is between the two' } }, tomas: { role: 'friend', wants: '', flaw: '', speech: '', with: {} } },
     look: { music: 'calm', size: [1920, 1080], crowd: 0.25 }, running: ['Things that come back: a joke, an object, a place'], soFar: [], locked: {},
   })
@@ -54,6 +55,7 @@ const split = (who) => { const [name, outfit] = who.split('@'); return { name, o
 export function film(folder) {
   const home = root(folder), story = json(join(home, 'story.json')), e = json(join(folder, 'scenes.json')), at = story.world.places[e.place] ?? { place: e.place }, studio = e.place === 'studio'
   const cast = [...new Set(e.scenes.flatMap((s) => s.who ?? []))], shots = []
+  const hour = e.hour ?? at.hour ?? (studio ? 10 : undefined)
   let d = 10
   /** Who stood further back along the street in the scene before: whoever was on the left stays on the left. */
   let stood = []
@@ -99,7 +101,7 @@ function cut(S, t, who, by) {
 }
 
 export default {
-  name: ${q(basename(folder))}, ${studio ? 'studio: true' : `place: ${q(at.place)}`}, hour: ${e.hour ?? at.hour ?? 10}, month: ${e.month ?? at.month ?? 6}, crowd: ${story.look.crowd ?? 0.25}, music: ${q(e.music ?? story.look.music ?? 'calm')}, size: ${q(story.look.size ?? [1920, 1080])},${story.look.voice ? ` voice: ${q(story.look.voice)},` : ''}
+  name: ${q(basename(folder))}, ${studio ? 'studio: true' : `place: ${q(at.place)}`},${hour === undefined ? '' : ` hour: ${q(hour)},`} month: ${e.month ?? at.month ?? 6}, crowd: ${story.look.crowd ?? 0.25}, music: ${q(e.music ?? story.look.music ?? 'calm')}, size: ${q(story.look.size ?? [1920, 1080])},${story.look.voice ? ` voice: ${q(story.look.voice)},` : ''}
   characters: ${q(cast)},
   shots: [
 ${shots.join('\n')}
@@ -142,5 +144,6 @@ export function lock(home, again) {
 /** Everything somebody needs to write the next episode, on one page */
 export function brief(home) {
   const s = json(join(home, 'story.json')), all = episodes(home), line = (k, v) => (v ? `${k}: ${v}` : '')
-  return [`${s.title}`, line('premise', s.premise), line('theme', s.theme), line('tone', s.tone), '', 'PEOPLE (look from characters/<name>.json, never described anew)', ...Object.entries(s.cast).flatMap(([n, c]) => { let k = {}; try { k = character(n, home) } catch {} return [`  ${n}, ${c.role}: ${k.about ?? ''}`, `    wants ${c.wants || '?'} · flaw ${c.flaw || '?'} · talks ${c.speech || '?'}${k.outfits ? ` · outfits ${Object.keys(k.outfits).join(', ')}` : ''}`, ...Object.entries(c.with ?? {}).map(([o, t]) => `    with ${o}: ${t}`)] }), '', 'PLACES', ...Object.entries(s.world.places).map(([n, p]) => `  ${n}: ${p.place || '?'} at ${p.hour ?? 10} h${p.note ? `, ${p.note}` : ''}`), ...(s.world.rules ?? []).map((r) => `  always: ${r}`), '', 'COMES BACK', ...(s.running ?? []).map((r) => `  ${r}`), '', 'SO FAR', ...(all.length ? all.map((e) => `  ${e.id}: ${e.summary}${e.changes ? ` → ${e.changes}` : ''}`) : ['  nothing yet'])].filter((l) => l !== undefined).join('\n')
+  const places = Object.entries(s.world.places).map(([n, p]) => `  ${n}: ${p.place || '?'} at ${p.hour ?? (n === 'studio' ? 10 : shotHour({}))} h${p.note ? `, ${p.note}` : ''}`)
+  return [`${s.title}`, line('premise', s.premise), line('theme', s.theme), line('tone', s.tone), '', 'PEOPLE (look from characters/<name>.json, never described anew)', ...Object.entries(s.cast).flatMap(([n, c]) => { let k = {}; try { k = character(n, home) } catch {} return [`  ${n}, ${c.role}: ${k.about ?? ''}`, `    wants ${c.wants || '?'} · flaw ${c.flaw || '?'} · talks ${c.speech || '?'}${k.outfits ? ` · outfits ${Object.keys(k.outfits).join(', ')}` : ''}`, ...Object.entries(c.with ?? {}).map(([o, t]) => `    with ${o}: ${t}`)] }), '', 'PLACES', ...places, ...(s.world.rules ?? []).map((r) => `  always: ${r}`), '', 'COMES BACK', ...(s.running ?? []).map((r) => `  ${r}`), '', 'SO FAR', ...(all.length ? all.map((e) => `  ${e.id}: ${e.summary}${e.changes ? ` → ${e.changes}` : ''}`) : ['  nothing yet'])].filter((l) => l !== undefined).join('\n')
 }
