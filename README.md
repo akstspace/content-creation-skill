@@ -1,6 +1,6 @@
 # Content Creation Skill
 
-Build interactive guides, PDFs, slide decks, React documentation sites and captioned videos. Use Sift Frames for motion graphics and timeline editing. Use Scene Kit to stage 3D films, find models, design characters and change surfaces.
+Build interactive guides, PDFs, slide decks, React documentation sites and captioned videos. Use Sift Frames for motion graphics and timeline editing.
 
 **Based on [Visual Explainer](https://github.com/nicobailon/visual-explainer) by Nico Bailon and contributors.** Nico created the original agent skill, visual explanation approach and workflows. This independent adaptation uses [Sift Design](https://github.com/akstspace/sift-design) for the reader, diagrams, interactive controls and motion. See [credits and licenses](CREDITS.md).
 
@@ -46,10 +46,6 @@ Start with [content-creation-skill](skills/content-creation-skill/SKILL.md#choos
 | [sift-data-video](skills/sift-data-video/SKILL.md) | Chart comparisons and their limits | [Cache timing](examples/data-video.mp4) |
 | [sift-code-video](skills/sift-code-video/SKILL.md) | Line-by-line execution | [A cache miss](examples/code-video.mp4) |
 | [sift-three-video](skills/sift-three-video/SKILL.md) | Three.js exploded views with three labeled layers | [Lookup layers](examples/layers.mp4) |
-| [story-3d-video](scene-kit/skills/story-3d-video/SKILL.md) | Staged 3D films and product shots | Camera orbit around a product |
-| [3d-assets](scene-kit/skills/3d-assets/SKILL.md) | Find models and materials | Taj Mahal model |
-| [3d-characters](scene-kit/skills/3d-characters/SKILL.md) | Reusable cast and character sheets | Recurring presenter |
-| [3d-retexture](scene-kit/skills/3d-retexture/SKILL.md) | Change surfaces and branding | Leather finish on a chair |
 | [sift-frames](skills/sift-frames/SKILL.md) | Keyframes, loops, graphics and original music | [Alignment](examples/frames/alignment.mp4) |
 | [sift-studio](skills/sift-studio/SKILL.md) | Timeline editing, media, variables and native export | [Edit Resonance](docs/frames.md) |
 | [sift-code-art](skills/sift-code-art/SKILL.md) | Seeded generative art and editable vector editions | [Wind atlas](examples/frames/wind.png) |
@@ -63,20 +59,15 @@ The cache clip uses Microsoft Edge TTS with en-US-AriaNeural. The other lesson v
 
 If you previously installed `sift-content-creation` or `sift-visual-explainer`, migrate any local edits and disable the old skill. In existing checkouts, run `git remote set-url origin https://github.com/akstspace/content-creation-skill.git`.
 
-The project exposes all 16 skills through `.agents/skills` for OpenCode and Codex. Keep the checkout intact so each skill can find its renderer and assets. From a fresh checkout on macOS or Linux with Node 22.19+ or 24:
+The project exposes all 12 skills through `.agents/skills` for OpenCode and Codex. Keep the checkout intact so each skill can find its renderer and assets. From a fresh checkout on macOS or Linux with Node 22.19+ or 24:
 
 ```sh
 git clone https://github.com/akstspace/content-creation-skill.git
 cd content-creation-skill
 npm ci
-npm ci --prefix scene-kit --ignore-scripts
-(cd scene-kit && npx playwright install chromium --only-shell)
-skills/story-3d-video/scripts/kit doctor
 ```
 
 For access from other projects, link the same set into a fresh user skills directory with `mkdir -p "$HOME/.agents/skills"` and `ln -s "$PWD"/skills/* "$HOME/.agents/skills/"`. Reload the agent's skills. Try one of these prompts.
-
-> Find a model of the Taj Mahal and plan a wide 3D camera move around it. Keep speech off.
 
 > Use $content-creation-skill to trace a request through this repo. Show a miss and a hit, cite the relevant lines, and give me HTML and PDF.
 
@@ -90,17 +81,7 @@ For access from other projects, link the same set into a fresh user skills direc
 
 ## Audio for all videos
 
-[Shared audio guidance](skills/content-creation-skill/references/video-audio.md) applies across Sift and Scene Kit. Speech defaults to off. For narration, the agent can offer to install Edge TTS with permission and offers ElevenLabs when installed. Sending text requires separate approval of the script, provider, voice and potential cost. Music and effects are independent of speech.
-
-## Scene Kit
-
-[Story video](scene-kit/skills/story-3d-video/SKILL.md), [assets](scene-kit/skills/3d-assets/SKILL.md), [characters](scene-kit/skills/3d-characters/SKILL.md) and [retexturing](scene-kit/skills/3d-retexture/SKILL.md) share the [Scene Kit runtime](scene-kit/README.md). Verify the local model library from the repository root:
-
-```sh
-skills/3d-assets/scripts/kit search 'taj mahal'
-```
-
-Rendering uses headless Chromium and finds ffmpeg and ffprobe on PATH or in the root npm dependencies. Speech defaults to off. `kit voices` lists installed Edge TTS and ElevenLabs options; ask the user to choose and approve the script and voice before sending text. Map searches and street scenes can send locations to external services. Get permission before enabling online speech. Only use trusted film scripts (even `check` executes JavaScript) and trusted image commands (`SCENE_KIT_IMAGE` or `kit.json` runs through `sh`). Keep films in dedicated folders because the loopback server serves files from the film directory.
+[Shared audio guidance](skills/content-creation-skill/references/video-audio.md) applies across Sift. Speech defaults to off. For narration, the agent can offer to install Edge TTS with permission and offers ElevenLabs when installed. Sending text requires separate approval of the script, provider, voice and potential cost. Music and effects are independent of speech.
 
 ## Render an example
 

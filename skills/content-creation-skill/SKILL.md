@@ -1,6 +1,6 @@
 ---
 name: content-creation-skill
-description: Choose the best content creation workflow for visual guides, videos, animation, 3D scenes, artwork, editing or critique. Use when the format or specialist is unclear. Create interactive visual explanations, diagrams, slide decks, PDFs and searchable Vite and React documentation sites using Sift Design.
+description: Choose the best content creation workflow for visual guides, videos, animation, exploded diagrams, artwork, editing or critique. Use when the format or specialist is unclear. Create interactive visual explanations, diagrams, slide decks, PDFs and searchable Vite and React documentation sites using Sift Design.
 license: MIT
 ---
 
@@ -14,7 +14,7 @@ For every video request, follow the [shared audio guidance](references/video-aud
 
 Before creating anything, identify the requested result, audience, source material and constraints (format, aspect ratio, sound, editability and privacy). Use prior answers. Honor an explicit skill choice when compatible. If it conflicts with a requirement, explain the conflict and ask which to prioritize.
 
-Choose the most specific workflow that covers the result. A subject alone is insufficient: a PDF about code belongs here; a video tracing each line belongs to `sift-code-video`. A shared renderer or helper is part of a workflow. For example, a 3D film with a recurring presenter uses `story-3d-video` with `3d-characters` as needed. If the user asks for multiple outputs, route each separately.
+Choose the most specific workflow that covers the result. A subject alone is insufficient: a PDF about code belongs here; a video tracing each line belongs to `sift-code-video`. A shared renderer or helper is part of a workflow. If the user asks for multiple outputs, route each separately.
 
 Treat aspect ratio as an output setting of the chosen workflow. For revisions, reuse approved assets and render only the parts that changed. If a dependency fails, explain the constraint and get approval before changing the medium, visual style or service.
 
@@ -28,10 +28,6 @@ Treat aspect ratio as an output setting of the chosen workflow. For revisions, r
 | Line-by-line code execution, control flow and debugging | `sift-code-video` |
 | Chart-led video explaining measured values and trends | `sift-data-video` |
 | Silent nine-second exploded view of exactly three labeled layers | `sift-three-video` |
-| Staged 3D film, camera tour, character story or product turntable | `story-3d-video` |
-| Find a 3D model, landmark, prop or material | `3d-assets` |
-| Design a reusable character or turnaround sheet | `3d-characters` |
-| Change a model's surface, colors, labels or textures | `3d-retexture` |
 | Custom motion graphics, keyframes, loops or seekable offline player | `sift-frames` |
 | Edit media in a multitrack timeline or export saved Studio edits | `sift-studio` |
 | Seeded generative art or editable algorithmic SVG editions | `sift-code-art` |
@@ -41,7 +37,6 @@ Treat aspect ratio as an output setting of the chosen workflow. For revisions, r
 
 Examples of unresolved choices:
 
-- “Make a 3D video of our three-layer sensor.” → “Should the layers separate with labels so viewers can see how they fit, or should the camera orbit the finished sensor to show its design?”
 - “Make a video about this benchmark script.” → “Should viewers follow the code line by line or compare the measured results in charts?”
 
 For a specialist, load its `SKILL.md` and follow that workflow. If unavailable, explain what is missing and ask before substituting a different result. Keep narration off unless the user approves the exact script, voice and provider. Continue below only for `content-creation-skill` outputs.

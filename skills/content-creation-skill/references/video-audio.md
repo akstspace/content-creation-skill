@@ -4,7 +4,7 @@
 
 ## Choose speech once per video
 
-For narration or dialogue, check `command -v edge-tts` and `command -v elevenlabs` locally (`Get-Command` on Windows, or `kit voices --json` in Scene Kit). Ask once across all skills working on the same video. Respect a choice already made, including silence. Omit the question for purely visual work.
+For narration or dialogue, check `command -v edge-tts` and `command -v elevenlabs` locally (`Get-Command` on Windows). Ask once across all skills working on the same video. Respect a choice already made, including silence. Omit the question for purely visual work.
 
 - **Speech off** (default): keep caption and scene timing.
 - **Edge TTS**: sends spoken text to Microsoft. Offer to install it if missing. The unofficial client requires no account.
@@ -27,7 +27,6 @@ On Windows use `py -m venv` and `Scripts\python.exe`. Include the environment's 
 ## Render and verify
 
 - Explainers, shorts, code and data videos: follow the [Sift voice plan](../../sift-video-explainer/references/voice.md), including the local preview and matching approval code.
-- Scene Kit: follow **Voices** in `story-3d-video`. Use `--online-voices` only for an approved draft or render.
 - Frames, Studio, kinetic type, animated artwork and silent presets: preserve the chosen visuals. For requested speech, explain the separate audio step and use an approved recording on the timeline or in a separate mix. Keep a clean master. Never pass speech flags to a renderer that lacks them.
 
 Check the exported audio, caption timing, speaker changes and final cut. Keep speech intelligible over music and effects. Report what the file contains and any checks you could not perform.

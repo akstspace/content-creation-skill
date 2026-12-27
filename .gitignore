@@ -16,3 +16,16 @@ build/
 studio/.runtime/
 studio/.cache/
 .hyperframes/
+films/
+stories/
+experiments/
+recordings/
+private/
+renders/
+map/
+*.gpx
+*.kml
+*.pem
+*.key
+*.m4a
+*.wav
